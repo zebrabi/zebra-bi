@@ -1201,9 +1201,11 @@ function isOrderName(name) {
  * column is bound as the category's sortByColumn in the model and the table sorts by the model's
  * order (sortSettings.categorySort 0) instead of by value. An order column counts only when every
  * category value has exactly one order value. Without one the sort is left as proposed and said.
+ * Returns the models it changed and whether any category was left sorted by value.
  */
 function applyStatementOrder(spec, models, assumptions) {
   const touched = new Set();
+  let byValue = false;
   for (const page of spec.pages || []) {
     for (const v of page.visuals || []) {
       const cat = v.bindings && v.bindings.Category && v.bindings.Category[0];
@@ -1226,7 +1228,8 @@ function applyStatementOrder(spec, models, assumptions) {
         const seen = new Map();
         let ok = true;
         for (const r of m.rows) {
-          const k = String(r[c.index] === undefined ? "" : r[c.index]).trim();
+          // Members as Power BI compares them: 'Revenue' and 'revenue' are one member, which takes one order.
+          const k = orderKey(r[c.index]);
           const val = String(r[o.index] === undefined ? "" : r[o.index]).trim();
           if (seen.has(k) && seen.get(k) !== val) { ok = false; break; }
           seen.set(k, val);
@@ -1235,6 +1238,7 @@ function applyStatementOrder(spec, models, assumptions) {
         assumptions.push(`Pages: ${m.name}[${o.name}] reads like an order column, but some ${c.name} values carry two different orders in it, so it is not used.`);
       }
       if (!order) {
+        byValue = true;
         assumptions.push(`Pages: the rows of ${m.name}[${c.name}] on page ${page.displayName} are sorted by value, as propose_pages sorts them; ${m.name} has no order column (such as Sort, Order or LineNo) to keep a statement order.`);
         continue;
       }
@@ -1246,17 +1250,18 @@ function applyStatementOrder(spec, models, assumptions) {
       assumptions.push(`Pages: the rows of ${m.name}[${c.name}] on page ${page.displayName} follow ${m.name}[${order.name}] (sortByColumn in the model; the table sorts by the model's order, categorySort and chartSort 0), not value.`);
     }
   }
-  return [...touched];
+  return { touched: [...touched], byValue };
 }
 
 /**
  * A cell as a member of its column: as the embedded row writes it (textConstant drops a byte-order
  * mark and writes a line break or tab as one space), then as Power BI compares text (trimmed, without
- * case). A blank is "".
+ * case, and in one Unicode normal form, so "Stroški" typed precomposed and decomposed is one member).
+ * A blank is "".
  */
 function orderKey(v) {
   const raw = String(v === undefined || v === null ? "" : v).trim();
-  return isBlank(raw) ? "" : memberKey(raw.replace(/﻿/g, "").replace(/\r\n|[\r\n\t]/g, " "));
+  return isBlank(raw) ? "" : memberKey(raw.replace(/﻿/g, "").replace(/\r\n|[\r\n\t]/g, " ").normalize("NFC"));
 }
 
 /**
@@ -1748,6 +1753,7 @@ function writeProject(args = {}, deps = {}) {
   let spec;
   let rationale;
   let reportWindow = null;
+  let sortedByValue = false;     // a proposed page sorts a category by value for want of an order
   if (args.pages === undefined) {
     spec = { pages: [{ name: "p1", displayName: "Page 1" }] };
     assumptions.push("Pages: one empty page, so the project opens. Pass pages as a write_report spec, or \"propose\".");
@@ -1760,7 +1766,9 @@ function writeProject(args = {}, deps = {}) {
       spec = p.spec;
       rationale = p.rationale;
       // A sortByColumn changes the category's table file, which is rebuilt before anything is written.
-      for (const m of applyStatementOrder(spec, models, assumptions)) modelFiles[m.fileRel] = tableText(m, m.lay, { lineBreaks: 0 });
+      const ordered = applyStatementOrder(spec, models, assumptions);
+      for (const m of ordered.touched) modelFiles[m.fileRel] = tableText(m, m.lay, { lineBreaks: 0 });
+      sortedByValue = ordered.byValue;
       reportWindow = applyReportingWindow(spec, fact, sc, dateInfo, fiscalStart, assumptions);
     }
   } else {
@@ -1870,7 +1878,7 @@ function writeProject(args = {}, deps = {}) {
       `This project has not been rendered. Open ${name}.pbip in Power BI Desktop, refresh, and look at every page before you hand it over.`,
       "A changed model opens empty until refreshed and saved: after any change to the model, refresh in Power BI Desktop and save before the project is opened again or handed over.",
       ...(sev("wont-open") || sev("blank") ? ["Fix every wont-open and blank finding in validation before opening the project."] : []),
-      ...(orders.length ? [] : ["If the rows of a statement (a P&L, a cash flow) must keep a fixed order, write the project again into a new, empty folder "
+      ...(!sortedByValue ? [] : ["If the rows of a statement (a P&L, a cash flow) must keep a fixed order, write the project again into a new, empty folder "
         + "with order; this tool never edits a project it wrote, so measures added since with write_measures and any hand edits are "
         + "not carried over and must be added again. Do not add an order column by hand: a calculated order column that reads the "
         + "column it sorts is refused by Power BI as a circular dependency."]),

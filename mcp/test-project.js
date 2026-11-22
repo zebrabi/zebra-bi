@@ -638,6 +638,14 @@ check("an order column that gives one line two orders is not used, and says so",
   const r = write({ name: "PL", outPath: target(), source: { path: bed({ "pl.csv": csv(rows) }) }, pages: "propose" });
   assert.ok(r.assumptions.some((a) => /pl\[LineNo\] reads like an order column, but some Line values carry two different orders/.test(a)), r.assumptions.join(" | "));
 });
+check("an order column that gives one member two orders in different case is not used, and says so", () => {
+  // 'Cost of sales' and 'cost of sales' are one member to Power BI, so LineNo gives it two sort values
+  const rows = PL_ROWS.map((r, i) => (i === 3 ? [r[0], r[1].toLowerCase(), 9, r[3], r[4]] : r));
+  assert.strictEqual(rows[3][1], "cost of sales");
+  const r = write({ name: "PL", outPath: target(), source: { path: bed({ "pl.csv": csv(rows) }) }, pages: "propose" });
+  assert.ok(r.assumptions.some((a) => /pl\[LineNo\] reads like an order column, but some Line values carry two different orders/.test(a)), r.assumptions.join(" | "));
+  assert.ok(!r.assumptions.some((a) => /follow pl\[LineNo\]/.test(a)), r.assumptions.join(" | "));
+});
 check("with no order column the value sort is kept and the assumption says why", () => {
   assert.ok(r1.assumptions.some((a) => /sorted by value, as propose_pages sorts them; sales has no order column/.test(a)), r1.assumptions.join(" | "));
 });
@@ -818,9 +826,28 @@ check("the same arguments with order write byte-identical projects", () => {
   assert.deepStrictEqual(Object.keys(ta).sort(), Object.keys(tb).sort());
   for (const k of Object.keys(ta)) assert.ok(ta[k].equals(tb[k]), `${k} differs between two runs`);
 });
-check("without order the result says to write the project again with order for a statement", () => {
-  const r = write({ name: "L", outPath: target(), source: { path: ledgerSrc() } });
-  assert.ok(r.next.some((x) => /write the project again into a new, empty folder with order/.test(x) && /circular dependency/.test(x)), r.next.join(" | "));
+check("a proposed page sorted by value says to write the project again with order; no other write does", () => {
+  const rerun = (r) => r.next.some((x) => /write the project again into a new, empty folder with order/.test(x) && /circular dependency/.test(x));
+  const byValue = write({ name: "L", outPath: target(), source: { path: ledgerSrc() }, pages: "propose" });
+  assert.ok(byValue.assumptions.some((a) => /are sorted by value, as propose_pages sorts them/.test(a)), byValue.assumptions.join(" | "));
+  assert.ok(rerun(byValue), byValue.next.join(" | "));
+  const noPages = write({ name: "L", outPath: target(), source: { path: ledgerSrc() } });
+  assert.ok(!rerun(noPages), `advice given with no page sorted by value: ${noPages.next.join(" | ")}`);
+  const ownOrder = write({ name: "PL", outPath: target(), source: { path: bed({ "pl.csv": csv(PL_ROWS) }) }, pages: "propose" });
+  assert.ok(!rerun(ownOrder), `advice given when the source's order column was used: ${ownOrder.next.join(" | ")}`);
+});
+check("order matches a member however its accents are encoded (NFC or NFD), and both forms take one position", () => {
+  const nfc = "Stro\u0161ki", nfd = "Stros\u030cki";
+  assert.notStrictEqual(nfc, nfd);
+  const rows = LEDGER_ROWS.map((r, i) => (i === 0 || r[1] !== "Staff" ? r : [r[0], Number(r[0].slice(5, 7)) % 2 ? nfd : nfc, ...r.slice(2)]));
+  const out = target();
+  const order = LINE_ORDER.map((l) => (l === "Staff" ? nfc : l));
+  const r = write({ name: "L", outPath: out, source: { path: ledgerSrc(rows) }, order: [{ column: "Line", values: order }] });
+  const embedded = embeddedRows(tree(out)["L.SemanticModel/definition/tables/ledger.tmdl"].toString("utf8"));
+  const staff = embedded.filter((row) => row[3].normalize("NFC") === nfc);
+  assert.ok(staff.some((row) => row[3] === nfd) && staff.some((row) => row[3] === nfc), "the fixture lost one of the two forms");
+  for (const row of staff) assert.strictEqual(row[row.length - 1], 3, JSON.stringify(row));
+  assert.ok(!r.assumptions.some((a) => /not listed/.test(a) && /Stro/.test(a)), r.assumptions.join(" | "));
 });
 check("the server schema lists order with column and values", () => {
   const o = srv.CALLABLE.write_project.schema.properties.order;
