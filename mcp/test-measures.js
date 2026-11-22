@@ -283,6 +283,23 @@ check("[Name] resolves only to a measure, a column of a table in scope, or a col
     { name: "Names", expression: "COUNTX ( KPI, [Name] )", formatString: "0" }] });
   assert.strictEqual(r.measures.length, 2);
 });
+check("[Value] of GENERATESERIES and of a table constructor { ... } resolves", () => {
+  const p = base();
+  const r = add({ projectPath: p, table: "sales", measures: [
+    { name: "Series", expression: "SUMX ( GENERATESERIES ( 1, 3 ), [Value] )", formatString: "0" },
+    { name: "Listed", expression: "SUMX ( { 1, 2, 3 }, [Value] )", formatString: "0" },
+    { name: "Pairs", expression: "SUMX ( { ( 1, 2 ), ( 3, 4 ) }, [Value1] * [Value2] )", formatString: "0" }] });
+  assert.strictEqual(r.measures.length, 3);
+  // without either, [Value] is still a name the model must have
+  refuses(() => add({ projectPath: p, table: "sales", measures: [{ name: "V", expression: "SUMX ( VALUES ( sales[Region] ), [Value] )", formatString: "0" }] }),
+    /\[Value\]: no measure or column/);
+});
+check("a description is split at every line break, a lone CR included", () => {
+  const p = base();
+  const r = add({ projectPath: p, table: "sales", measures: [{ name: "D", expression: "1", formatString: "0", description: "one\rtwo\r\nthree\nfour" }] });
+  assert.ok(!r.added.includes("\r"), JSON.stringify(r.added));
+  for (const d of ["one", "two", "three", "four"]) assert.ok(r.added.includes(`/// ${d}\n`), `no '/// ${d}' line: ${JSON.stringify(r.added)}`);
+});
 check("the file is written through a temporary file and refused if it changed since it was read", () => {
   const p = base();
   const f = tablePath(p, "sales.tmdl");
@@ -297,6 +314,13 @@ check("the file is written through a temporary file and refused if it changed si
   const was = names();
   add({ projectPath: p, table: "sales", measures: [{ name: "Z", expression: "1", formatString: "0" }] });
   assert.deepStrictEqual(names(), was, "a temporary file was left behind");
+});
+check("a temporary file left by an earlier failed write does not block the next one", () => {
+  const p = base();
+  const f = tablePath(p, "sales.tmdl");
+  fs.writeFileSync(path.join(path.dirname(f), `.sales.tmdl.write_measures-${process.pid}.tmp`), "left over");
+  const r = add({ projectPath: p, table: "sales", measures: [{ name: "Z", expression: "1", formatString: "0" }] });
+  assert.deepStrictEqual(r.measures, ["sales[Z]"]);
 });
 
 // --- refusals that keep the file loading --------------------------------------------------------

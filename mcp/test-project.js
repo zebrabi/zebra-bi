@@ -719,6 +719,35 @@ check("numbers are written culture-invariant with their digits kept", () => {
   assert.strictEqual(project.plainNumber("2.5E-4"), "0.00025");
   assert.strictEqual(project.plainNumber("-0"), "0");
   assert.strictEqual(project.plainNumber("123456789012345678"), "123456789012345678");
+  assert.strictEqual(project.plainNumber("0e999999999"), "0");
+});
+
+check("a number past the range of a double is refused with the value named, never expanded", () => {
+  for (const v of ["1e400", "-1e400", "1e-999999999", "2e-324"]) {
+    let err = null;
+    try { project.plainNumber(v); } catch (e) { err = e; }
+    assert.ok(err && err.constructor.name === "EncodeError", `${v}: ${err}`);
+    assert.ok(err.message.includes(`'${v}'`), err.message);
+  }
+  assert.strictEqual(project.plainNumber("1e308").length, 309);
+  const rows = [["Date", "Region", "Scenario", "Amount"], ["2025-01-01", "North", "Actual", "10"], ["2025-02-01", "North", "Actual", "1e400"]];
+  refuses({ name: "Huge", outPath: target(), source: { path: bed({ "h.csv": csv(rows) }) } }, /'1e400' is too large to be a number/);
+});
+
+check("an integer-looking column with one decimal among its values is loaded as a decimal number", () => {
+  // 98% of the values make the profile call DayKey a yyyymmdd key; the 60th is 1.5.
+  const rows = [["Date", "DayKey", "Scenario", "Amount"]];
+  for (let i = 0; i < 59; i++) {
+    const d = new Date(Date.UTC(2025, 0, 1 + i)).toISOString().slice(0, 10);
+    rows.push([d, d.replace(/-/g, ""), "Actual", i + 1]);
+  }
+  rows.push(["2025-03-01", "1.5", "Actual", 5]);
+  const out = target();
+  const r = write({ name: "Keys", outPath: out, source: { path: bed({ "k.csv": csv(rows) }) } });
+  const col = srv.profileProjectTool({ projectPath: out }).tables.find((x) => x.name === "k").columns.find((c) => c.name === "DayKey");
+  assert.strictEqual(col.dataType, "double", JSON.stringify(col));
+  assert.ok(r.assumptions.some((a) => /k\[DayKey\] holds a value that is not a whole number \('1\.5'\)/.test(a)), r.assumptions.join(" | "));
+  assert.strictEqual(r.validation.wontOpen, 0, JSON.stringify(r.validation.findings));
 });
 
 check("default metrics are read from whole words of the column name", () => {

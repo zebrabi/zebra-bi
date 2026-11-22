@@ -104,8 +104,10 @@ const VISUAL_ALIASES = { ...INSTALLED, ...FILE_IMPORTED };
 // Prefixes, not GUIDs, because the GUID carries a version suffix. Charts+ deliberately does NOT
 // share the certified Charts prefix: certified Charts is `waterfall…` for historical reasons, so
 // anything matching Zebra charts by "waterfall" misses every Charts+ visual in silence.
-const ZEBRA_PREFIXES = ["ZebraBITables", "ZebraBICharts", "waterfall", "zebraBiCards"];
-const isZebraType = (t = "") => ZEBRA_PREFIXES.some((p) => t.startsWith(p));
+// Certified Charts is matched by its GUID, not the bare prefix: Power BI's own waterfall is
+// `waterfallChart`, which "waterfall" alone would count as a Zebra visual.
+const ZEBRA_PREFIXES = ["ZebraBITables", "ZebraBICharts", "zebraBiCards"];
+const isZebraType = (t = "") => ZEBRA_PREFIXES.some((p) => t.startsWith(p)) || /^waterfall[0-9A-F]{32}/i.test(t);
 // Page furniture: visual types a page is expected to carry beside its Zebra visuals. Writing one is
 // ordinary, so it is not warned about as "not a Zebra visual type".
 const PAGE_FURNITURE = new Set(["textbox", "slicer", "actionButton", "shape", "image", "pageNavigator"]);

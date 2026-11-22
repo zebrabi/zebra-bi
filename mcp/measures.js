@@ -24,6 +24,7 @@
  * other file is touched. The exact text added (and removed) is returned.
  */
 
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const enc = require("./encoders.js");
@@ -165,6 +166,7 @@ function resolveReferences(measureName, expr, index, batch) {
   }
   // The innermost open function at each token, to know which strings introduce a column name.
   const introduced = new Set();
+  let tableConstructor = false;
   const stack = [];
   for (const k of sig) {
     const t = toks[k];
@@ -175,6 +177,10 @@ function resolveReferences(measureName, expr, index, batch) {
     else if (t.type === "string" && stack.length && INTRODUCERS.has(stack[stack.length - 1])) {
       introduced.add(t.text.slice(1, -1).replace(/""/g, "\"").toLowerCase());
     }
+    // GENERATESERIES and a table constructor { ... } name their columns themselves: [Value], or
+    // [Value1], [Value2], ... for a constructor whose rows have several columns.
+    else if (t.type === "ident" && t.text.toLowerCase() === "generateseries") introduced.add("value");
+    else if (t.type === "char" && t.text === "{") tableConstructor = true;
   }
   const problems = [];
   const quoted = new Map();
@@ -234,6 +240,7 @@ function resolveReferences(measureName, expr, index, batch) {
     const lower = name.toLowerCase();
     if (lower === measureName.toLowerCase()) { problems.push(`[${name}]: the measure refers to itself`); continue; }
     if (index.measures.has(lower) || batch.some((b) => b.toLowerCase() === lower) || introduced.has(lower)) continue;
+    if (tableConstructor && /^value\d*$/.test(lower)) continue;
     const scoped = [...inScope].map((s) => index.tables.get(s)).filter(Boolean);
     if (scoped.some((tb) => tb.columns.has(lower))) continue;
     const elsewhere = [...index.tables.values()].filter((tb) => tb.columns.has(lower)).map((tb) => tb.name);
@@ -361,7 +368,7 @@ function layoutBlock(m, unit, eol, keep = null) {
   const rest = body.slice(1);
   const min = rest.length ? Math.min(...rest.map(lead)) : 0;
   const lines = [];
-  if (m.description) for (const d of m.description.split(/\r?\n/)) lines.push(`${L1}/// ${d.trim()}`.replace(/ +$/, ""));
+  if (m.description) for (const d of m.description.split(/\r\n?|\n/)) lines.push(`${L1}/// ${d.trim()}`.replace(/ +$/, ""));
   lines.push(`${L1}measure ${tmdlName(m.name)} =`);
   lines.push(`${L3}${body[0].trim()}`);
   for (const l of rest) lines.push(`${L3}${l.slice(min)}`);
@@ -550,7 +557,8 @@ function writeMeasures(args = {}, deps = {}) {
   // since it was read is not lost.
   if (deps.beforeCommit) deps.beforeCommit(abs);
   need(fs.readFileSync(abs).equals(buf), `${src.rel} changed on disk while the measures were being prepared (another program saved it). Nothing was written; call again.`);
-  const tmp = path.join(path.dirname(abs), `.${path.basename(abs)}.write_measures-${process.pid}.tmp`);
+  // The random part keeps a temporary file left by a failed rename from blocking every later call.
+  const tmp = path.join(path.dirname(abs), `.${path.basename(abs)}.write_measures-${process.pid}-${crypto.randomBytes(6).toString("hex")}.tmp`);
   fs.writeFileSync(tmp, Buffer.from(out, "utf8"), { flag: "wx" });
   try { fs.renameSync(tmp, abs); } catch (e) {
     need(false, `writing ${src.rel} failed while replacing it (${e.code || e.message}); the original is unchanged and the new content is in ${tmp}.`);

@@ -28,12 +28,17 @@ const ZEBRA = {
   chartsPlus: "ZebraBICharts",
   cards: "zebraBiCards",
 };
-const isZebra = (t) => typeof t === "string" && Object.values(ZEBRA).some((p) => t.startsWith(p));
+// Certified Charts is `waterfall` followed by its 32-digit hex GUID (an organizational-store copy adds
+// `_OrgStore`). Power BI's own waterfall is `waterfallChart`, so a bare "waterfall" prefix would count the
+// native visual as a Zebra one and, among other things, report it unregistered.
+const CHARTS_GUID = /^waterfall[0-9A-F]{32}/i;
+const hasPrefix = (t, p) => typeof t === "string" && (p === ZEBRA.charts ? CHARTS_GUID.test(t) : t.startsWith(p));
+const isZebra = (t) => Object.values(ZEBRA).some((p) => hasPrefix(t, p));
 const isTable = (t) => typeof t === "string" && t.startsWith(ZEBRA.tables);
 const isCards = (t) => typeof t === "string" && t.startsWith(ZEBRA.cards);
 // Charts (certified, `waterfall…`) and Charts+ (`ZebraBICharts…`) are the two Zebra visuals that draw a
 // category axis and take `chartSettings`.
-const isCharts = (t) => typeof t === "string" && (t.startsWith(ZEBRA.charts) || t.startsWith(ZEBRA.chartsPlus));
+const isCharts = (t) => hasPrefix(t, ZEBRA.charts) || hasPrefix(t, ZEBRA.chartsPlus);
 // Tables+ and Charts+ are the two visuals whose GUID carries "Plus" after the product name. View-mode
 // comments exist only on them; the certified twins declare the same property and ignore it.
 const isPlus = (t) => typeof t === "string" && /^ZebraBI(?:Tables|Charts)Plus/.test(t);
@@ -1022,7 +1027,7 @@ const checkers = {
     };
     const out = [];
     for (const v of p.visuals) {
-      const prefix = Object.values(ZEBRA).find((z) => typeof v.visualType === "string" && v.visualType.startsWith(z));
+      const prefix = Object.values(ZEBRA).find((z) => hasPrefix(v.visualType, z));
       if (!prefix) continue;
       for (const [role, cap] of Object.entries(MAX[prefix])) {
         const n = projections(v.parsed, role).length;

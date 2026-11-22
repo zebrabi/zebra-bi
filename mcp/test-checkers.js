@@ -810,6 +810,13 @@ check("native visuals and an unreadable report.json are NOT flagged; one finding
   assert.ok(both[0].detail.includes(GUID.tables) && both[0].detail.includes(GUID.charts), both[0].detail);
 });
 
+// Power BI's own waterfall is `waterfallChart`. Certified Charts is `waterfall` plus its GUID, so the
+// native visual shares the prefix and must not be read as an unregistered Zebra one.
+check("a native waterfallChart with an empty publicCustomVisuals is NOT flagged", () => {
+  const root = project((s) => { s.reportJson.publicCustomVisuals = []; s.visuals.V1.visual.visualType = "waterfallChart"; });
+  assert.ok(!codes(root).has("zebra-visual-type-not-registered"), "read Power BI's waterfallChart as a Zebra visual");
+});
+
 // A textbox's paragraphs live in objects.general; under visualContainerObjects.general Desktop refuses them.
 const PARAGRAPHS = [{ paragraphs: [{ textRuns: [{ value: "Revenue by month" }] }] }];
 rule("textbox-paragraphs-in-container-objects", "a textbox with paragraphs under visualContainerObjects.general", (s) => {

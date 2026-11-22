@@ -328,6 +328,13 @@ function decideKind(table, colName, values, profileType, forced, assumptions) {
       assumptions.push(`${where} holds values with leading zeros (such as '${filled.find((v) => LEADING_ZERO.test(v))}'), so it is kept as text.`);
       return { kind: "text", blanks };
     }
+    // The profile calls a column integer (or a yyyymmdd key) from most of its values; one decimal
+    // among them would be written into an INTEGER column, so the column is loaded as a number.
+    const fraction = profileType !== "number" ? firstBad((v) => ps.INT_RE.test(v)) : undefined;
+    if (fraction !== undefined) {
+      assumptions.push(`${where} holds a value that is not a whole number ('${fraction}'), so it is loaded as a decimal number.`);
+      return { kind: "number", blanks };
+    }
     if (profileType !== "number" && filled.some((v) => v.replace(/^[+-]/, "").length > 18)) {
       assumptions.push(`${where} holds integers longer than 18 digits, so it is kept as text.`);
       return { kind: "text", blanks };
@@ -389,9 +396,14 @@ function dateKind(where, filled, blanks, assumptions, rowsOf = filled) {
 /** A number from the source, as a culture-invariant DAX constant, digits kept exactly. */
 function plainNumber(s) {
   let t = s.trim().replace(/^\+/, "");
+  // Power BI holds a number as a double. Past its range the constant would be a different number, and
+  // expanding a huge exponent digit by digit would build a string of that many characters, or throw.
+  need(Number.isFinite(Number(t)), `'${s.trim()}' is too large to be a number in Power BI (beyond about 1.8e308). Fix the value in the source, or load the column as text.`);
   const m = /^(-?)(\d*)(?:\.(\d*))?[eE]([+-]?\d+)$/.exec(t);
   if (m) {
     const digits = (m[2] || "") + (m[3] || "");
+    if (!/[1-9]/.test(digits)) return "0";
+    need(Number(t) !== 0, `'${s.trim()}' is too small to be a number in Power BI (it would read as 0). Fix the value in the source, or load the column as text.`);
     const point = (m[2] || "").length + Number(m[4]);
     let intPart, frac;
     if (point <= 0) { intPart = "0"; frac = "0".repeat(-point) + digits; }

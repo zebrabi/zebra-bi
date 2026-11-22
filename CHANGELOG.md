@@ -138,11 +138,13 @@ though they shipped would misrepresent what anyone could have installed.
   file already written and says the folder is incomplete, and deletes nothing. It refuses an exact
   duplicate on a table's own key that another file relates to, never makes a fact the one side,
   groups scenario values as Power BI compares them (without case), refuses a day past the end of its
-  month, two source files with the same name, and JSON integers beyond 2^53.
+  month, two source files with the same name, JSON integers beyond 2^53, and a number too large or too
+  small for Power BI to hold.
 - `write_measures` keeps a table property after a replaced measure and the replaced measure's
   `lineageTag` and annotations; leaves a DAX keyword that shares a table's name as written; reads a
   measure as returning a date only when the date is its result; resolves `[Name]` to a measure, a
-  column of a table in scope or a column the expression introduces; quotes non-ASCII table names; and
+  column of a table in scope or a column the expression introduces (including `[Value]` of
+  GENERATESERIES or a table constructor); quotes non-ASCII table names; and
   writes through a temporary file, refusing if the file changed since it was read.
 - A Tables or Tables+ visual with computed rows (`addedFormulas`) that is sorted by a value column draws
   the computed rows among the lines by size, so the gross profit and margin rows land between cost of
