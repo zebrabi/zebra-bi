@@ -123,13 +123,17 @@ function cellXml(ref, v, style) {
 // ---------- one row per category, no total row ----------
 const TOTAL_LABEL = /^(grand\s+total|total|totals|sum|subtotal|sub-total)$/i;
 
-/** Stops when a category reads as a total or appears twice: a total row would be counted as one more category and
- *  added again in the table's own total, and repeated categories would be shown as separate rows without a word. */
+/** Stops when a category is empty, reads as a total or appears twice: a total row would be counted as one more
+ *  category and added again in the table's own total, and repeated categories would be shown as separate rows without
+ *  a word. A row without a category is often a total row without a label or a row under a merged category cell, so it
+ *  stops too. Fully empty rows never get here: they are dropped when the selection is read. */
 function checkCategories(rows) {
   const seen = new Set();
+  let previous = null;
   for (const r of rows) {
     const label = String(r[0]).trim();
-    if (!label) continue;
+    if (!label) throw new Error(`A row of the selection has values but no category (${previous === null ? "the first row under the header" : `the row after "${previous}"`}). It may be a total row without a label, or a row under a merged category cell. Fill in the category of every row, select the rows without a total row, and run again.`);
+    previous = label;
     if (TOTAL_LABEL.test(label)) throw new Error(`The selection has a total row ("${label}"). Select the rows without it; a table adds its own total.`);
     if (seen.has(label.toLowerCase())) throw new Error(`The category "${label}" appears more than once. Select one row per category, already aggregated.`);
     seen.add(label.toLowerCase());
@@ -137,21 +141,26 @@ function checkCategories(rows) {
 }
 
 // ---------- number format of a scenario column ----------
-/** Decimal places that show a value exactly, up to four. */
+const MAX_DECIMALS = 3; // more than this (a computed ratio or average) keeps the add-in's default label decimals
+
+/** Decimal places that show a value exactly, up to MAX_DECIMALS; null when more are needed. */
 function decimalsOf(v) {
-  for (let d = 0; d < 4; d++) { const x = v * 10 ** d; if (Math.abs(x - Math.round(x)) < 1e-7 * Math.max(1, Math.abs(x))) return d; }
-  return 4;
+  for (let d = 0; d <= MAX_DECIMALS; d++) { const x = v * 10 ** d; if (Math.abs(x - Math.round(x)) < 1e-7 * Math.max(1, Math.abs(x))) return d; }
+  return null;
 }
 
 /** The Excel code and the Power BI format string for a column, from the number format of its cells: percent, thousands
- *  separator and decimal places are kept. A General cell shows what the value needs, so its decimals come from the values. */
+ *  separator and decimal places are kept. A General cell shows what the value needs, so its decimals come from the values;
+ *  when they need more than MAX_DECIMALS, the cells get MAX_DECIMALS and `dec` is null. */
 function formatOf(code, nums) {
   const first = String(code || "General").split(";")[0].replace(/\[[^\]]*\]|"[^"]*"|\\.|_.|\*./g, "");
   const placeholders = first.match(/[0#]/);
   const percent = first.includes("%");
   const thousands = placeholders ? first.includes(",") : true;
-  const dec = placeholders ? ((first.match(/\.([0#]+)/) || ["", ""])[1].length) : Math.max(0, ...nums.map(decimalsOf));
-  const tail = (dec ? "." + "0".repeat(dec) : "") + (percent ? "%" : "");
+  const places = nums.map(decimalsOf);
+  const dec = placeholders ? ((first.match(/\.([0#]+)/) || ["", ""])[1].length) : places.includes(null) ? null : Math.max(0, ...places);
+  const shown = dec === null ? MAX_DECIMALS : dec;
+  const tail = (shown ? "." + "0".repeat(shown) : "") + (percent ? "%" : "");
   return { excel: (thousands ? "#,##0" : "0") + tail, pbi: (thousands ? "#,0" : "0") + tail, percent, dec };
 }
 
@@ -166,14 +175,17 @@ const ABBREVIATED = 1000; // from this size on, "Auto" labels are shown in thous
  *  `labels` are the numbers the visual draws as labels: values, variances and any total. */
 function labelSettings(formats, labels) {
   const pct = formats.filter((f) => f.percent).length;
-  const dec = Math.max(0, ...formats.map((f) => f.dec));
+  // More decimal places than MAX_DECIMALS (a computed ratio or average) keep the add-in's default, as the file route does.
+  const many = formats.some((f) => f.dec === null || f.dec > MAX_DECIMALS);
+  const dec = many ? ADDIN_DECIMALS : Math.max(0, ...formats.map((f) => f.dec));
+  const manyNote = many ? `; the values need more than ${MAX_DECIMALS}` : "";
   if (pct && pct === formats.length) {
     const s = { displayUnits: "P" };
     if (dec !== ADDIN_DECIMALS) s.decimalPlaces = dec;
-    return { settings: s, note: `labels in percent with ${dec} decimal place${dec === 1 ? "" : "s"}` };
+    return { settings: s, note: `labels in percent with ${dec} decimal place${dec === 1 ? "" : "s"}${manyNote}` };
   }
   if (pct) return { settings: {}, note: "labels as plain numbers, not percent: the visual takes one number format for all its scenario columns and only some of them are percent" };
-  if (dec === ADDIN_DECIMALS) return { settings: {}, note: "" };
+  if (dec === ADDIN_DECIMALS) return { settings: {}, note: many ? `labels with ${ADDIN_DECIMALS} decimal place${manyNote}` : "" };
   // A label from 1,000 on is abbreviated (1.1K) with the same decimal places, so the default stays for those.
   if (labels.some((v) => Math.abs(v) >= ABBREVIATED)) {
     return { settings: {}, note: dec ? `labels with ${ADDIN_DECIMALS} decimal place, not ${dec}: the visual abbreviates thousands and takes one decimal setting for all its labels` : "" };
@@ -195,14 +207,17 @@ function labelValues(cols, rows, withTotal) {
 const MONTH = "(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\\.?";
 const TIME_PATTERNS = [
   new RegExp(`^${MONTH}$`, "i"),                        // Jan, January
-  new RegExp(`^${MONTH}[ \\-'/]?\\d{2,4}$`, "i"),       // Jan 2026, Jan-26
+  new RegExp(`^${MONTH}[ \\-/]?['\u2019]?\\d{2,4}$`, "i"), // Jan 2026, Jan-26, Jan '26
+  new RegExp(`^\\d{1,2}[ \\-/.]${MONTH}[ \\-/.]?\\d{2,4}$`, "i"), // 31-Jan-26, 31 Jan 2026
   /^(19|20)\d{2}$/,                                      // 2026 (a code such as 4000 is not a year)
   /^\d{4}[ \-/]?(q[1-4]|h[12])$/i,                        // 2026-Q1, 2026 H1
   /^(q[1-4]|h[12])([ \-/]?\d{2,4})?$/i,                   // Q1, H1, Q1 2026
   /^\d{4}-\d{2}(-\d{2})?$/,                               // 2026-01, 2026-01-31
   /^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/,                      // 1/31/2026, 31.01.2026
+  /^(19|20)\d{2}[ \-/]?w(0?[1-9]|[1-4]\d|5[0-3])$/i,       // 2026-W01, 2026 W52
+  /^((19|20)\d{2}[ \-/]?)?p(0?[1-9]|1[0-3])$/i,            // P01, 2026-P13 (fiscal periods)
 ];
-const TIME_HEADER = /^(month|quarter|year|date|period|week|day|time|fiscal|fy|semester|half)/i;
+const TIME_HEADER = /^(months?|monthly|quarters?|quarterly|years?|yearly|dates?|periods?|weeks?|weekly|days?|daily|time|fiscal|fy(\d{2}|\d{4})?|semesters?|half)\b/i;
 
 /** True when the category column reads as time periods, so "auto" draws a chart. */
 function isTimeCategory(head, rows) {
@@ -287,9 +302,11 @@ function buildParts(header, rows, opts) {
   if (kind === "table") cols = [...cols].sort((a, b) => TABLE_ORDER.indexOf(a.role) - TABLE_ORDER.indexOf(b.role));
   const sheetName = kind === "chart" ? "Zebra BI chart" : "Zebra BI table";
   const top = 3; // data header row
-  const out = [[header[0], ...cols.map((x) => header[x.c])], ...rows.map((r) => [r[0], ...cols.map((x) => r[x.c])])];
+  // An empty category header would leave the add-in's data range without its first header and the title without a word.
+  const catHead = String(header[0]).trim() ? header[0] : "Category";
+  const out = [[catHead, ...cols.map((x) => header[x.c])], ...rows.map((r) => [r[0], ...cols.map((x) => r[x.c])])];
   const ncols = out[0].length, last = top + out.length - 1;
-  const title = opts.title || `${cols.map((x) => header[x.c]).join(" vs ")} by ${header[0]}`;
+  const title = opts.title || `${cols.map((x) => header[x.c]).join(" vs ")} by ${catHead}`;
   // Each scenario column keeps the number format of its cells. "#,##0" is style 3; any other format gets a style of its own.
   const formats = cols.map((x) => formatOf(opts.formats && opts.formats[x.c], rows.map((r) => r[x.c]).filter((v) => typeof v === "number")));
   const custom = [...new Set(formats.map((f) => f.excel).filter((f) => f !== "#,##0"))];
@@ -329,7 +346,7 @@ function buildParts(header, rows, opts) {
         total: data.reduce((s, d) => s + (d.value || 0), 0) };
     });
     const settings = Object.assign(tableSettings(title, vcols, opts.costs, total), labels.settings);
-    const data = tableData(String(header[0]), rows.map((r) => String(r[0])), vcols, settings);
+    const data = tableData(String(catHead), rows.map((r) => String(r[0])), vcols, settings);
     const chooser = { isVisible: false, selectedDimension: "comparison", selectedTable: "comparison-table-one", areComments: false };
     we = `${XMLH}<we:webextension xmlns:we="http://schemas.microsoft.com/office/webextensions/webextension/2010/11" id="${newId()}"><we:reference id="wa200004689" version="1.0.0.0" store="en-US" storeType="OMEX"/><we:alternateReferences><we:reference id="WA200004689" version="1.0.0.0" store="omex" storeType="OMEX"/></we:alternateReferences><we:properties>${prop("ZBILicenseSettings", "")}${prop("TableChooserStore", JSON.stringify(chooser))}${prop("ZBITablesSettings", JSON.stringify(settings))}${prop("SourceData", JSON.stringify(source))}${prop("zebrabi:matrix-data", JSON.stringify(JSON.stringify(data)))}</we:properties><we:bindings><we:binding id="tablesRangeChanged" type="matrix" appref="${appref}"/></we:bindings><we:snapshot/></we:webextension>`;
   }
@@ -389,6 +406,8 @@ const toBase64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i +=
 
 // ---------- run in Excel ----------
 const MAX_CELLS = 100000;
+// Excel on the web takes about 5 MB in one Office.js request, and createWorkbook gets the workbook as base64 text.
+const MAX_BASE64 = 4 * 1024 * 1024;
 await Excel.run(async (context) => {
   const range = context.workbook.getSelectedRange();
   // Whole columns or rows would load a million cells before the empty rows are dropped, so the size is checked first.
@@ -396,7 +415,14 @@ await Excel.run(async (context) => {
   await context.sync();
   if (range.rowCount * range.columnCount > MAX_CELLS) throw new Error(`The selection has ${range.rowCount * range.columnCount} cells. Select just the data with its header row, not whole columns or rows (up to ${MAX_CELLS} cells).`);
   range.load("values,text,address,numberFormat");
+  // The visible view leaves out hidden rows and rows a filter removes (ExcelApi 1.3).
+  const visible = range.getVisibleView();
+  visible.load("rowCount");
   await context.sync();
+  if (visible.rowCount !== range.rowCount) {
+    const hidden = range.rowCount - visible.rowCount;
+    throw new Error(`The selection has ${hidden} hidden or filtered-out row${hidden === 1 ? "" : "s"}. The script reads every row, so the new workbook would hold ${hidden === 1 ? "it" : "them"} and a table would add ${hidden === 1 ? "it" : "them"} to its total. Copy the visible rows to a plain range (Go To Special, Visible cells only, then copy and paste) and select that, or clear the filter and unhide the rows, then run again.`);
+  }
   // The category column and the header are taken as the text the cells show (a year, a date or a code stays what the
   // reader sees); the scenario columns are taken as numbers.
   const kept = range.values.map((_, i) => i).filter((i) => range.values[i].some((v) => v !== "" && v !== null));
@@ -407,7 +433,9 @@ await Excel.run(async (context) => {
   // The number format of each column: that of its first number.
   const formats = header.map((_, c) => { const r = rows.findIndex((row) => typeof row[c] === "number"); return r < 0 || !range.numberFormat ? null : range.numberFormat[kept[r + 1]][c]; });
   const { meta, parts } = buildParts(header, rows, { title: TITLE, costs: COSTS, visual: VISUAL, roles: ROLES, sums: SUMS, formats });
-  await Excel.createWorkbook(toBase64(zip(parts)));
+  const base64 = toBase64(zip(parts));
+  if (base64.length > MAX_BASE64) throw new Error(`The new workbook would be ${(base64.length / 1024 / 1024).toFixed(1)} MB as sent to Excel, more than the ${MAX_BASE64 / 1024 / 1024} MB the script sends at once (Excel on the web takes about 5 MB in one request). Select fewer rows.`);
+  await Excel.createWorkbook(base64);
   await context.sync();
   const left = meta.leftOut.length ? `; left out: ${meta.leftOut.join(", ")}` : "";
   const labels = meta.labels ? `; ${meta.labels}` : "";

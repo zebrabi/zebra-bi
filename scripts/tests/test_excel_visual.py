@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import brand as B  # noqa: E402
-from zoffice import check as C, ooxml as X, xlsx as XL  # noqa: E402
+from zoffice import check as C, ooxml as X, visual as V, xlsx as XL  # noqa: E402
 
 NODE = shutil.which("node")
 SCRIPT = os.path.join(ROOT, "skills", "excel-visual", "scripts", "visual-from-selection.js")
@@ -50,15 +50,42 @@ def decoded(props):
     return out
 
 
-def visual(kind, rows, title, costs=False):
-    """The render_visual result shape for the same data: what xlsx.py is given on the file route."""
+def visual(kind, rows, title, costs=False, percent=False, totals=None):
+    """The render_visual result shape for the same data: what xlsx.py is given on the file route. `totals` (ac, py)
+    replaces the column sums, for a measure whose total is not the sum of its rows."""
     cols = list(zip(*rows))
     data = lambda i: [{"value": float(v)} for v in cols[i][1:]]
-    return {"title": title, "visual_type": "Table" if kind == "tables" else "Chart", "chart_type": "variance",
-            "xcol_name": [rows[0][0]], "xcol": [{"name": str(r[0])} for r in rows[1:]],
-            "ycol_ac": data(1), "ycol_py": data(2), "ycol_pl": None, "ycol_fc": None, "additional_measures": [],
-            "measure": {"Val": rows[0][1], "PY": rows[0][2]}, "is_inverted": costs,
-            "grand_total": {"ac": float(sum(cols[1][1:])), "py": float(sum(cols[2][1:])), "pl": None, "fc": None, "additional_measures": []}}
+    ac, py = totals or (float(sum(cols[1][1:])), float(sum(cols[2][1:])))
+    v = {"title": title, "visual_type": "Table" if kind == "tables" else "Chart", "chart_type": "variance",
+         "xcol_name": [rows[0][0]], "xcol": [{"name": str(r[0])} for r in rows[1:]],
+         "ycol_ac": data(1), "ycol_py": data(2), "ycol_pl": None, "ycol_fc": None, "additional_measures": [],
+         "measure": {"Val": rows[0][1], "PY": rows[0][2]}, "is_inverted": costs,
+         "grand_total": {"ac": ac, "py": py, "pl": None, "fc": None, "additional_measures": []}}
+    if percent:
+        v["default_display_as_percentage"] = True
+    return v
+
+
+def without_formats(props):
+    """The decoded properties with the format strings of the matrix data blanked. The script writes the cells' format
+    there (0.0%, #,0.00) and the file route always #,0; the add-ins read neither for their labels."""
+    out = dict(props)
+    data = out.get("zebrabi:matrix-data")
+    if data:
+        data = json.loads(json.dumps(data))
+        def blank(node):
+            if isinstance(node, dict):
+                for k in list(node):
+                    if k in ("format", "formatString"):
+                        node[k] = None
+                    else:
+                        blank(node[k])
+            elif isinstance(node, list):
+                for x in node:
+                    blank(x)
+        blank(data)
+        out["zebrabi:matrix-data"] = data
+    return out
 
 
 @unittest.skipUnless(NODE, "node is not on the PATH")
@@ -78,9 +105,9 @@ class Script(unittest.TestCase):
         info = json.loads(done.stdout)
         return info, out
 
-    def file_route(self, kind, rows, title, costs=False):
+    def file_route(self, kind, rows, title, costs=False, **more):
         """The same visual as xlsx.py writes it: (webextension properties, SourceData)."""
-        v = visual(kind, rows, title, costs)
+        v = visual(kind, rows, title, costs, **more)
         story = {"sections": [{"heading": "Sample", "body": "", "visual": "sample"}]}
         out = os.path.join(self.tmp, "file-route.xlsx")
         XL.build(story, {"sample": v}, {"sample": os.path.join(X.ASSETS, "snapshot-placeholder.png")}, out, "Source: test.", B.load(start=self.tmp))
@@ -125,6 +152,32 @@ class Script(unittest.TestCase):
             # The only differences allowed: where the data sits (the script's sheet and range against the file route's).
             self.assertEqual(different, {"SourceData"}, kind)
             self.assertEqual(mine["SourceData"]["range"].split("!")[1], "A3:C%d" % (2 + len(rows)))
+
+    @unittest.skipUnless(hasattr(V, "label_settings"),
+                         "needs the label settings of zoffice.visual from PR #39 (story-office-number-labels)")
+    def test_each_route_labels_percent_and_small_decimals_alike(self):
+        margins = [["Region", "AC margin", "PY margin"], ["North", 0.352, 0.338], ["South", 0.297, 0.311], ["East", 0.418, 0.395]]
+        fine = [["Region", "AC margin", "PY margin"], ["North", 0.3525, 0.3381], ["South", 0.2975, 0.3114]]
+        ratios = [["Region", "AC ratio", "PY ratio"], ["North", 1.24, 1.18], ["South", 1.07, 1.12], ["East", 1.36, 1.29]]
+        thirds = [["Region", "AC ratio", "PY ratio"], ["North", 1 / 3, 0.25], ["South", 2 / 3, 0.5]]
+        cases = [  # (rows, format of the script's cells, file route's extra arguments)
+            (margins, "0.0%", {"percent": True, "totals": (0.356, 0.348)}),    # a margin's total is not the sum
+            (fine, "0.00%", {"percent": True, "totals": (0.325, 0.325)}),
+            (ratios, None, {}),
+            (thirds, None, {}),
+        ]
+        for rows, code, more in cases:
+            for kind in ("charts", "tables"):
+                title = "Sample Co, Margin by region"
+                grid = self.grid(rows, code) if code else None
+                info, out = self.run_script(rows, title=title, visual="chart" if kind == "charts" else "table",
+                                            **({"numberFormat": grid} if grid else {}))
+                self.assertEqual(info["error"], None)
+                mine = without_formats(decoded(addin(out)[1]))
+                theirs = without_formats(decoded(self.file_route(kind, rows, title, **more)))
+                different = {k for k in set(mine) | set(theirs) if mine.get(k) != theirs.get(k)}
+                self.assertEqual(different, {"SourceData"}, (kind, rows[1], mine.get("ChartSettings") or mine.get("ZBITablesSettings"),
+                                                              theirs.get("ChartSettings") or theirs.get("ZBITablesSettings")))
 
     def test_a_chart_can_be_asked_for_on_category_data(self):
         info, out = self.run_script(COSTS, visual="chart")
@@ -599,6 +652,84 @@ class Script(unittest.TestCase):
         self.assertIn("Select just the data with its header row, not whole columns or rows", info["error"])
         info, _ = self.run_script(REVENUE, rowCount=1000, columnCount=100)  # exactly the limit
         self.assertEqual((info["created"], info["error"]), (1, None))
+
+    def test_hidden_or_filtered_out_rows_stop_and_say_how_to_go_on(self):
+        info, _ = self.run_script(COSTS, visibleRowCount=len(COSTS) - 2)
+        self.assertEqual(info["created"], 0)
+        self.assertIn("The selection has 2 hidden or filtered-out rows", info["error"])
+        self.assertIn("a table would add them to its total", info["error"])
+        self.assertIn("Copy the visible rows to a plain range", info["error"])
+        self.assertIn("clear the filter", info["error"])
+        info, _ = self.run_script(COSTS, visibleRowCount=len(COSTS) - 1)
+        self.assertIn("The selection has 1 hidden or filtered-out row.", info["error"])
+        info, _ = self.run_script(COSTS, visibleRowCount=len(COSTS))
+        self.assertEqual((info["created"], info["error"]), (1, None))
+
+    def test_a_row_with_figures_but_no_category_stops(self):
+        cases = [
+            ([["Product", "AC", "PY"], ["Bikes", 500, 450], ["Helmets", 120, 130], ["", 620, 580]], 'the row after "Helmets"'),
+            ([["Product", "AC", "PY"], ["", 500, 450], ["Helmets", 120, 130]], "the first row under the header"),
+            ([["Region", "Product", "AC"], ["North", "Bikes", 500], ["  ", "Helmets", 120]], 'the row after "North"'),  # merged
+        ]
+        for rows, where in cases:
+            info, _ = self.run_script(rows)
+            self.assertEqual(info["created"], 0, rows)
+            self.assertIn("A row of the selection has values but no category (%s)" % where, info["error"])
+            self.assertIn("total row without a label", info["error"])
+            self.assertIn("merged category cell", info["error"])
+
+    def test_fully_empty_rows_are_still_dropped(self):
+        rows = [["Product", "AC", "PY"], ["Bikes", 500, 450], ["", "", ""], ["Helmets", 120, 130], [None, None, None]]
+        info, out = self.run_script(rows)
+        self.assertEqual((info["created"], info["error"]), (1, None))
+        self.assertEqual(json.loads(addin(out)[1]["SourceData"])["range"], "'Zebra BI table'!A3:C5")
+
+    def test_an_empty_category_header_becomes_category(self):
+        rows = [["", "AC", "PY"], ["Pens", 1200, 1100], ["Pads", 900, 950]]
+        for visual_kind in ("table", "chart"):
+            info, out = self.run_script(rows, visual=visual_kind)
+            self.assertEqual(info["error"], None)
+            cells = self.sheet(out)
+            self.assertEqual(cells["A3"], ("inlineStr", "Category"))
+            self.assertEqual(cells["A1"][1], "AC vs PY by Category")
+            errors, _, _ = C.check(out)
+            self.assertEqual(errors, [], visual_kind)
+        info, out = self.run_script([[" ", "AC", "PY"], ["Pens", 1200, 1100]], visual="table")
+        data = json.loads(json.loads(addin(out)[1]["zebrabi:matrix-data"]))
+        self.assertEqual(data["rowFields"], ["Category"])
+        self.assertEqual(json.loads(addin(out)[1]["ZBITablesSettings"])["titleText"], "AC vs PY by Category")
+
+    def test_a_workbook_too_large_to_send_stops_and_asks_for_fewer_rows(self):
+        rows = [["Product", "AC", "PY"]] + [["Item %05d" % i, 1000 + i, 900 + i] for i in range(10000)]
+        info, _ = self.run_script(rows, visual="table")
+        self.assertEqual(info["created"], 0)
+        self.assertRegex(info["error"], r"^The new workbook would be \d+\.\d MB as sent to Excel, more than the 4 MB")
+        self.assertIn("Select fewer rows.", info["error"])
+        info, _ = self.run_script(rows[:2001], visual="table")
+        self.assertEqual((info["created"], info["error"]), (1, None))
+
+    def test_more_than_three_decimals_keep_the_add_in_default(self):
+        rows = [["Region", "AC ratio", "PY ratio"], ["North", 1 / 3, 0.25], ["South", 2 / 3, 0.5]]
+        for visual_kind in ("table", "chart"):
+            info, out = self.run_script(rows, visual=visual_kind)
+            self.assertEqual(info["error"], None)
+            self.assertNotIn("decimalPlaces", self.stored(out), visual_kind)
+            self.assertIn("labels with 1 decimal place; the values need more than 3", info["log"][0])
+            self.assertEqual(self.format_of(out, "B4"), "#,##0.000")
+
+    def test_period_labels_and_headers_choose_the_chart(self):
+        cases = [("Close", ["Jan '26", "Feb '26", "Mar '26"], "charts"),
+                 ("Close", ["31-Jan-26", "28-Feb-26", "31-Mar-26"], "charts"),
+                 ("Close", ["2026-W01", "2026-W02", "2026-W03"], "charts"),
+                 ("Close", ["P01", "P02", "P13"], "charts"),
+                 ("Months", ["Alpha", "Beta", "Gamma"], "charts"),
+                 ("Fyre product", ["Pens", "Pads", "Ink"], "tables"),
+                 ("Dayton store", ["Pens", "Pads", "Ink"], "tables")]
+        for head, labels, expected in cases:
+            rows = [[head, "AC", "PY"]] + [[label, 100 + i, 90 + i] for i, label in enumerate(labels)]
+            info, out = self.run_script(rows)
+            self.assertEqual(info["error"], None, labels)
+            self.assertEqual(addin(out)[0], expected, (head, labels))
 
 
 if __name__ == "__main__":
