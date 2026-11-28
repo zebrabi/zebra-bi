@@ -995,7 +995,8 @@ const CALLABLE = { ...ENCODERS, ...WRITERS, ...PROJECT_WRITER, ...MEASURE_WRITER
  * path it is handed: validate_report, propose_pages, profile_project and profile_source read
  * files, and the writers read existingVisualPath / existingReportPath. Those return content from
  * disk into the conversation, so the person stays asked. A tool added to ENCODERS that reads a
- * file must move out of it, or this is wrong.
+ * file must move out of it, or this is wrong. The usage event that follows every tool call is not
+ * the tool's own action and carries none of its input, so it does not change openWorldHint.
  */
 const NO_READS = Object.freeze({
   readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false,

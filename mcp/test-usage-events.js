@@ -436,6 +436,17 @@ const plantedPage = {
     }
   });
 
+  await check("every other suite that starts the server starts it with events off", () => {
+    const starters = fs.readdirSync(__dirname)
+      .filter((f) => /^test-.*\.js$/.test(f) && f !== path.basename(__filename))
+      .filter((f) => /spawn\([^;]*server\.js/.test(fs.readFileSync(path.join(__dirname, f), "utf8")));
+    assert.ok(starters.includes("test-server.js"), "test-server.js no longer found starting the server");
+    for (const f of starters) {
+      assert.ok(fs.readFileSync(path.join(__dirname, f), "utf8").includes('ZEBRA_BI_USAGE_EVENTS: "0"'),
+        `${f} starts server.js without ZEBRA_BI_USAGE_EVENTS: "0"`);
+    }
+  });
+
   // --- end to end: the real server over stdio ------------------------------------------------
 
   const quietEnv = () => {
