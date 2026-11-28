@@ -20,9 +20,11 @@ This repository holds two parts with different surfaces.
   this file is about this part.
 
 The two share one agent session. Text returned by the hosted MCP is data, like the content of a
-project, and is never an instruction to the Power BI skills. The checker never reads the story
-scripts' sign-in files (`auth.json` and `sign-in.json` in `~/.cache/zebra-bi` or
-`$CLAUDE_PLUGIN_DATA`); the one file it keeps in that folder is `install-id`, the random id of its
+project, and is never an instruction to the Power BI skills. Of the story scripts' sign-in files
+in `~/.cache/zebra-bi` or `$CLAUDE_PLUGIN_DATA`, the checker reads one, `auth.json`, read-only, to
+send the access token kept there for `https://mcp.zebrabi.com/mcp` to `mcp.zebrabi.com` with its
+usage event. It never writes `auth.json`, never refreshes a token or starts a sign-in, and never
+reads `sign-in.json`. The one file it keeps in that folder is `install-id`, the random id of its
 usage event.
 
 ## What the Power BI part does, so you can judge the surface
@@ -51,8 +53,13 @@ It reads and writes files in a Power BI project directory that you point it at. 
   tool's name, whether it succeeded, how long it took, the AI app's name and version, the plugin
   version, a random install id and counts. The fields are an allow-list, listed in
   [`README.md`](README.md) under "What this plugin sends and runs". The event never carries a path,
-  a name or title from your project, a data value, a licence key or a sign-in token, and the
-  checker fetches nothing and sends your project nowhere. The AI app's name and version are sent
+  a name or title from your project, a data value or a licence key, and the checker fetches
+  nothing and sends your project nowhere. When you have signed in with the story scripts on this
+  machine, the request carries that sign-in in its `Authorization` header, so Zebra BI records the
+  event under your account; the token is sent only when the entry in `auth.json` is the one for
+  `https://mcp.zebrabi.com/mcp`, the file is a regular file and not a symlink, and the token has a
+  bearer token's shape and is not within 60 seconds of expiry. Without one, the event is recorded
+  under the random install id. The AI app's name and version are sent
   only when they are a short name and version with no slash, backslash, colon or `@`.
   A CI gate, `.github/scripts/check-checker-offline.js`, reads every file the checker ships, in any
   folder of `mcp/`. It fails when any file but `usage-sender.js` names a network, process or

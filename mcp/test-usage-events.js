@@ -3,11 +3,13 @@
 "use strict";
 /**
  * Tests for the usage event: usage-payload.js (what an event may carry) and usage-sender.js (how it
- * is sent, and that it is not sent when switched off).
+ * is sent, with the plugin's sign-in when there is one, and that it is not sent when switched off).
  *
  * No test reaches the network. Every event goes to a server on 127.0.0.1 started here, through
  * ZEBRA_BI_USAGE_EVENTS_TEST_PORT, or to an injected transport or DNS lookup. GitHub Actions sets
- * CI, which switches events off, so tests that need them on pass their own environment.
+ * CI, which switches events off, so tests that need them on pass their own environment. Every
+ * environment names a new temporary CLAUDE_PLUGIN_DATA, and every auth.json here is written by the
+ * test with synthetic tokens; the sign-in kept on the machine running the tests is never read.
  *
  *   node test-usage-events.js
  */
@@ -19,6 +21,7 @@ const https = require("https");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
+const { EventEmitter } = require("events");
 
 const payload = require("./usage-payload.js");
 const sender = require("./usage-sender.js");
@@ -477,6 +480,198 @@ const plantedPage = {
     assert.strictEqual(sender._inFlight(), 0);
   });
 
+  // --- the plugin's sign-in ------------------------------------------------------------------
+
+  const SYNTHETIC_TOKEN = "synthetic-test-token." + "A".repeat(40) + "-._~+/=";
+  const nowS = () => Math.floor(Date.now() / 1000);
+  const kept = (over = {}, key = sender.AUTH_KEY) => ({ [key]: {
+    client_id: "synthetic-client", token_endpoint: "https://auth.example.invalid/token", resource: key,
+    access_token: SYNTHETIC_TOKEN, refresh_token: "synthetic-refresh", expires_at: nowS() + 3600, ...over,
+  } });
+  /** A new temporary data folder with auth.json holding `content` (a string as written). */
+  const withAuth = (content, extra = {}) => {
+    const env = onEnv(extra);
+    const file = path.join(env.CLAUDE_PLUGIN_DATA, "auth.json");
+    fs.writeFileSync(file, typeof content === "string" ? content : JSON.stringify(content), { mode: 0o600 });
+    return { env, file };
+  };
+  const snapshot = (file) => {
+    const st = fs.lstatSync(file);
+    return { bytes: fs.readFileSync(file).toString("base64"), mtimeMs: st.mtimeMs, mode: st.mode };
+  };
+  /** A transport that records each request and answers nothing. */
+  const fakeTransport = () => {
+    const sent = [];
+    const transport = (options) => {
+      const req = new EventEmitter();
+      req.destroy = () => {};
+      req.end = (body) => { sent.push({ options, body: String(body) }); setImmediate(() => req.emit("close")); };
+      return req;
+    };
+    return { sent, transport };
+  };
+  /**
+   * Sends one event through a fake transport, with the real http.request and https.request
+   * replaced by functions that throw, so a test that loses its transport fails instead of
+   * reaching a real host.
+   */
+  const sendOne = async (env) => {
+    const calls = { http: 0, https: 0 };
+    const realHttp = http.request;
+    const realHttps = https.request;
+    http.request = () => { calls.http++; throw new Error("the real http.request was called"); };
+    https.request = () => { calls.https++; throw new Error("the real https.request was called"); };
+    try {
+      sender._resetForTests();
+      const { sent, transport } = fakeTransport();
+      const started = sender.report(FIELDS, { env, transport });
+      assert.ok(await until(() => sender._inFlight() === 0, 1000), "the request was not finished");
+      assert.deepStrictEqual(calls, { http: 0, https: 0 }, "the real transport was reached");
+      return { started, sent };
+    } finally {
+      http.request = realHttp;
+      https.request = realHttps;
+    }
+  };
+
+  await check("the sign-in key is the zebra-bi address in .mcp.json", () => {
+    const mcp = JSON.parse(fs.readFileSync(path.join(__dirname, "..", ".mcp.json"), "utf8"));
+    assert.strictEqual(sender.AUTH_KEY, mcp.mcpServers["zebra-bi"].url);
+    assert.strictEqual(new URL(sender.AUTH_KEY).hostname, sender.HOST);
+  });
+
+  await check("a valid sign-in for the hosted service goes in the Authorization header only", async () => {
+    for (const over of [{}, { expires_at: null }, { expires_at: undefined }, { expires_at: nowS() + 120 }]) {
+      const { env, file } = withAuth(kept(over));
+      const before = snapshot(file);
+      const { started, sent } = await sendOne(env);
+      assert.strictEqual(started, true);
+      assert.strictEqual(sent.length, 1);
+      const { options, body } = sent[0];
+      assert.strictEqual(options.hostname, sender.HOST);
+      assert.strictEqual(options.port, 443);
+      assert.strictEqual(options.path, sender.EVENTS_PATH);
+      assert.strictEqual(options.headers.Authorization, "Bearer " + SYNTHETIC_TOKEN, JSON.stringify(over));
+      assert.ok(!body.includes(SYNTHETIC_TOKEN) && !body.includes("synthetic"), "the token is in the body");
+      const event = JSON.parse(body);
+      onlyAllowedFields(event);
+      for (const [k, v] of Object.entries(options.headers)) {
+        if (k !== "Authorization") assert.ok(!String(v).includes(SYNTHETIC_TOKEN), `the token is in ${k}`);
+      }
+      assert.deepStrictEqual(snapshot(file), before, "auth.json changed");
+      assert.deepStrictEqual(fs.readdirSync(env.CLAUDE_PLUGIN_DATA).sort(), ["auth.json", "install-id"]);
+    }
+  });
+
+  await check("no Authorization header without a usable sign-in, and the event is still sent", async () => {
+    const other = (key) => kept({}, key);
+    const cases = [
+      ["no auth.json", null],
+      ["an empty file", ""],
+      ["a file that does not parse", "{\"" + sender.AUTH_KEY + "\": {\"access_token\": "],
+      ["a list", "[]"],
+      ["null", "null"],
+      ["no sign-ins", "{}"],
+      ["a file over 64 KiB", { ...kept(), padding: "x".repeat(64 * 1024) }],
+      ["a token for another endpoint", other("https://other.example.invalid/mcp")],
+      ["a token for the same host over http", other("http://" + sender.HOST + "/mcp")],
+      ["a token for another path on the host", other("https://" + sender.HOST + "/other")],
+      ["a token for the address with a trailing slash", other(sender.AUTH_KEY + "/")],
+      ["an entry that is not an object", { [sender.AUTH_KEY]: SYNTHETIC_TOKEN }],
+      ["no access_token", kept({ access_token: undefined })],
+      ["an access_token that is not a string", kept({ access_token: 12345678901234567890 })],
+      ["an empty access_token", kept({ access_token: "" })],
+      ["a short access_token", kept({ access_token: "abc" })],
+      ["an access_token with a space", kept({ access_token: SYNTHETIC_TOKEN + " x" })],
+      ["an access_token with a line break", kept({ access_token: SYNTHETIC_TOKEN + "\r\nX-Other: 1" })],
+      ["an access_token with a control character", kept({ access_token: SYNTHETIC_TOKEN + "\u0000" })],
+      ["an access_token with a non-ASCII character", kept({ access_token: SYNTHETIC_TOKEN + "\u00e9" })],
+      ["an overlong access_token", kept({ access_token: "a".repeat(4097) })],
+      ["an expired token", kept({ expires_at: nowS() - 10 })],
+      ["a token expiring in 30 seconds", kept({ expires_at: nowS() + 30 })],
+      ["a token expiring in exactly 60 seconds", kept({ expires_at: nowS() + 60 })],
+      ["an expiry of 0", kept({ expires_at: 0 })],
+      ["an expiry written as text", kept({ expires_at: String(nowS() + 3600) })],
+      ["an expiry that is not a number", kept({ expires_at: true })],
+    ];
+    for (const [label, content] of cases) {
+      let env;
+      let file = null;
+      let before = null;
+      if (content === null) env = onEnv();
+      else {
+        ({ env, file } = withAuth(content));
+        before = snapshot(file);
+      }
+      const { started, sent } = await sendOne(env);
+      assert.strictEqual(started, true, `${label}: no event`);
+      assert.strictEqual(sent.length, 1, `${label}: no event`);
+      assert.ok(!("Authorization" in sent[0].options.headers), `${label}: a token was sent`);
+      assert.ok(!sent[0].body.includes("synthetic"), `${label}: the token is in the body`);
+      if (file) assert.deepStrictEqual(snapshot(file), before, `${label}: auth.json changed`);
+    }
+  });
+
+  await check("auth.json as a symlink or a folder is never read", async () => {
+    const real = withAuth(kept());
+    const variants = [["a folder", (file) => fs.mkdirSync(file)]];
+    if (process.platform !== "win32") variants.push(["a symlink", (file) => fs.symlinkSync(real.file, file)]);
+    for (const [label, make] of variants) {
+      const env = onEnv();
+      make(path.join(env.CLAUDE_PLUGIN_DATA, "auth.json"));
+      assert.strictEqual(sender._signInToken(env), null, `${label}: read`);
+      const { started, sent } = await sendOne(env);
+      assert.strictEqual(started, true);
+      assert.ok(!("Authorization" in sent[0].options.headers), `${label}: a token was sent`);
+    }
+    assert.strictEqual(sender._signInToken(real.env), SYNTHETIC_TOKEN, "the file the symlink names is usable");
+  });
+
+  await check("the test port never carries the token", async () => {
+    sender._resetForTests();
+    const es = await eventServer();
+    try {
+      const { env, file } = withAuth(kept());
+      const before = snapshot(file);
+      env.ZEBRA_BI_USAGE_EVENTS_TEST_PORT = String(es.port);
+      assert.strictEqual(sender.report(FIELDS, { env }), true);
+      assert.ok(await until(() => es.events.length === 1), "no event arrived");
+      assert.ok(!("authorization" in es.events[0].headers), "the token went to the test port");
+      assert.ok(!es.events[0].body.includes(SYNTHETIC_TOKEN));
+      assert.deepStrictEqual(snapshot(file), before, "auth.json changed");
+    } finally { await es.close(); }
+  });
+
+  await check("when off, auth.json is not read", async () => {
+    const touched = [];
+    const spied = ["lstatSync", "statSync", "openSync", "readFileSync", "existsSync", "accessSync", "readdirSync"];
+    const real = {};
+    for (const name of spied) {
+      real[name] = fs[name];
+      fs[name] = function (p, ...rest) {
+        if (String(p).includes("auth.json")) touched.push(name);
+        return real[name].call(this, p, ...rest);
+      };
+    }
+    try {
+      for (const off of [{ ZEBRA_BI_USAGE_EVENTS: "0" }, { DO_NOT_TRACK: "1" }, { CI: "true" }]) {
+        const { env } = withAuth(kept(), off);
+        touched.length = 0;
+        const { started, sent } = await sendOne(env);
+        assert.strictEqual(started, false);
+        assert.strictEqual(sent.length, 0);
+        assert.deepStrictEqual(touched, [], `auth.json was read with ${JSON.stringify(off)}`);
+      }
+      // The spy sees the read when events are on, so its silence above means something.
+      const { env } = withAuth(kept());
+      touched.length = 0;
+      await sendOne(env);
+      assert.ok(touched.includes("lstatSync") && touched.includes("openSync"), `the spy saw ${touched}`);
+    } finally {
+      for (const name of spied) fs[name] = real[name];
+    }
+  });
+
   await check("the sender throws inside the server: the tool's answer is unchanged", async () => {
     const msg = { jsonrpc: "2.0", id: 7, method: "tools/call",
       params: { name: "encode_data_value_list", arguments: { target: "groupsInverted", values: ["A"] } } };
@@ -609,6 +804,8 @@ const plantedPage = {
     const es = await eventServer();
     try {
       const env = { ...quietEnv(), ZEBRA_BI_USAGE_EVENTS_TEST_PORT: String(es.port) };
+      // A valid synthetic sign-in, which the test port never carries.
+      fs.writeFileSync(path.join(env.CLAUDE_PLUGIN_DATA, "auth.json"), JSON.stringify(kept()), { mode: 0o600 });
       const on = await run(env, messages, () => until(() => es.events.length >= calls.length, 8000).then(() => sleep(200)));
       assert.strictEqual(es.events.length, calls.length, `${es.events.length} events for ${calls.length} tool runs`);
       const tools = new Set(TOOL_SCHEMAS.map(([n]) => n));
@@ -620,6 +817,7 @@ const plantedPage = {
         assert.strictEqual(body.client_name, "example-ai-app");
         assert.strictEqual(body.client_version, "1.2.3");
         assert.ok(!("authorization" in ev.headers));
+        assert.ok(!ev.body.includes(SYNTHETIC_TOKEN));
       }
       const page = es.events.map((e) => JSON.parse(e.body)).find((b) => b.tool === "write_page" && b.ok);
       assert.ok(page, "no successful write_page event");

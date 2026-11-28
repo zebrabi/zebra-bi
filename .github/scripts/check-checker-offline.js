@@ -25,6 +25,15 @@
 //      string fails until this list changes in the same pull request, where a reviewer sees it.
 //      The request's hostname must be set from HOST or LOOPBACK, nothing else may set a host, a
 //      socket path or a connect call, and its DNS lookup can be replaced only by the test hook.
+//   3. THE SENDER'S SIGN-IN. The sender may read one more file, the story scripts' auth.json, and
+//      send the access token kept there for the hosted service in the Authorization header. It
+//      may not name sign-in.json, a refresh token or a token endpoint. The entry's key is built once
+//      as "https://" + HOST + "/mcp", and those two strings may appear nowhere else, so they cannot
+//      make a URL to another address or a request path. The path of auth.json may be
+//      used only to lstat and open it for reading, so a write to it fails. The token, held in
+//      `bearer`, may appear only where it is read (never for the test port), handed to post() and
+//      put in the one Authorization header (never on the test port), so the token in the body, in
+//      the path or under another name fails.
 //
 // What this cannot do. It reads text, not a running program: code written to hide what it does
 // (a module name or a host assembled from pieces at run time, a property reached by a computed
@@ -85,7 +94,32 @@ const SENDER_LITERALS = new Set([
   "0", "false", "off", "no", "string", "function", "ENOENT", "EEXIST", "missing", "invalid",
   "unusable", "wx", "POST", "Content-Type", "Content-Length", "User-Agent", "application/json",
   "socket", "error", "end", "close",
+  "auth.json", "https://", "/mcp", "object", "number", "Bearer ",
 ]);
+
+// Names of the story scripts' other sign-in state. The sender reads auth.json only, never refreshes
+// a token and never starts a sign-in, so none of these may appear in it.
+const SENDER_DENIED = new Map([
+  ["sign-in.json", "the story scripts' sign-in state; the sender reads auth.json only"],
+  ["sign-in.lock", "the story scripts' sign-in lock; the sender reads auth.json only"],
+  ["refresh_token", "a refresh token; the sender never refreshes a sign-in"],
+  ["token_endpoint", "a token endpoint; the sender never refreshes a sign-in"],
+]);
+
+// The only places the sender may use the token (`bearer`) and the path of auth.json (`authFile`),
+// matched with whitespace removed and strings read as "". Each must appear exactly once, and once
+// they are taken out, neither name may be left anywhere in the code.
+const BEARER_FORMS = [
+  ["constbearer=testPort(env)?null:signInToken(env)", "where it is read, never for the test port"],
+  ["post(JSON.stringify(payload),version,env,opts,bearer)", "where post() is called"],
+  ["functionpost(body,version,env,opts,bearer)", "post()'s parameter"],
+  ["...(bearer&&!port?{Authorization:\"\"+bearer}:{})", "the one Authorization header, never on the test port"],
+];
+const AUTH_FILE_FORMS = [
+  ["constauthFile=path.join(stateDir(env),AUTH_FILE)", "where the path is made"],
+  ["fs.lstatSync(authFile)", "the lstat"],
+  ["fs.openSync(authFile,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW||0))", "the open for reading"],
+];
 
 // --- reading JavaScript ------------------------------------------------------------------------
 // Enough of a tokenizer to tell code from comments, strings, template literals and regular
@@ -317,6 +351,39 @@ function check(root) {
       ]) {
         if (re.test(code)) problems.push(`mcp/${SENDER}: uses ${what}; the host is set in one place`);
       }
+      for (const s of new Set(strings)) {
+        if (SENDER_DENIED.has(s)) problems.push(`mcp/${SENDER}: names "${s}", ${SENDER_DENIED.get(s)}`);
+      }
+      const flat = code.replace(/\s+/g, "");
+      const onlyIn = (name, forms, what) => {
+        let rest = flat;
+        for (const [form, where] of forms) {
+          const n = rest.split(form).length - 1;
+          if (n !== 1) problems.push(`mcp/${SENDER}: ${what} must appear once at ${where}, as ${form}; found ${n}`);
+          rest = rest.split(form).join("");
+        }
+        if (new RegExp("\\b" + name + "\\b").test(rest)) {
+          problems.push(`mcp/${SENDER}: uses ${name} outside its allowed places; ${what} goes nowhere else`);
+        }
+      };
+      onlyIn("bearer", BEARER_FORMS, "the sign-in token");
+      onlyIn("authFile", AUTH_FILE_FORMS, "the path of auth.json");
+      const counts = [
+        ["AUTH_FILE", (code.match(/\bAUTH_FILE\b/g) || []).length, 2],
+        ["signInToken", (code.match(/\bsignInToken\b/g) || []).length, 3],
+        ["Authorization", (code.match(/\bAuthorization\b/g) || []).length, 1],
+        ["\"auth.json\"", raws.filter((r) => r === "auth.json").length, 1],
+        ["\"Bearer \"", raws.filter((r) => r === "Bearer ").length, 1],
+        // The two parts of the sign-in key may be used only there, so they cannot make a URL or a
+        // path anywhere else.
+        ["\"https://\"", raws.filter((r) => r === "https://").length, 1],
+        ["\"/mcp\"", raws.filter((r) => r === "/mcp").length, 1],
+        ["the sign-in key as \"https://\" + HOST + \"/mcp\"", flat.split("constAUTH_KEY=\"\"+HOST+\"\"").length - 1, 1],
+        ["AUTH_KEY", (code.match(/\bAUTH_KEY\b/g) || []).length, 4],
+      ];
+      for (const [what, found, want] of counts) {
+        if (found !== want) problems.push(`mcp/${SENDER}: ${what} must appear ${want} time(s), found ${found}`);
+      }
       // The one allowed form is "if (opts.lookup) options.lookup = opts.lookup".
       const lookups = code.match(/\blookup\b[^;\n]*/g) || [];
       for (const l of lookups) {
@@ -393,6 +460,26 @@ function selfTest() {
     ["a hostname from another value", replace(SENDER, "hostname: port ? LOOPBACK : HOST", "hostname: port ? LOOPBACK : opts.host"), true],
     ["a host option", replace(SENDER, "path: EVENTS_PATH,", "path: EVENTS_PATH, host: HOST,"), true],
     ["a DNS lookup other than the hook", replace(SENDER, "options.lookup = opts.lookup", "options.lookup = (h, o, cb) => cb(null, LOOPBACK, 4)"), true],
+    ["the sender naming sign-in.json", append(SENDER, "const OTHER = " + Q + "sign-in.json" + Q + ";"), true],
+    ["the sender naming a refresh token", append(SENDER, "const OTHER = " + Q + "refresh_token" + Q + ";"), true],
+    ["the sender naming a second file to read", append(SENDER, "const OTHER = " + Q + "credentials.json" + Q + ";"), true],
+    ["the sender writing auth.json", replace(SENDER, "if (!fs.lstatSync(authFile).isFile()) return null;",
+      "if (!fs.lstatSync(authFile).isFile()) return null; fs.writeFileSync(authFile, " + Q + Q + ");"), true],
+    ["the sender opening auth.json another way", append(SENDER, "fs.openSync(path.join(stateDir(process.env), AUTH_FILE), " + Q + "wx" + Q + ");"), true],
+    ["the token in the body", replace(SENDER, "post(JSON.stringify(payload), version, env, opts, bearer)",
+      "post(JSON.stringify({ ...payload, bearer }), version, env, opts, bearer)"), true],
+    ["the token in the path", replace(SENDER, "path: EVENTS_PATH,", "path: EVENTS_PATH + bearer,"), true],
+    ["the token under another name", replace(SENDER, "post(JSON.stringify(payload), version, env, opts, bearer);",
+      "post(JSON.stringify(payload), version, env, opts, bearer); const kept = bearer;"), true],
+    ["the token read for the test port", replace(SENDER, "testPort(env) ? null : signInToken(env)", "signInToken(env)"), true],
+    ["the token sent on the test port", replace(SENDER, "bearer && !port ?", "bearer ?"), true],
+    ["a second Authorization header", replace(SENDER, "\"User-Agent\":", "Authorization: " + Q + "Bearer " + Q + " + bearer, \"User-Agent\":"), true],
+    ["a URL to the loopback address", append(SENDER, "const OTHER = " + Q + "https://" + Q + " + LOOPBACK;"), true],
+    ["the sign-in key built from the loopback address", replace(SENDER, "const AUTH_KEY = " + Q + "https://" + Q + " + HOST",
+      "const AUTH_KEY = " + Q + "https://" + Q + " + LOOPBACK"), true],
+    ["the sign-in key's path used as the request path", replace(SENDER, "path: EVENTS_PATH,", "path: " + Q + "/mcp" + Q + ","), true],
+    ["the sign-in key used elsewhere", append(SENDER, "module.exports.key2 = AUTH_KEY;"), true],
+    ["the token read a second time", append(SENDER, "module.exports.again = () => signInToken(process.env);"), true],
   ];
   let passed = 0;
   for (const [name, plant, shouldFail] of cases) {

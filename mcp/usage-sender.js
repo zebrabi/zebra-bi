@@ -17,9 +17,17 @@
  *   At most 32 are open at once; an event beyond that is dropped. Socket and timer are unref'd,
  *   so a pending event does not keep the process running (a DNS lookup in progress still does,
  *   until the lookup ends).
- * - No sign-in. The event carries no token: this file never reads the story scripts' sign-in files.
+ * - The plugin's own sign-in, when there is one. When the story scripts have signed in to the
+ *   hosted service on this machine, the access token they keep for https://mcp.zebrabi.com/mcp in
+ *   `auth.json` (in the same folder as `install-id`) goes with the event in its Authorization
+ *   header, never in its body, so the service records the event under that account. The file is
+ *   only read: a token is never refreshed, `auth.json` is never written, no sign-in is started and
+ *   `sign-in.json` is never read. A symlink, a file that does not parse, a token kept for any other
+ *   address, a token of the wrong shape, or one that expires within 60 seconds means no header; the
+ *   event is sent all the same. The token is never sent on the test port below.
  * - Off when ZEBRA_BI_USAGE_EVENTS is 0, false, off or no, when DO_NOT_TRACK is set, and when CI is
- *   set. When off, nothing is sent, no connection is opened and no file is written.
+ *   set. When off, nothing is sent, no connection is opened, no file is written and `auth.json`
+ *   is not read.
  * - install_id is a random UUID kept in `install-id` in $CLAUDE_PLUGIN_DATA, or in
  *   ~/.cache/zebra-bi when that is not set (the folder the story scripts use). When it cannot be
  *   read or written, a random id for this process is used instead. It is never derived from the
@@ -44,6 +52,14 @@ const TIME_LIMIT_MS = 2000;
 const MAX_IN_FLIGHT = 32;
 const ID_FILE = "install-id";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const AUTH_FILE = "auth.json";
+// The story scripts key each kept sign-in by the MCP address it was issued for; this is the hosted
+// service's, the `zebra-bi` entry in .mcp.json. A token kept under any other key is never sent.
+const AUTH_KEY = "https://" + HOST + "/mcp";
+const AUTH_MAX_BYTES = 64 * 1024;
+// RFC 6750's b64token: no space, no control character, nothing a header cannot carry.
+const TOKEN_SHAPE = /^[A-Za-z0-9\-._~+\/]{16,4096}=*$/;
+const EXPIRY_MARGIN_S = 60;
 
 // --- the off switches --------------------------------------------------------------------------
 
@@ -147,11 +163,48 @@ function pluginVersion() {
   return versionCache;
 }
 
+// --- the plugin's sign-in -----------------------------------------------------------------------
+
+const isPlainObject = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * The access token the story scripts keep for the hosted service, when it can be used as it is;
+ * otherwise null. Read only, every time, and never throws: any doubt means no token.
+ */
+function signInToken(env) {
+  let fd = null;
+  try {
+    const authFile = path.join(stateDir(env), AUTH_FILE);
+    // lstat, then open without following a link, so a symlink planted in its place is never read.
+    if (!fs.lstatSync(authFile).isFile()) return null;
+    fd = fs.openSync(authFile, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > AUTH_MAX_BYTES) return null;
+    const kept = JSON.parse(fs.readFileSync(fd, "utf8"));
+    if (!isPlainObject(kept) || !Object.prototype.hasOwnProperty.call(kept, AUTH_KEY)) return null;
+    const entry = kept[AUTH_KEY];
+    if (!isPlainObject(entry)) return null;
+    const token = entry.access_token;
+    if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
+    const expiresAt = entry.expires_at;
+    if (expiresAt !== undefined && expiresAt !== null) {
+      // Seconds since the epoch, as the story scripts write it.
+      if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) return null;
+      if (expiresAt - EXPIRY_MARGIN_S <= Date.now() / 1000) return null;
+    }
+    return token;
+  } catch {
+    return null;
+  } finally {
+    if (fd !== null) try { fs.closeSync(fd); } catch { /* ignored */ }
+  }
+}
+
 // --- sending -----------------------------------------------------------------------------------
 
 let inFlight = 0;
 
-function post(body, version, env, opts) {
+function post(body, version, env, opts, bearer) {
   const port = testPort(env);
   const options = {
     method: "POST",
@@ -162,6 +215,7 @@ function post(body, version, env, opts) {
       "Content-Type": "application/json",
       "Content-Length": Buffer.byteLength(body, "utf8"),
       "User-Agent": `zebra-bi-plugin/${version}`,
+      ...(bearer && !port ? { Authorization: "Bearer " + bearer } : {}),
     },
     agent: false,
   };
@@ -219,7 +273,9 @@ function report(fields, opts = {}) {
     if (!version) return false;
     const payload = buildPayload({ ...fields, installId: installId(env), pluginVersion: version });
     if (!payload) return false;
-    post(JSON.stringify(payload), version, env, opts);
+    // Read after the off switches, and never for the loopback test port.
+    const bearer = testPort(env) ? null : signInToken(env);
+    post(JSON.stringify(payload), version, env, opts, bearer);
     return true;
   } catch {
     return false;
@@ -229,7 +285,7 @@ function report(fields, opts = {}) {
 module.exports = {
   report, usageEventsEnabled,
   // For the tests.
-  _keptInstallId: keptInstallId, _inFlight: () => inFlight,
+  _keptInstallId: keptInstallId, _inFlight: () => inFlight, _signInToken: signInToken,
   _resetForTests: () => { installIdCache = null; versionCache = undefined; },
-  HOST, EVENTS_PATH, TIME_LIMIT_MS,
+  HOST, EVENTS_PATH, TIME_LIMIT_MS, AUTH_KEY,
 };
