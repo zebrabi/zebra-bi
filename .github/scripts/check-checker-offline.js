@@ -15,9 +15,10 @@
 //      constructor; on process.binding, _linkedBinding, dlopen, createRequire, module.require or
 //      globalThis; and on any use of require other than a call with one plain string, so a
 //      require held in a variable or called with a computed name fails too. A native addon
-//      (.node) anywhere under mcp/ fails. Only server.js may load usage-sender.js, and it passes
-//      report() one argument, so the test hooks in the sender (another transport, another DNS
-//      lookup) cannot be reached from the checker itself.
+//      (.node) anywhere under mcp/ fails. Only server.js may load usage-sender.js, and every call
+//      named report in it takes one argument, so the sender's test hooks (another transport,
+//      another DNS lookup) are not passed from the checker; report held under another name is a
+//      matter for review.
 //   2. THE SENDER. The same checks, except that it may load http and https. Every string literal
 //      in it must be one of the literals listed below: the host, the loopback address of its test
 //      port, the path, header names and so on. A second host, an IP address, a URL or any other new
@@ -223,22 +224,23 @@ function listFiles(mcp) {
   return out.sort();
 }
 
-/** The argument text of each call to `callee(` in code, at the outer level. */
-function callArguments(code, callee) {
+/** The argument text of each call to a function named `name`, however it is reached. */
+function callArguments(code, name) {
   const out = [];
-  let from = 0;
-  for (;;) {
-    const at = code.indexOf(callee + "(", from);
-    if (at < 0) return out;
+  const re = new RegExp("\\b" + name + "\\s*\\(", "g");
+  let m;
+  while ((m = re.exec(code))) {
+    const open = m.index + m[0].length - 1;
     let depth = 0;
-    let j = at + callee.length;
+    let j = open;
     for (; j < code.length; j++) {
       if ("([{".includes(code[j])) depth++;
       else if (")]}".includes(code[j]) && --depth === 0) break;
     }
-    out.push(code.slice(at + callee.length + 1, j));
-    from = j;
+    out.push(code.slice(open + 1, j));
+    re.lastIndex = j;
   }
+  return out;
 }
 
 function hasOuterComma(args) {
@@ -284,7 +286,7 @@ function check(root) {
       if (m) problems.push(`mcp/${rel}: uses ${what} (near code line ${lineOf(code, m.index)})`);
     }
     if (rel === "server.js") {
-      for (const args of callArguments(code, ".report")) {
+      for (const args of callArguments(code, "report")) {
         if (hasOuterComma(args)) problems.push(`mcp/server.js: passes report() more than one argument; its options are for the tests only`);
       }
     }
@@ -377,6 +379,8 @@ function selfTest() {
     ["a file this gate cannot read", create("broken.js", "const a = " + Q + "unterminated;\n"), true],
     ["another file loading the sender", append("writers.js", "require(" + Q + "./usage-sender.js" + Q + ");"), true],
     ["server.js passing report() options", replace("server.js", "usage.report({", "usage.report({ lookup: null }, {"), true],
+    ["server.js passing options to a destructured report()", append("server.js",
+      "const { report } = usage; report({ tool: " + Q + "x" + Q + " }, { lookup: null });"), true],
     ["the sender loading net", append(SENDER, "require(" + Q + "net" + Q + ");"), true],
     ["the sender loading dns", append(SENDER, "require(" + Q + "node:dns" + Q + ");"), true],
     ["the sender naming a second host", append(SENDER, "const OTHER = " + Q + "collector.example" + Q + ";"), true],
