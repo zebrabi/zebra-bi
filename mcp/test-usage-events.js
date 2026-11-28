@@ -180,7 +180,7 @@ const plantedPage = {
     types["tables+"] = 1;
     types["Upper"] = 1;
     const ids = Array.from({ length: 60 }, (_, i) => `rule-${i}`);
-    ids.unshift("x".repeat(41), "tmdl-security-filter-needs-both-directions", "has space");
+    ids.unshift("x".repeat(65), "has space");
     const e = payload.buildPayload({
       ...FIELDS, installId: require("crypto").randomUUID(), pluginVersion: "1.2.3",
       durationMs: 9e9, clientName: "\u001b[31mapp\u0000", clientVersion: "   ",
@@ -194,7 +194,7 @@ const plantedPage = {
     assert.strictEqual(Object.keys(e.visual_types).length, 20);
     assert.ok(!("tables+" in e.visual_types) && !("Upper" in e.visual_types));
     assert.strictEqual(e.rule_ids.length, 50);
-    assert.ok(e.rule_ids.every((id) => id.length <= 40 && /^[A-Za-z0-9._-]+$/.test(id)));
+    assert.ok(e.rule_ids.every((id) => id.length <= 64 && /^[A-Za-z0-9._-]+$/.test(id)));
     assert.ok(Buffer.byteLength(JSON.stringify(e)) <= 4096);
   });
 
@@ -217,19 +217,17 @@ const plantedPage = {
     assert.ok(!("client_version" in sent("app", "1".repeat(33))), "a 33-character version was sent");
   });
 
-  await check("rule ids: every catalogue id within the contract's 40 characters is sent", () => {
+  await check("rule ids: every catalogue id fits the contract's 64 characters and is sent", () => {
     const rules = JSON.parse(fs.readFileSync(
       path.join(__dirname, "..", "skills", "report-authoring", "rules.json"), "utf8")).rules;
     const ids = rules.map((r) => r.id);
-    const long = ids.filter((id) => id.length > 40).sort();
-    // Pinned, so a third long id, or a contract change that lets these through, is seen here.
-    assert.deepStrictEqual(long,
-      ["tmdl-calc-group-needs-discourage-implicit", "tmdl-security-filter-needs-both-directions"]);
-    const short = ids.filter((id) => id.length <= 40);
-    for (let i = 0; i < short.length; i += 50) {
-      const batch = short.slice(i, i + 50);
+    // A catalogue id past the limit would be left out of every event without a word, so fail here.
+    assert.deepStrictEqual(ids.filter((id) => id.length > 64), []);
+    assert.ok(ids.includes("tmdl-security-filter-needs-both-directions"), "the longest id is gone");
+    for (let i = 0; i < ids.length; i += 50) {
+      const batch = ids.slice(i, i + 50);
       const e = payload.buildPayload({ ...FIELDS, installId: require("crypto").randomUUID(),
-        pluginVersion: "1.2.3", ruleIds: [...batch, ...long] });
+        pluginVersion: "1.2.3", ruleIds: batch });
       assert.deepStrictEqual(e.rule_ids, batch);
     }
   });

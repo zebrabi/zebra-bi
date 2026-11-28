@@ -33,10 +33,9 @@ const TOOL = /^[a-z0-9_]{1,64}$/;
 const PLUGIN_VERSION = /^[A-Za-z0-9.-]{1,32}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VISUAL_TYPE = /^[a-z0-9_-]{1,40}$/;
-// The contract's limit. Two catalogue ids are longer (tmdl-security-filter-needs-both-directions,
-// tmdl-calc-group-needs-discourage-implicit); the server refuses a whole event with a longer id,
-// so those two are left out of rule_ids and the rest of the event is sent.
-const RULE_ID = /^[A-Za-z0-9._-]{1,40}$/;
+// The contract's limit, the same on the server, which refuses a whole event with a longer id. The
+// longest catalogue id is 42 characters; a test fails if one ever passes 64.
+const RULE_ID = /^[A-Za-z0-9._-]{1,64}$/;
 // The AI app names itself in initialize, in free text. Only a short name or version made of these
 // characters is sent: no slash, backslash, colon or @, so a path or an address never fits. Anything
 // else is left out of the event.
