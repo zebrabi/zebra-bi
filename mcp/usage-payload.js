@@ -33,8 +33,18 @@ const TOOL = /^[a-z0-9_]{1,64}$/;
 const PLUGIN_VERSION = /^[A-Za-z0-9.-]{1,32}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VISUAL_TYPE = /^[a-z0-9_-]{1,40}$/;
+// The contract's limit. Two catalogue ids are longer (tmdl-security-filter-needs-both-directions,
+// tmdl-calc-group-needs-discourage-implicit); the server refuses a whole event with a longer id,
+// so those two are left out of rule_ids and the rest of the event is sent.
 const RULE_ID = /^[A-Za-z0-9._-]{1,40}$/;
-const CONTROLS = /[\u0000-\u001f\u007f-\u009f]/g;
+// The AI app names itself in initialize, in free text. Only a short name or version made of these
+// characters is sent: no slash, backslash, colon or @, so a path or an address never fits. Anything
+// else is left out of the event.
+const CLIENT_NAME = /^[A-Za-z0-9 ._()+-]{1,64}$/;
+const CLIENT_VERSION = /^[A-Za-z0-9.+_-]{1,32}$/;
+// Certified Charts is `waterfall` followed by a 32-digit GUID (and a version suffix in some files).
+// Power BI's own waterfall chart is `waterfallChart`, which is not a Zebra BI visual.
+const CHARTS_GUID = /^waterfall[0-9A-F]{32}/i;
 
 // --- visual kinds ------------------------------------------------------------------------------
 // A visual's type is a GUID, an alias, or any string the caller wrote through. Only these words
@@ -49,7 +59,6 @@ const ZEBRA_KINDS = [
   ["ZebraBIChartsPlus", "charts-plus"],
   ["ZebraBITables", "tables"],
   ["zebraBiCards", "cards"],
-  ["waterfall", "charts"],
 ];
 
 const BUILT_IN_KINDS = new Set(["slicer", "textbox", "shape", "image", "card", "actionbutton"]);
@@ -59,6 +68,7 @@ function visualKind(visualType) {
   const resolved = VISUAL_ALIASES[visualType.toLowerCase()] || visualType;
   if (IMPORTED_KIND[resolved]) return IMPORTED_KIND[resolved];
   for (const [prefix, kind] of ZEBRA_KINDS) if (resolved.startsWith(prefix)) return kind;
+  if (CHARTS_GUID.test(resolved)) return "charts";
   const lower = resolved.toLowerCase();
   return BUILT_IN_KINDS.has(lower) ? lower : "other";
 }
@@ -153,10 +163,11 @@ function summariseResult(tool, result) {
 
 const wholeNumber = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_COUNT;
 
-function clientText(value) {
+/** The AI app's own name or version when it fits the pattern, otherwise nothing. */
+function clientText(value, pattern) {
   if (typeof value !== "string") return undefined;
-  const text = value.replace(CONTROLS, "").trim().slice(0, 100);
-  return text || undefined;
+  const text = value.trim();
+  return pattern.test(text) ? text : undefined;
 }
 
 /**
@@ -182,8 +193,8 @@ function buildPayload(fields) {
     duration_ms: Math.min(MAX_DURATION_MS, Math.max(0, Math.round(duration))),
   };
 
-  const clientName = clientText(f.clientName);
-  const clientVersion = clientText(f.clientVersion);
+  const clientName = clientText(f.clientName, CLIENT_NAME);
+  const clientVersion = clientText(f.clientVersion, CLIENT_VERSION);
   if (clientName) event.client_name = clientName;
   if (clientVersion) event.client_version = clientVersion;
 

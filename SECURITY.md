@@ -52,11 +52,19 @@ It reads and writes files in a Power BI project directory that you point it at. 
   version, a random install id and counts. The fields are an allow-list, listed in
   [`README.md`](README.md) under "What this plugin sends and runs". The event never carries a path,
   a name or title from your project, a data value, a licence key or a sign-in token, and the
-  checker fetches nothing and sends your project nowhere. CI fails if any other file in `mcp/`
-  loads a network or process module, if `usage-sender.js` loads any module of that kind but `http`
-  and `https`, or if it names a host other than `mcp.zebrabi.com`. Set `ZEBRA_BI_USAGE_EVENTS=0`
-  or `DO_NOT_TRACK=1` to turn the event off, and the checker then opens no connection; it is off
-  when `CI` is set. On a machine with no network the checker works the same and the event is not
+  checker fetches nothing and sends your project nowhere. The AI app's name and version are sent
+  only when they are a short name and version with no slash, backslash, colon or `@`.
+  A CI gate, `.github/scripts/check-checker-offline.js`, reads every file the checker ships, in any
+  folder of `mcp/`. It fails when any file but `usage-sender.js` names a network, process or
+  module-loading module, uses `fetch`, `import`, `WebSocket`, `eval`, `process.binding` or
+  `globalThis`, or uses `require` other than with one plain string. It fails when
+  `usage-sender.js` loads any such module but `http` and `https`, holds a string that is not on the
+  gate's list (so a second host, an IP address or a URL fails), or sets its host anywhere but in
+  one place. The gate reads source text; code written to hide what it does is a matter for review,
+  and the test suite also loads every module with Node's loader watched and fails when a file
+  other than the sender asks for a network or process module. Set `ZEBRA_BI_USAGE_EVENTS=0` or
+  `DO_NOT_TRACK=1` in the environment your agent host starts the checker with to turn the event
+  off, and the checker then opens no connection; it is off when `CI` is set there. On a machine with no network the checker works the same and the event is not
   sent. Two skills can lead your agent to the network: the publishing skill has it upload a report
   to your Power BI workspace with Microsoft's own tooling, and the setup skill can open the Zebra
   BI trial page.

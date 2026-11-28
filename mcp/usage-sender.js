@@ -9,8 +9,9 @@
  *
  *   POST https://mcp.zebrabi.com/mcp/plugin-events
  *
- * - One host, fixed here. CI fails if this file names another host, and fails if any other file
- *   in mcp/ loads a network module.
+ * - One host, fixed here. .github/scripts/check-checker-offline.js fails when this file holds a
+ *   string not on its list (so a second host fails) or sets its host anywhere else, and when any
+ *   other file in mcp/ loads a network module. A new string here is added to that list too.
  * - Never waited for. The request runs after the tool's answer is written, has a 2 second limit,
  *   is not retried, is never written to disk, and every failure and every response is ignored.
  *   At most 32 are open at once; an event beyond that is dropped. Socket and timer are unref'd,
@@ -69,25 +70,59 @@ function stateDir(env) {
   return (env && env.CLAUDE_PLUGIN_DATA) || path.join(os.homedir(), ".cache", "zebra-bi");
 }
 
-/** The kept id, or a new one written with mode 0600; null when the file cannot be used. */
+/**
+ * What is in the id file: { id } when it holds a valid id, "missing", "invalid" for a regular file
+ * without a valid id (an empty file, for example), or "unusable" for anything else.
+ */
+function readIdFile(file) {
+  try {
+    // lstat, so a symlink planted in its place is never followed.
+    if (!fs.lstatSync(file).isFile()) return "unusable";
+    const text = fs.readFileSync(file, "utf8").trim();
+    return UUID.test(text) ? { id: text } : "invalid";
+  } catch (err) {
+    return err && err.code === "ENOENT" ? "missing" : "unusable";
+  }
+}
+
+/**
+ * The kept id, or a new one; null when the file cannot be used. A new id is written whole to a
+ * temporary file (mode 0600) and then put in place, so the id file never holds half an id. A
+ * missing file is created with a hard link, which fails when another process created it first;
+ * that process's id is then read and used. A regular file without a valid id is replaced once.
+ */
 function keptInstallId(env) {
+  let tmp = null;
   try {
     const dir = stateDir(env);
     const file = path.join(dir, ID_FILE);
-    try {
-      // lstat, so a symlink planted in its place is never followed.
-      if (!fs.lstatSync(file).isFile()) return null;
-      const text = fs.readFileSync(file, "utf8").trim();
-      return UUID.test(text) ? text : null;
-    } catch (err) {
-      if (!err || err.code !== "ENOENT") return null;
-    }
+    const found = readIdFile(file);
+    if (found.id) return found.id;
+    if (found === "unusable") return null;
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     const id = crypto.randomUUID();
-    fs.writeFileSync(file, id + "\n", { flag: "wx", mode: 0o600 });
-    return id;
+    tmp = path.join(dir, `${ID_FILE}.${crypto.randomUUID()}.tmp`);
+    fs.writeFileSync(tmp, id + "\n", { flag: "wx", mode: 0o600 });
+    if (found === "invalid") {
+      fs.renameSync(tmp, file);
+      tmp = null;
+      return id;
+    }
+    try {
+      fs.linkSync(tmp, file);
+      return id;
+    } catch (err) {
+      if (err && err.code === "EEXIST") return readIdFile(file).id || null;
+      // A file system without hard links: put the file in place by renaming it instead.
+      if (readIdFile(file) !== "missing") return null;
+      fs.renameSync(tmp, file);
+      tmp = null;
+      return id;
+    }
   } catch {
     return null;
+  } finally {
+    if (tmp) try { fs.unlinkSync(tmp); } catch { /* ignored */ }
   }
 }
 

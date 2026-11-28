@@ -183,13 +183,12 @@ const plantedPage = {
     ids.unshift("x".repeat(41), "tmdl-security-filter-needs-both-directions", "has space");
     const e = payload.buildPayload({
       ...FIELDS, installId: require("crypto").randomUUID(), pluginVersion: "1.2.3",
-      durationMs: 9e9, clientName: "\u001b[31mapp\u0000" + "a".repeat(200), clientVersion: "   ",
+      durationMs: 9e9, clientName: "\u001b[31mapp\u0000", clientVersion: "   ",
       counts: { errors: -1, warnings: 2.5, pages: 100001, visuals: 4, rows: 9 },
       visualTypes: types, ruleIds: ids,
     });
     assert.strictEqual(e.duration_ms, 3600000);
-    assert.strictEqual(e.client_name.length, 100);
-    assert.ok(!/[\u0000-\u001f]/.test(e.client_name), "a control character survived");
+    assert.ok(!("client_name" in e), "a client name with control characters was sent");
     assert.ok(!("client_version" in e), "a blank client version was sent");
     assert.deepStrictEqual(e.counts, { visuals: 4 });
     assert.strictEqual(Object.keys(e.visual_types).length, 20);
@@ -199,7 +198,49 @@ const plantedPage = {
     assert.ok(Buffer.byteLength(JSON.stringify(e)) <= 4096);
   });
 
+  await check("client name and version: short names pass, paths, addresses and long text do not", () => {
+    const base = { ...FIELDS, installId: require("crypto").randomUUID(), pluginVersion: "1.2.3" };
+    const sent = (clientName, clientVersion) => payload.buildPayload({ ...base, clientName, clientVersion });
+    const ok = sent("claude-code", "2.1.300");
+    assert.strictEqual(ok.client_name, "claude-code");
+    assert.strictEqual(ok.client_version, "2.1.300");
+    assert.strictEqual(sent("Example AI App (preview)", "1.0.0-beta+7").client_name, "Example AI App (preview)");
+    const hostile = [
+      "C:\\Users\\jdoe\\agent", "/home/jdoe/agent", "jane.doe@example.com", "https://example.com/x",
+      "app:jdoe", "a".repeat(65), "a".repeat(99) + "\u{1F600}", "app\nname", "\u001b[31mapp",
+    ];
+    for (const text of hostile) {
+      const e = sent(text, text);
+      assert.ok(!("client_name" in e), `client_name sent: ${JSON.stringify(text)}`);
+      assert.ok(!("client_version" in e), `client_version sent: ${JSON.stringify(text)}`);
+    }
+    assert.ok(!("client_version" in sent("app", "1".repeat(33))), "a 33-character version was sent");
+  });
+
+  await check("rule ids: every catalogue id within the contract's 40 characters is sent", () => {
+    const rules = JSON.parse(fs.readFileSync(
+      path.join(__dirname, "..", "skills", "report-authoring", "rules.json"), "utf8")).rules;
+    const ids = rules.map((r) => r.id);
+    const long = ids.filter((id) => id.length > 40).sort();
+    // Pinned, so a third long id, or a contract change that lets these through, is seen here.
+    assert.deepStrictEqual(long,
+      ["tmdl-calc-group-needs-discourage-implicit", "tmdl-security-filter-needs-both-directions"]);
+    const short = ids.filter((id) => id.length <= 40);
+    for (let i = 0; i < short.length; i += 50) {
+      const batch = short.slice(i, i + 50);
+      const e = payload.buildPayload({ ...FIELDS, installId: require("crypto").randomUUID(),
+        pluginVersion: "1.2.3", ruleIds: [...batch, ...long] });
+      assert.deepStrictEqual(e.rule_ids, batch);
+    }
+  });
+
   await check("visual kinds come from a fixed vocabulary; any other type is 'other'", () => {
+    assert.strictEqual(payload.visualKind("charts"), "charts");
+    assert.strictEqual(payload.visualKind("waterfall6C9ED82ABD1F44C4A0D590CE01EB5EE7"), "charts");
+    assert.strictEqual(payload.visualKind("waterfall6C9ED82ABD1F44C4A0D590CE01EB5EE7_1_0"), "charts");
+    assert.strictEqual(payload.visualKind("charts-appsource"), "charts-appsource");
+    assert.strictEqual(payload.visualKind("waterfallChart"), "other");
+    assert.strictEqual(payload.visualKind("waterfall"), "other");
     assert.strictEqual(payload.visualKind("tables+"), "tables-plus");
     assert.strictEqual(payload.visualKind("charts+"), "charts-plus");
     assert.strictEqual(payload.visualKind("ZebraBITablesPlus3E6085701D7B426980C3859B16327993"), "tables-plus");
@@ -314,8 +355,40 @@ const plantedPage = {
     assert.strictEqual(a, b);
     const file = path.join(dir, "install-id");
     if (process.platform !== "win32") assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
-    fs.writeFileSync(file, "not an id");
-    assert.strictEqual(sender._keptInstallId(env), null, "garbage was accepted as an id");
+    assert.deepStrictEqual(fs.readdirSync(dir), ["install-id"], "a temporary file was left behind");
+  });
+
+  await check("an install-id file without a valid id is replaced once, then kept", async () => {
+    for (const content of ["", "not an id", "\n"]) {
+      const dir = tmpDir();
+      const env = { CLAUDE_PLUGIN_DATA: dir };
+      const file = path.join(dir, "install-id");
+      fs.writeFileSync(file, content);
+      const a = sender._keptInstallId(env);
+      assert.ok(UUID.test(a), `not repaired from ${JSON.stringify(content)}: ${a}`);
+      assert.notStrictEqual(a, content.trim());
+      assert.strictEqual(sender._keptInstallId(env), a, "the repaired id was not kept");
+      assert.strictEqual(fs.readFileSync(file, "utf8").trim(), a);
+      if (process.platform !== "win32") assert.strictEqual(fs.statSync(file).mode & 0o777, 0o600);
+      assert.deepStrictEqual(fs.readdirSync(dir), ["install-id"], "a temporary file was left behind");
+    }
+  });
+
+  await check("two processes creating the install-id at once end on one id", async () => {
+    const dir = tmpDir();
+    const script = `const s = require(${JSON.stringify(path.join(__dirname, "usage-sender.js"))});`
+      + `process.stdout.write(String(s._keptInstallId({ CLAUDE_PLUGIN_DATA: process.argv[1] })));`;
+    const run = () => new Promise((resolve, reject) => {
+      const p = spawn(process.execPath, ["-e", script, dir], { env: { ...process.env, ZEBRA_BI_USAGE_EVENTS: "0" } });
+      let out = "";
+      p.stdout.on("data", (d) => { out += d; });
+      p.on("error", reject);
+      p.on("close", () => resolve(out));
+    });
+    const ids = await Promise.all([run(), run(), run(), run()]);
+    const kept = fs.readFileSync(path.join(dir, "install-id"), "utf8").trim();
+    assert.ok(UUID.test(kept));
+    for (const id of ids) assert.strictEqual(id, kept, `a process used ${id}, the file holds ${kept}`);
   });
 
   await check("an install_id that cannot be kept falls back to a per-process id", async () => {
@@ -445,6 +518,41 @@ const plantedPage = {
       assert.ok(fs.readFileSync(path.join(__dirname, f), "utf8").includes('ZEBRA_BI_USAGE_EVENTS: "0"'),
         `${f} starts server.js without ZEBRA_BI_USAGE_EVENTS: "0"`);
     }
+  });
+
+  await check("loaded for real, only usage-sender.js asks for a network or process module", async () => {
+    // A fresh process loads every module of the checker with Node's loader watched, so a module
+    // that asks for one at load time is caught however its source spells the request.
+    const watched = ["http", "https", "http2", "net", "tls", "dgram", "dns", "dns/promises",
+      "child_process", "worker_threads", "cluster", "inspector", "inspector/promises"];
+    const script = `
+      const Module = require("module");
+      const path = require("path");
+      const watched = new Set(${JSON.stringify(watched)});
+      const seen = [];
+      const load = Module._load;
+      Module._load = function (request, parent, isMain) {
+        const name = String(request).replace(/^node:/, "");
+        if (watched.has(name)) seen.push([path.basename((parent && parent.filename) || "?"), name]);
+        return load.apply(this, arguments);
+      };
+      const dir = process.argv[1];
+      for (const f of require("fs").readdirSync(dir)) {
+        if (/\\.(c|m)?js$/.test(f) && !/^test-/.test(f)) require(path.join(dir, f));
+      }
+      process.stdout.write(JSON.stringify(seen));`;
+    const seen = await new Promise((resolve, reject) => {
+      const env = { ...process.env, ZEBRA_BI_USAGE_EVENTS: "0" };
+      const p = spawn(process.execPath, ["-e", script, __dirname], { env });
+      let out = "";
+      p.stdout.on("data", (d) => { out += d; });
+      p.on("error", reject);
+      p.on("close", () => { try { resolve(JSON.parse(out)); } catch (e) { reject(e); } });
+    });
+    const outside = seen.filter(([file]) => file !== "usage-sender.js");
+    assert.deepStrictEqual(outside, [], `asked for outside usage-sender.js: ${JSON.stringify(outside)}`);
+    const own = [...new Set(seen.map(([, name]) => name))].sort();
+    assert.deepStrictEqual(own, ["http", "https"]);
   });
 
   // --- end to end: the real server over stdio ------------------------------------------------
