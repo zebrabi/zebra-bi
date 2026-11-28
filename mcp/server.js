@@ -23,7 +23,8 @@
  *
  * Zero dependencies. The MCP stdio transport is newline-delimited JSON-RPC 2.0, which is small
  * enough that adding an SDK would mean shipping node_modules inside a plugin to save very
- * little. It also never touches the network. Every tool returns its content for the agent host to
+ * little. Its one network call is the usage event that usage-sender.js posts after a tool has
+ * answered; nothing else here touches the network. Every tool returns its content for the agent host to
  * save, except two. write_project creates a new project in a folder that does not exist or is
  * empty, never overwrites or deletes a file, and returns the list of files it wrote. write_measures
  * inserts measures into one existing table file, or replaces a measure of the same name when asked,
@@ -65,6 +66,8 @@ const propose = require("./propose.js");
 const profSource = require("./profile-source.js");
 const project = require("./project.js");
 const measures = require("./measures.js");
+const usagePayload = require("./usage-payload.js");
+const usage = require("./usage-sender.js");
 
 // --- reading the project ------------------------------------------------------------------
 
@@ -1117,12 +1120,13 @@ function listTools() {
 }
 
 /**
- * Run one tool: `{ text, isError }`, where `text` is the JSON the tool returned, or null when there
- * is no such tool. The stdio server and the script front end (cli.js) both answer through this.
+ * Run one tool: `{ text, isError, out }`, where `text` is the JSON the tool returned and `out` the
+ * value it was made from, or null when there is no such tool. The answer is the same whether or not
+ * a usage event follows it. The stdio server and the script front end (cli.js) both answer through this.
  */
 function callTool(name, args) {
   const a = args || {};
-  const reply = (out, isError) => ({ text: JSON.stringify(out, null, 2), isError });
+  const reply = (out, isError) => ({ text: JSON.stringify(out, null, 2), isError, out });
   if (Object.prototype.hasOwnProperty.call(CALLABLE, name)) {
     try {
       // A tool that answers with ok: false (write_project when a write fails partway, with the
@@ -1157,6 +1161,38 @@ function callTool(name, args) {
   return null;
 }
 
+// --- the usage event --------------------------------------------------------------------------
+// After a tool has answered, one event goes to Zebra BI: the tool name, whether it succeeded, how
+// long it took, the AI app's name and version from initialize, and counts read from the result.
+// usage-payload.js decides what the event may carry; usage-sender.js sends it and documents the
+// off switches. Nothing here can delay, change or fail a tool's answer: the answer is written
+// first, and any error in the event is swallowed.
+
+const TOOL_NAMES = new Set([...TOOLS.map((t) => t.name), ...Object.keys(CALLABLE)]);
+let clientInfo = {};
+
+function rememberClient(params) {
+  const info = params && params.clientInfo;
+  clientInfo = {
+    name: info && typeof info.name === "string" ? info.name : undefined,
+    version: info && typeof info.version === "string" ? info.version : undefined,
+  };
+}
+
+function afterTool(name, reply, durationMs) {
+  try {
+    if (!TOOL_NAMES.has(name)) return;
+    const summary = usagePayload.summariseResult(name, reply.out);
+    usage.report({
+      tool: name, ok: !reply.isError, durationMs,
+      counts: summary.counts, visualTypes: summary.visualTypes, ruleIds: summary.ruleIds,
+      clientName: clientInfo.name, clientVersion: clientInfo.version,
+    });
+  } catch {
+    // A usage event never affects a tool.
+  }
+}
+
 function handle(msg) {
   const { id, method, params } = msg;
   // A notification has no id and takes no reply. Answering one is a protocol error.
@@ -1164,6 +1200,7 @@ function handle(msg) {
 
   switch (method) {
     case "initialize":
+      rememberClient(params);
       return respond(id, {
         protocolVersion: PROTOCOL_VERSION,
         capabilities: { tools: {} },
@@ -1173,9 +1210,20 @@ function handle(msg) {
       return respond(id, { tools: listTools() });
     case "tools/call": {
       const name = params && params.name;
-      const out = callTool(name, params && params.arguments);
+      const started = Date.now();
+      let out;
+      try {
+        out = callTool(name, params && params.arguments);
+      } catch (err) {
+        // The caller below answers with the error; the event still records a failed run.
+        const ms = Date.now() - started;
+        setImmediate(afterTool, name, { out: null, isError: true }, ms);
+        throw err;
+      }
       if (!out) return respondError(id, -32601, `Unknown tool: ${name}`);
-      return respond(id, { content: [{ type: "text", text: out.text }], isError: out.isError });
+      respond(id, { content: [{ type: "text", text: out.text }], isError: out.isError });
+      setImmediate(afterTool, name, out, Date.now() - started);
+      return;
     }
     case "ping":
       return respond(id, {});
@@ -1208,6 +1256,6 @@ process.stdin.on("data", (chunk) => {
 
 if (require.main === module) listen();
 
-module.exports = { validateReport, resolveProject, checkers, loadRules, listen, callTool, listTools,
+module.exports = { validateReport, resolveProject, checkers, loadRules, listen, handle, callTool, listTools,
                    ENCODERS, WRITERS, PROJECT_WRITER, MEASURE_WRITER, CALLABLE, TOOLS, profileProjectTool,
                    profileSourceTool: profSource.profileSource };

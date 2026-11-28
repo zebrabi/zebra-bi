@@ -56,18 +56,55 @@ jobs:
             exit 1
           fi
 
-      # The checker is the one part of the plugin that must never reach the network or start a
-      # process: the same repository holds scripts that do both, and SECURITY.md states the
-      # difference. Tests are excluded because test-server.js starts the server it tests.
-      - name: The checker stays offline
+      # The checker must never start a process, and reaches the network from one file only:
+      # usage-sender.js, which posts the usage event the README lists. Every other file in mcp/
+      # loads no network module, the same as before; the sender may load http and https and
+      # nothing else that reaches the network or starts a process. The same repository holds
+      # scripts that do both, and SECURITY.md states the difference. Tests are excluded because
+      # test-server.js starts the server it tests.
+      - name: The checker stays offline outside its one usage-event file
         working-directory: mcp
         run: |
           shopt -s nullglob
-          found=$(grep -nE "require\((\"|')(node:)?(http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster)(\"|')\)|\bfetch\(|\bimport\(" \
-            $(ls *.js | grep -v '^test-') || true)
+          sender=usage-sender.js
+          quote="(\"|'|\`)"
+          call="require[[:space:]]*\([[:space:]]*${quote}(node:)?"
+          end="${quote}[[:space:]]*\)|\bfetch[[:space:]]*\(|\bimport[[:space:]]*\("
+          found=$(grep -nE "${call}(http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster)${end}" \
+            $(ls *.js | grep -v '^test-' | grep -vxF "$sender") || true)
           if [ -n "$found" ]; then
-            echo "::error::mcp/ loads a network or process module"
+            echo "::error::mcp/ loads a network or process module outside $sender"
             echo "$found"
+            exit 1
+          fi
+          [ -f "$sender" ] || exit 0
+          found=$(grep -nE "${call}(http2|net|tls|dgram|dns|child_process|worker_threads|cluster)${end}" "$sender" || true)
+          if [ -n "$found" ]; then
+            echo "::error::$sender may load http and https only"
+            echo "$found"
+            exit 1
+          fi
+
+      # The sender names one destination host. Every quoted string in it is read for a host name or
+      # an IPv4 address (file names ending .js or .json aside); the only ones allowed are
+      # mcp.zebrabi.com and the loopback address its test port uses. A URL with a scheme is refused
+      # outright, so a second host cannot hide in one. What this cannot do: a host assembled at run
+      # time from pieces is not a literal, and review is the control for that.
+      - name: The usage-event file names one host
+        working-directory: mcp
+        run: |
+          sender=usage-sender.js
+          [ -f "$sender" ] || exit 0
+          literals=$(grep -oE "\"[^\"]*\"|'[^']*'|\`[^\`]*\`" "$sender" || true)
+          if grep -qE '[A-Za-z][A-Za-z0-9+.-]*://' <<< "$literals"; then
+            echo "::error::$sender holds a URL; it names its host as one constant"
+            grep -E '[A-Za-z][A-Za-z0-9+.-]*://' <<< "$literals"
+            exit 1
+          fi
+          hosts=$( { grep -oE '([A-Za-z0-9-]+\.)+[A-Za-z][A-Za-z0-9-]*' <<< "$literals" | grep -vE '\.(js|json)$' || true;
+                     grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' <<< "$literals" || true; } | LC_ALL=C sort -u | tr '\n' ' ')
+          if [ "$hosts" != "127.0.0.1 mcp.zebrabi.com " ]; then
+            echo "::error::$sender must name mcp.zebrabi.com (and 127.0.0.1 for its test port) and no other host; found: $hosts"
             exit 1
           fi
 
