@@ -43,6 +43,8 @@ re-done late.
 Say what you actually checked; the claim table at the end is the vocabulary. A clean render on your
 machine is not evidence about anyone else's.
 
+With keys in the files, check each Zebra visual kept its licence; script rebuilds drop it.
+
 ## 3. After: refresh, or ship an empty report
 
 **A model with a calculated-table partition can arrive unprocessed, and the report then renders
