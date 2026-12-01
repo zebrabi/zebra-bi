@@ -1,7 +1,7 @@
-<!-- Summary: Publishing a model whose source the service cannot reach — the .pbix Imports route, and why the published dataset is a snapshot. -->
+<!-- Summary: Publishing a model whose source the service cannot reach — embedded rows that refresh with no gateway, the .pbix Imports route, and why the published dataset is a snapshot. -->
 # When the service cannot reach the model's source
 
-Read this when section 4 of the skill sent you here: the report is correct, the data is real on your
+Read this when section 3 of the skill sent you here: the report is correct, the data is real on your
 machine, and the source behind it is a personal OneDrive or SharePoint workbook, a path on your own
 disk, or a database with no gateway.
 
@@ -12,6 +12,44 @@ loads the rows by running the model's source, and it cannot run a source it cann
 publish succeeds, the report renders its layout, every visual is empty, and a refresh call fails on
 the source rather than on anything you wrote. Nothing in the definition is wrong, so a definition
 diff costs an hour and finds nothing.
+
+## Embed the rows
+
+A project that `write_project` created from flat files already holds its rows, as calculated
+`DATATABLE` partitions, and needs nothing from this section: publish it and refresh as in section 3.
+
+When the data is small and changes only when you rebuild the model, put the rows in the model
+itself, the way Power BI Desktop's Enter data does. The model then has no external source: the
+service refreshes it with no gateway, and the definition route works unchanged, `updateDefinition`
+included.
+
+Each table gets an M partition over its own rows, stored as a JSON array of arrays, compressed with
+raw deflate and encoded as base64:
+
+```
+	partition Sales = m
+		mode: import
+		source =
+				let
+				    Rows = Json.Document ( Binary.Decompress ( Binary.FromText ( "<base64>", BinaryEncoding.Base64 ), Compression.Deflate ) ),
+				    Source = Table.FromRows ( Rows, { "Period", "Scenario", "Amount" } ),
+				    Typed = Table.TransformColumnTypes ( Source, { { "Period", type text }, { "Scenario", type text }, { "Amount", type number } }, "en-US" )
+				in
+				    Typed
+```
+
+The payload, in Python:
+
+```python
+raw = json.dumps(rows, separators=(",", ":")).encode("utf-8")
+co = zlib.compressobj(9, zlib.DEFLATED, -15)   # -15: raw deflate, no zlib header
+payload = base64.b64encode(co.compress(raw) + co.flush()).decode()
+```
+
+Indent the query as in this example, two levels below `source =`. Then publish through the
+definition route, refresh as in section 3, and prove the data with one `executeQueries`. A model of
+about 5,000 rows in 13 tables was published this way twice, refreshed with no gateway, and its
+published figures matched the source.
 
 ## Publish the `.pbix`
 
@@ -45,5 +83,6 @@ with no model it can bind to.
 
 - **It is a snapshot.** The published dataset has no reachable source, so it will not refresh on a
   schedule and a refresh call against it fails. Someone will otherwise find that out at month end.
+  Embedded rows refresh, but they change only when the model is rebuilt and published again.
 - **Only Desktop writes a `.pbix`.** There is no API that turns a project folder into one. It is
   File > Save as with the file type set to `.pbix`.
