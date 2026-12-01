@@ -42,6 +42,10 @@ SHIM = os.path.join(X.HERE, "..", "..", "assets", "canvas-shim.js")
 
 PARENT = "window.parent"
 HOST = "window.__zbiHost"
+# Ways to reach a window other than the page that are not the counted window.parent uses: after the replace they would
+# still talk to Excel's frame, so the guard refuses a renderer that has any of them.
+OTHER_WINDOW = re.compile(r"\b(?:top|opener)\s*\.\s*postMessage\b|(?<!window\.)\bparent\s*\.\s*postMessage\b"
+                          r"|\b(?:self|globalThis|window)\s*\.\s*(?:top|opener)\b|\b(?:self|globalThis)\s*\.\s*parent\b")
 XML_ILLEGAL = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]")
 HEAD = re.compile(r"<head(\s[^>]*)?>", re.I)
 BODY = re.compile(r"<body(\s[^>]*)?>", re.I)
@@ -78,6 +82,9 @@ def check_renderer(html):
     n = html.count(PARENT)
     if n != PARENT_USES:
         stop("%d %s uses, expected %d" % (n, PARENT, PARENT_USES))
+    other = OTHER_WINDOW.search(html)
+    if other:
+        stop("it reaches another window through %s" % re.sub(r"\s+", "", other.group(0)))
     if not HEAD.search(html[:65536]):
         stop("no <head> tag in its first 64 KB")
     for needle in ("ui/initialize", "ui/notifications/tool-result"):

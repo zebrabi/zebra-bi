@@ -105,6 +105,21 @@ class Guard(Base):
             self.assertIn("build without --canvas", str(cm.exception))
             self.assertNotIn("\n", str(cm.exception))
 
+    def test_another_way_to_the_host_window_is_refused(self):
+        cases = {"top.postMessage(m,'*')": "top.postMessage", "parent.postMessage(m,'*')": "parent.postMessage",
+                 "self.parent.postMessage(m,'*')": "self.parent", "opener.postMessage(m,'*')": "opener.postMessage",
+                 "var w=window.top;": "window.top", "var w=window . opener;": "window.opener",
+                 "globalThis.parent.postMessage(m,'*')": "globalThis.parent"}
+        for extra, found in cases.items():
+            with self.assertRaises(ValueError, msg=extra) as cm:
+                CV.check_renderer(stand_in(extra=extra))
+            self.assertEqual(str(cm.exception), "canvas: the Zebra BI renderer changed (it reaches another window through %s); "
+                             "build without --canvas" % found)
+
+    def test_names_that_only_look_like_a_window_pass(self):
+        CV.check_renderer(stand_in(extra="var a={top:1,parent:2};a.top=a.parent;var c='.split-btn.top .formula-parent';"
+                                         "this.eventTarget.postMessage(m,'*');"))
+
     def test_each_other_unsafe_shape_is_refused(self):
         cases = {"an iframe": stand_in(extra="var f='<iframe src=x>';"),
                  "a script address": stand_in().replace("<script>", '<script src="https://x.invalid/a.js"></script><script>', 1),
@@ -133,7 +148,7 @@ class Guard(Base):
         with self.assertRaises(ValueError) as cm:
             self.build(visual="nope")
         self.assertIn("not a visual", str(cm.exception))
-        self.assertEqual(os.listdir(self.tmp), [])
+        self.assertEqual(sorted(os.listdir(self.tmp)), [])
 
 
 class Page(unittest.TestCase):
@@ -326,6 +341,14 @@ class CheckerNegatives(Base):
     def test_a_defined_name_on_a_missing_sheet(self):
         errors, _, _ = self.broken({"xl/workbook.xml": lambda t: t.replace("'Eight months of twelve grew'!", "'Nowhere'!")})
         self.assertTrue(any("names sheet 'Nowhere', which does not exist" in e for e in errors), errors)
+
+    def test_a_defined_name_on_a_sheet_without_a_relationship(self):
+        def unlink(t):
+            sheet = re.search(r'<sheet name="Eight months of twelve grew"[^>]*/>', t).group(0)
+            return t.replace(sheet, re.sub(r'r:id="[^"]*"', 'r:id="rId999"', sheet))
+        errors, _, _ = self.broken({"xl/workbook.xml": unlink})
+        self.assertTrue(any("names sheet 'Eight months of twelve grew', whose relationship rId999 is not in the workbook's rels" in e
+                            for e in errors), errors)
 
     def test_a_defined_name_beyond_the_data(self):
         errors, _, _ = self.broken({"xl/workbook.xml": lambda t: t.replace("A4:C16", "A4:C99")})
@@ -653,7 +676,7 @@ class Cli(unittest.TestCase):
     def test_a_deck_only_build_with_canvas_stops_with_one_line_and_writes_nothing(self):
         code, out, _ = self.run_build("--pptx", "--canvas")
         self.assertEqual(code, "canvas: --canvas goes in the workbook; add --xlsx. No file was written.")
-        self.assertEqual(os.listdir(self.dir), ["story.json", "visuals"])
+        self.assertEqual(sorted(os.listdir(self.dir)), ["story.json", "visuals"])
 
     def test_an_unknown_id_writes_no_workbook(self):
         code, _, _ = self.run_build("--xlsx", "--canvas=nope")
@@ -946,7 +969,7 @@ class ShimInAPage(ShimRunner):
         with open(shim, "w") as f:
             f.write(CV.shim(MONTH, version="1", sheet=SHEET))
         with open(scenario, "w") as f:
-            json.dump({"cells": edited, "delay": 150, "wait": 400}, f)
+            json.dump({"cells": edited, "delay": 150}, f)
         done = subprocess.run([NODE, os.path.join(HERE, "canvas_host.mjs"), shim, scenario], capture_output=True, text=True, timeout=60)
         res = json.loads(done.stdout)
         self.assertEqual(res["counts"], [1])
@@ -959,7 +982,7 @@ class ShimInAPage(ShimRunner):
         with open(shim, "w") as f:
             f.write(CV.shim(MONTH, version="1", sheet=SHEET))
         with open(scenario, "w") as f:
-            json.dump({"cells": excel_cells(MONTH), "delay": "never", "wait": 2000}, f)
+            json.dump({"cells": excel_cells(MONTH), "delay": "never", "wait": 6000}, f)   # the shim's fallback is 1500 ms
         done = subprocess.run([NODE, os.path.join(HERE, "canvas_host.mjs"), shim, scenario], capture_output=True, text=True, timeout=60)
         res = json.loads(done.stdout)
         self.assertEqual(res["counts"], [1])

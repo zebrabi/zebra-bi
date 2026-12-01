@@ -6,8 +6,10 @@
 // scenario.json: {"cells": rows or null, "steps": [{"key": "zebra", "cells": rows or null}], "delay": ms, "wait": ms}.
 // `cells` is what window.getDataBindingValue answers with (null: the page has no such function, as outside Excel;
 // {"throws": true}: the read rejects; {"raw": text}: the read answers with exactly that text; {"missing": true}: it answers with nothing),
-// after `delay` ms (default 0; "never" does not answer). `wait` is how long to let the page settle after the start
-// (default 25 ms). Each step sets the cells and fires dataBindingKeyChanged for its key. Prints JSON: the answer to ui/initialize, every tool-result the
+// after `delay` ms (default 0; "never" does not answer). `wait` is the longest to wait for the first tool-result after the
+// start (default 5000 ms); each step waits for the reads it started to answer (up to 5000 ms). Both then let the page
+// settle for 25 ms, so a slow machine waits longer and a fast one does not. Each step sets the cells and fires
+// dataBindingKeyChanged for its key. Prints JSON: the answer to ui/initialize, every tool-result the
 // renderer received, how many it had after the start and after each step, and the notice line as the page shows it.
 import fs from "fs";
 
@@ -19,6 +21,7 @@ const listeners = {};
 const results = [];
 let init = null;
 let cells = scenario.cells;
+let reads = 0, answered = 0;
 
 class MessageEvent {
   constructor(type, data) { this.type = type; Object.assign(this, data || {}); }
@@ -38,13 +41,17 @@ const setCells = (value) => {
   cells = value;
   if (value === null) delete win.getDataBindingValue;
   else win.getDataBindingValue = async () => {
+    reads++;
     if (scenario.delay === "never") return new Promise(() => {});
-    if (scenario.delay) await new Promise((resolve) => setTimeout(resolve, scenario.delay));
-    if (cells && cells.throws) throw new Error("the binding cannot be read");
-    if (cells && cells.missing) return undefined;
-    if (cells && typeof cells.raw === "string") return cells.raw;
-    return JSON.stringify(cells);
+    try { return await answer(); } finally { answered++; }
   };
+};
+const answer = async () => {
+  if (scenario.delay) await new Promise((resolve) => setTimeout(resolve, scenario.delay));
+  if (cells && cells.throws) throw new Error("the binding cannot be read");
+  if (cells && cells.missing) return undefined;
+  if (cells && typeof cells.raw === "string") return cells.raw;
+  return JSON.stringify(cells);
 };
 setCells(cells);
 Object.assign(globalThis, {
@@ -71,13 +78,16 @@ win.addEventListener("message", (ev) => {
 });
 
 const tick = (ms = 25) => new Promise((resolve) => setTimeout(resolve, ms));
+const until = async (done, ms) => { const end = Date.now() + ms; while (!done() && Date.now() < end) await tick(5); };
 (0, eval)(shim);
 win.__zbiHost.postMessage({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { protocolVersion: "2025-11-21" } }, "*");
-await tick(scenario.wait || 25);
+await until(() => results.length > 0, scenario.wait || 5000);
+await tick();
 const counts = [results.length];
 for (const step of scenario.steps || []) {
   setCells(step.cells);
-  win.dispatchEvent(new MessageEvent("dataBindingKeyChanged", { detail: { key: step.key } }));
+  win.dispatchEvent(new MessageEvent("dataBindingKeyChanged", { detail: { key: step.key } }));   // a read starts in the event
+  await until(() => answered === reads, 5000);
   await tick();
   counts.push(results.length);
 }

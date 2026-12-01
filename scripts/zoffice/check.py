@@ -151,7 +151,10 @@ def _extent(z, trees, part, ref, what, source=None):
                 return ["%s: worksheetId %s does not match sheet %r (want %s)" % (part, source.get("worksheetId"), sheet, want_id)]
     if not rid:
         return ["%s: %s names sheet %r, which does not exist" % (part, what, sheet)]
-    target = next(_target("xl/_rels/workbook.xml.rels", r.get("Target")) for r in rels.iter(NS_REL + "Relationship") if r.get("Id") == rid)
+    target = next((_target("xl/_rels/workbook.xml.rels", r.get("Target")) for r in rels.iter(NS_REL + "Relationship")
+                   if r.get("Id") == rid), None)
+    if target is None:
+        return ["%s: %s names sheet %r, whose relationship %s is not in the workbook's rels" % (part, what, sheet, rid)]
     if target not in trees:
         return ["%s: %s names sheet %r, which has no cells" % (part, what, sheet)]
     refs = {c.get("r") for c in trees[target].iter(NS_MAIN + "c") if len(c)}
