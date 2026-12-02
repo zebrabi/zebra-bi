@@ -6,7 +6,7 @@ point at a hidden defined name (the bound cell range) and one HTML artifact. The
 `await window.getDataBindingValue(key)` and hears the window event `dataBindingKeyChanged`. Structure as seen in a
 canvas Excel wrote itself, on Excel on the web on 26 Nov 2026.
 
-The canvas runs the page with no iframe and no network, so the Zebra BI renderer (the page render_visual names) is
+Excel on the web ran the canvas page with no iframe and no network (26 Nov 2026; not yet seen in Excel for Windows), so the Zebra BI renderer (the page render_visual names) is
 in the page and plays its own MCP Apps host (assets/canvas-shim.js). Its five uses of the parent window are
 the MCP Apps transport; they are pointed at the page itself.
 
@@ -93,7 +93,7 @@ def check_renderer(html):
     if "<iframe" in html.lower():
         stop("it contains an <iframe>, which Excel refuses on a canvas")
     if SCRIPT_SRC.search(html):
-        stop("it loads a script from an address, and a canvas has no network")
+        stop("it loads a script from an address, and a canvas page ran without network access in Excel on the web")
     bad = XML_ILLEGAL.search(html)
     if bad:
         stop("it contains U+%04X, which an XML part cannot carry" % ord(bad.group(0)))

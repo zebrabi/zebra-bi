@@ -193,6 +193,20 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- `story-office` takes `--canvas` and `--canvas=<visual-id>`, which add one Excel Canvas sheet after the other
+  sheets of the workbook. It draws the story's visuals (up to six) as one Zebra BI dashboard, or one visual,
+  with the renderer packed into the page (about 1.5 MB, refused above 2 MB), without the Zebra BI for Office
+  add-in, a Zebra BI sign-in or a licence check. The page always draws the visuals as built; the cells of the
+  first visual (or the named one) are read only to show a notice when they no longer match the build. It is
+  off unless asked for, and without it the workbook is unchanged. Seen in Excel on the web on 28 Nov 2026 and
+  in Excel for Windows (build 16.0.20625) on 1 Dec 2026; not yet seen in Excel for Mac, and a regional number
+  format on the bound cells is checked in code and tests only, not yet seen in Excel.
+- Changed: `office.py check` counts canvases. Its JSON result has a `canvas` number, 0 for a workbook with
+  none, and a file that holds a canvas is checked for its binding, defined name, range, page, order and size,
+  so a workbook with a canvas that Excel saved can now fail the check.
+- Changed: `office.py check` reports an add-in whose SourceData names a sheet that is missing from the
+  workbook's relationships, or that holds no cells, as an error naming the sheet. It stopped on an exception
+  before.
 
 ## 0.3.2 — 2026-11-04
 

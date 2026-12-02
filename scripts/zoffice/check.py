@@ -253,7 +253,7 @@ def _check_canvas(z, trees, errors, warnings):
         if CV.PARENT in text:
             errors.append("%s: the page still has %s; the renderer's transport must point at the page" % (n, CV.PARENT))
         if CV.SCRIPT_SRC.search(text):
-            errors.append("%s: the page loads a script from an address, and a canvas has no network" % n)
+            errors.append("%s: the page loads a script from an address, and a canvas page ran without network access in Excel on the web" % n)
         if art is not None:
             try:
                 built = CV.built_result(clear)
