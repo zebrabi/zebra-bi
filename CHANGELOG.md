@@ -64,7 +64,7 @@ though they shipped would misrepresent what anyone could have installed.
   Copilot CLI reads a plugin's servers from `mcp.json` only, which lists the hosted server alone, so
   the install commands do not register the checker.
 - The Microsoft 365 package build writes a `mcp.json` with the hosted server only, and a test checks it.
-- `encode_table_calculations` takes comparison pairs only, one per variance slot, in the order the slots
+- Changed: `encode_table_calculations` now refuses a list it used to accept. It takes comparison pairs only, one per variance slot, in the order the slots
   draw: `<value>-<reference>` from `actual`, `previousYear`, `plan`, `plan2`, `plan3`, `forecast`,
   `forecast2` and `forecast3`, for example `["actual-previousYear","actual-plan"]` for a table with
   Actual, Previous year and Plan. Each pair brings its absolute and its percent column. Tables and
