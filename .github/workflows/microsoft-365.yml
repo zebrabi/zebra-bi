@@ -39,6 +39,9 @@ jobs:
       tree: ${{ steps.tree.outputs.tree }}
     env:
       VERSION: ${{ inputs.version }}
+      # The OAuth client registration id from the Teams Developer Portal. Not a secret. Unset, the
+      # package carries the converter's placeholder (see microsoft-365/README.md).
+      AUTH_REFERENCE_ID: ${{ vars.MICROSOFT_365_AUTH_REFERENCE_ID }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,7 +71,14 @@ jobs:
         run: node microsoft-365/test-build.js
 
       - name: Build the package
-        run: node microsoft-365/build.js --no-sign-in --out "$RUNNER_TEMP/microsoft-365"
+        run: |
+          args=(--no-sign-in --out "$RUNNER_TEMP/microsoft-365")
+          if [ -n "$AUTH_REFERENCE_ID" ]; then
+            args+=(--auth-reference-id "$AUTH_REFERENCE_ID")
+          else
+            echo "::notice::MICROSOFT_365_AUTH_REFERENCE_ID is not set: the package carries the placeholder sign-in reference"
+          fi
+          node microsoft-365/build.js "${args[@]}"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

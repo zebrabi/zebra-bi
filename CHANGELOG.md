@@ -14,6 +14,13 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- Each release now carries the Microsoft 365 Copilot package as
+  `zebra-bi-microsoft-365-copilot-v<version>.zip`, built by the new `Microsoft 365` workflow, which also
+  builds it on every pull request. The runner has no Microsoft 365 sign-in, so the build takes the new
+  `build.js --no-sign-in`, which checks the manifest against Microsoft's schema and skips Microsoft's
+  validation service. The package's sign-in reference comes from the repository variable
+  `MICROSOFT_365_AUTH_REFERENCE_ID`; while it is unset the package carries the converter's placeholder
+  and has to be rebuilt with `--auth-reference-id` before upload.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
