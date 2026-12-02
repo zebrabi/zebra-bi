@@ -4,6 +4,11 @@ Read this when a Zebra visual renders in **Free** mode — a footer reading *"Ze
 Enter license key"* — or when the user asks how to get a licence. Authoring works without a licence;
 it is the render that shows the difference, so the check is answered by looking at the page.
 
+Settle the licence before you tune formatting. While Tables+ or Charts+ render Free or with an
+expired key, they do not apply titles, display units, font sizes, totals or hidden columns, so a
+settings change will not show on the next render. Licence or paywall text on a render ends the
+formatting loop until the licence is fixed.
+
 ## Offer the trial
 
 The link, with its parameters kept — they are how the team sees that a trial came from an agent:
@@ -30,6 +35,15 @@ hard-coded form layout. If the page has changed, fall back to opening the link.
 
 Before you ask for a key, tell the user that a key pasted into the chat stays in the
 conversation history like anything else in the chat.
+
+Use only a key the user confirms is current; trial keys expire. An expired key written with a new
+`appliedTimestamp` replaces a valid key already stored on the machine, and the visual locks.
+Removing the expired key and restarting Desktop does not unlock it. A valid key written with a
+newer timestamp does.
+
+After the key is written, each `visual.json` holds it in plain text. Do not print a whole
+`visual.json` to the terminal or the chat; read it through a filter that leaves out
+`licenseSettings` and `license`.
 
 When the user pastes their key into the chat, write it into **every** Zebra visual on the report and
 render once:
@@ -79,3 +93,19 @@ machine. Leave the key in place.
 Zebra BI visuals store licence information in each visual's objects and in Power BI Desktop's local
 storage. That is normal. Leave it in place: removing it can make a visual render unlicensed on a
 machine whose local storage does not hold the entitlement.
+
+## Handing the files to someone else
+
+The one exception is a project you hand to someone your licence does not cover. Remove the key
+from every Zebra visual before you send it: `licenseSettings`, with its `appliedTimestamp`, on all
+of them, and `license` on Cards as well, because Cards keep a second copy there. Then search the
+project for the key itself; no file should still contain it. The recipient's visuals use their own
+licence, or render Free until they enter a key.
+
+## Count licensed visuals after a rebuild
+
+A page that a script writes from scratch carries no licence unless the licence step runs again. The
+plugin's writers keep it when they are given the files they replace (`existingVisualPath` or
+`existingReportPath`); a script that rebuilds the page without them does not. When the report is
+licensed from the file, count the Zebra visuals before you publish, and the ones that carry the key
+(`licenseSettings`, and `license` on Cards). The two numbers should match.

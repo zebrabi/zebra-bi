@@ -16,6 +16,7 @@
 // Version-robust prefixes rather than full GUIDs, since the GUID carries a version suffix.
 const tmdl = require("./tmdl.js");
 const T = require("./tmdl-tree.js");
+const enc = require("./encoders.js");
 
 // Tables+ shares the Tables prefix, so it is covered by ZEBRA.tables. Charts+ does NOT
 // share the Charts prefix: certified Charts is `waterfall…` for historical reasons, while
@@ -27,12 +28,20 @@ const ZEBRA = {
   chartsPlus: "ZebraBICharts",
   cards: "zebraBiCards",
 };
-const isZebra = (t = "") => Object.values(ZEBRA).some((p) => t.startsWith(p));
-const isTable = (t = "") => t.startsWith(ZEBRA.tables);
-const isCards = (t = "") => t.startsWith(ZEBRA.cards);
+// Certified Charts is `waterfall` followed by its 32-digit hex GUID (an organizational-store copy adds
+// `_OrgStore`). Power BI's own waterfall is `waterfallChart`, so a bare "waterfall" prefix would count the
+// native visual as a Zebra one and, among other things, report it unregistered.
+const CHARTS_GUID = /^waterfall[0-9A-F]{32}/i;
+const hasPrefix = (t, p) => typeof t === "string" && (p === ZEBRA.charts ? CHARTS_GUID.test(t) : t.startsWith(p));
+const isZebra = (t) => Object.values(ZEBRA).some((p) => hasPrefix(t, p));
+const isTable = (t) => typeof t === "string" && t.startsWith(ZEBRA.tables);
+const isCards = (t) => typeof t === "string" && t.startsWith(ZEBRA.cards);
+// Charts (certified, `waterfall…`) and Charts+ (`ZebraBICharts…`) are the two Zebra visuals that draw a
+// category axis and take `chartSettings`.
+const isCharts = (t) => hasPrefix(t, ZEBRA.charts) || hasPrefix(t, ZEBRA.chartsPlus);
 // Tables+ and Charts+ are the two visuals whose GUID carries "Plus" after the product name. View-mode
 // comments exist only on them; the certified twins declare the same property and ignore it.
-const isPlus = (t = "") => /^ZebraBI(?:Tables|Charts)Plus/.test(t);
+const isPlus = (t) => typeof t === "string" && /^ZebraBI(?:Tables|Charts)Plus/.test(t);
 
 /** `visual.objects.<name>` is a list of one. Reach into the first entry's properties. */
 const obj = (v, name) => {
@@ -56,7 +65,11 @@ const blob = (p) => {
   if (!s) return null;
   try { return JSON.parse(s); } catch { return null; }
 };
-const projections = (v, role) => v?.visual?.query?.queryState?.[role]?.projections ?? [];
+// An array, always: a malformed file can hold anything where a list belongs, and a checker reports, never throws.
+const projections = (v, role) => {
+  const list = v?.visual?.query?.queryState?.[role]?.projections;
+  return Array.isArray(list) ? list : [];
+};
 
 /**
  * Which lines sit inside a ``` fenced body.
@@ -91,22 +104,28 @@ function fencedLines(text) {
  * Blank out everything in a TMDL file that is NOT executable DAX, line by line, returning an array
  * the same length as the input so line numbers still line up.
  *
- * Blanked: `///` descriptions (prose, and prose can quote DAX), `//` and `--` line comments, and
- * the CONTENTS of string literals. What remains is code.
+ * Blanked: `///` descriptions (prose, and prose can quote DAX), `//` and `--` line comments,
+ * `/* ... *\/` block comments (across lines), and the CONTENTS of string literals. What remains is code.
  *
  * ☠️ This is the guard the `//` rule learned the hard way -- matching DAX-shaped text anywhere in a
  * .tmdl file produced 207 false positives across 7 of the 20 shipped templates, because vendor
  * measures are full of commented-out DAX. Any new DAX rule must go through here.
  */
 function daxOnly(text) {
+  let inBlock = false;                                // inside /* ... */, which can span lines
   return text.split(/\r?\n/).map((line) => {
-    if (/^\s*\/\/\//.test(line)) return "";          // description: prose
+    if (!inBlock && /^\s*\/\/\//.test(line)) return "";   // description: prose
     let out = "";
     let inString = false;
     for (let i = 0; i < line.length; i++) {
       const ch = line[i];
+      if (inBlock) {
+        if (ch === "*" && line[i + 1] === "/") { inBlock = false; i++; out += "  "; } else out += " ";
+        continue;
+      }
       if (ch === '"') { inString = !inString; out += '"'; continue; }
       if (inString) { out += " "; continue; }          // keep length, drop content
+      if (ch === "/" && line[i + 1] === "*") { inBlock = true; i++; out += "  "; continue; }
       if ((ch === "/" && line[i + 1] === "/") || (ch === "-" && line[i + 1] === "-")) break;
       out += ch;
     }
@@ -163,12 +182,211 @@ function partitionSources(src, lines) {
   return out;
 }
 
+/**
+ * The 0-based line indexes of a model source that hold M, not DAX: the `source` body of a partition
+ * written `= m`, and the body of a shared `expression`. A name such as `KPI` is an ordinary step or
+ * record in M (`KPI[Name]` is a field access there), so a DAX-name rule must not read those lines.
+ */
+function mLineSet(src) {
+  const skip = new Set();
+  if (!src.tree) return skip;
+  const mark = (owner) => {
+    const from = owner.line - 1;
+    const to = Math.max(owner.bodyEnd ?? 0, from + (owner.body ? owner.body.length : 0) + (owner.fenced ? 1 : 0));
+    for (let k = from; k <= to; k++) skip.add(k);
+  };
+  for (const n of src.tree.nodes) {
+    if (n.type === "expression") mark(n);
+    if (n.type !== "partition" || String(n.def || "").trim().toLowerCase() !== "m") continue;
+    for (const pr of n.props) if (pr.name.toLowerCase() === "source") mark(pr);
+  }
+  return skip;
+}
+
+/** The first `SourceRef.Entity` anywhere under a query expression, or null. */
+function entityOf(x) {
+  if (!x || typeof x !== "object") return null;
+  if (x.SourceRef && typeof x.SourceRef.Entity === "string") return x.SourceRef.Entity;
+  for (const k of Object.keys(x)) { const r = entityOf(x[k]); if (r) return r; }
+  return null;
+}
+
+/**
+ * Whether a query field is a point on a time axis, judged from the model: a column typed `dateTime`,
+ * any column of a table marked `dataCategory: Time` (a date table's Year, Quarter, Month, Day), or a
+ * level of Power BI's own `Date Hierarchy`. A column the model does not declare is not judged.
+ */
+function fieldIsTime(model, field) {
+  const tables = model.tables || [];
+  const tableOf = (name) => tables.find((t) => t.name.trim().toLowerCase() === String(name || "").trim().toLowerCase());
+  const marked = (t) => t && (t.dataCategory || "").trim() === "Time";
+  if (field && field.Column) {
+    const t = tableOf(entityOf(field.Column.Expression));
+    if (!t) return false;
+    if (marked(t)) return true;
+    const c = t.columns.find((x) => x.name.trim().toLowerCase() === String(field.Column.Property || "").trim().toLowerCase());
+    return Boolean(c) && /^datetime$/i.test((c.dataType || "").trim());
+  }
+  if (field && field.HierarchyLevel) {
+    const hl = field.HierarchyLevel;
+    if (hl.Expression?.Hierarchy?.Hierarchy === "Date Hierarchy" && /^(Year|Quarter|Month|Day)$/.test(hl.Level || "")) return true;
+    return marked(tableOf(entityOf(hl.Expression)));
+  }
+  return false;
+}
+
 /** A short rendering of a found value for a finding's detail: absent, number 0, string "5.59". */
 function describeValue(v) {
   if (v === undefined) return "no value";
   if (v === null) return "null";
   if (typeof v === "object") return Array.isArray(v) ? "an array" : "an object";
   return `${typeof v} ${JSON.stringify(v)}`;
+}
+
+/** A column or partition expression as `daxOnly` text, joined by newlines: its inline start, then its body. */
+function nodeDax(n) {
+  const parts = [];
+  if (n.def) parts.push(n.def);
+  if (n.inline) parts.push(n.inline);
+  if (n.value && !n.multiline && n.delim === "=") parts.push(n.value);
+  for (const l of n.body || []) parts.push(l);
+  return daxOnly(parts.join("\n")).join("\n");
+}
+
+/**
+ * `daxOnly` of `raw` with every line padded back to its original length, so an offset in the result is
+ * the same offset in `raw` and a string literal blanked here can be read from `raw`.
+ */
+function daxOnlyAligned(raw) {
+  const rawLines = raw.split(/\r?\n/);
+  return daxOnly(raw).map((l, i) => l.padEnd(rawLines[i].length)).join("\n");
+}
+
+/**
+ * In `daxOnly` text, the index of the `)` that closes the `(` at `open`, or -1. A `[column]`, a
+ * `'Table name'` and a "string" are skipped whole, so a parenthesis inside a name is not a call.
+ */
+function closeParen(s, open) {
+  let depth = 0;
+  for (let i = open; i < s.length; i++) {
+    const c = s[i];
+    if (c === "[" || c === "'" || c === '"') { i = endOfName(s, i); continue; }
+    if (c === "(") depth++;
+    else if (c === ")" && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** The index of the character that closes the `[column]`, `'Table'` or "string" opened at `i` (`]]` and `''` escape). */
+function endOfName(s, i) {
+  const close = s[i] === "[" ? "]" : s[i];
+  for (let j = i + 1; j < s.length; j++) {
+    if (s[j] !== close) continue;
+    if (s[j + 1] === close && close !== '"') { j++; continue; }
+    return j;
+  }
+  return s.length;
+}
+
+/** The top-level arguments of the call whose `(` is at `open` and `)` at `close`, as [start, end) pairs. */
+function splitArgs(s, open, close) {
+  const out = [];
+  let from = open + 1, depth = 0;
+  for (let i = open + 1; i < close; i++) {
+    const c = s[i];
+    if (c === "[" || c === "'" || c === '"') { i = endOfName(s, i); continue; }
+    if (c === "(") depth++;
+    else if (c === ")") depth--;
+    else if (c === "," && depth === 0) { out.push([from, i]); from = i + 1; }
+  }
+  out.push([from, close]);
+  return out;
+}
+
+/** Functions that iterate the table (or a column's table) in their first argument, giving the later arguments its row context. */
+const ITERATORS = new Set(["filter", "sumx", "averagex", "minx", "maxx", "countx", "countax", "productx",
+  "concatenatex", "rankx", "medianx", "geomeanx", "stdevx.p", "stdevx.s", "varx.p", "varx.s",
+  "percentilex.inc", "percentilex.exc", "addcolumns", "selectcolumns", "generate", "generateall",
+  "firstnonblank", "lastnonblank", "firstnonblankvalue", "lastnonblankvalue"]);
+
+/**
+ * In `daxOnly` text, the [start, end) spans where a bare `[c]` is read in the row context of a table
+ * other than `table`: the arguments after the first of an iterator (FILTER, SUMX, MAXX ...) whose first
+ * argument names another table first, as in `FILTER ( Map, [Line] = "Sales" )`. A first argument that
+ * names no table (a variable, a bare column) counts as another table too, so such a reference is not judged.
+ */
+function otherRowContexts(s, table) {
+  const out = [];
+  const call = /([A-Za-z_][A-Za-z0-9_.]*)\s*\(/g;
+  let m;
+  while ((m = call.exec(s))) {
+    if (!ITERATORS.has(m[1].toLowerCase())) continue;
+    const open = m.index + m[0].length - 1;
+    const close = closeParen(s, open);
+    if (close < 0) continue;
+    const args = splitArgs(s, open, close);
+    if (args.length < 2) continue;
+    const first = s.slice(args[0][0], args[0][1]);
+    // The first name in it: 'Table', a bare [column] (this table), or a word that is not a function.
+    const n = /'((?:[^']|'')+)'|\[(?:[^\]]|\]\])*\]|([A-Za-z_][A-Za-z0-9_.]*)(?![A-Za-z0-9_.]|\s*\()/.exec(first);
+    if (n && n[1] === undefined && n[2] === undefined) continue;
+    const named = !n ? null : n[1] !== undefined ? n[1].replace(/''/g, "'") : n[2];
+    if (named === null || named.toLowerCase() !== String(table).toLowerCase()) out.push([args[1][0], close]);
+  }
+  return out;
+}
+
+/** [start, end) of `s` between `a` and `b` with surrounding whitespace removed. */
+function trimSpan(s, a, b) {
+  while (a < b && /\s/.test(s[a])) a++;
+  while (b > a && /\s/.test(s[b - 1])) b--;
+  return [a, b];
+}
+
+/**
+ * The columns a calculated table's source defines as `"Name", FORMAT ( [Date], "<fmt>" )`, with the
+ * date table made by `CALENDAR` or `CALENDARAUTO` under `ADDCOLUMNS` (nested `ADDCOLUMNS` allowed), as
+ * { name, fmt }. Anything else returns nothing: the source must be that one expression and nothing
+ * around it, the format call must have two arguments, and its first must be the bare `[Date]` column.
+ * `b` is the aligned `daxOnly` text, `raw` the same text with its strings, read for names and formats.
+ */
+function formatColumns(b, raw, s, e) {
+  [s, e] = trimSpan(b, s, e);
+  const head = /^ADDCOLUMNS\s*\(/i.exec(b.slice(s, e));
+  if (!head) return null;
+  const open = s + head[0].length - 1;
+  const close = closeParen(b, open);
+  if (close !== e - 1) return null;
+  const args = splitArgs(b, open, close);
+  if (args.length < 3 || (args.length - 1) % 2 !== 0) return null;
+  const [bs, be] = trimSpan(b, args[0][0], args[0][1]);
+  const base = b.slice(bs, be);
+  let found;
+  const cal = /^CALENDAR(?:AUTO)?\s*\(/i.exec(base);
+  if (cal) {
+    const o = bs + cal[0].length - 1;
+    if (closeParen(b, o) !== be - 1) return null;
+    found = [];
+  } else {
+    found = formatColumns(b, raw, bs, be);
+    if (!found) return null;
+  }
+  const literal = (a, z) => { [a, z] = trimSpan(b, a, z); return /^"\s*"$/.test(b.slice(a, z)) ? raw.slice(a + 1, z - 1) : null; };
+  for (let i = 1; i < args.length; i += 2) {
+    const name = literal(args[i][0], args[i][1]);
+    const [xs, xe] = trimSpan(b, args[i + 1][0], args[i + 1][1]);
+    const f = /^FORMAT\s*\(/i.exec(b.slice(xs, xe));
+    if (name === null || !f) continue;
+    const fo = xs + f[0].length - 1;
+    if (closeParen(b, fo) !== xe - 1) continue;
+    const fa = splitArgs(b, fo, xe - 1);
+    if (fa.length !== 2) continue;
+    const [as, ae] = trimSpan(b, fa[0][0], fa[0][1]);
+    if (!/^\[Date\]$/i.test(b.slice(as, ae))) continue;
+    const fmt = literal(fa[1][0], fa[1][1]);
+    if (fmt !== null) found.push({ name: name.replace(/""/g, '"'), fmt: fmt.toLowerCase() });
+  }
+  return found;
 }
 
 
@@ -605,17 +823,19 @@ const checkers = {
 
   /**
    * ---------------------------------------------------------------------------------------------
-   * THE FOUR DAX RULES. Read this before adding a fifth.
+   * THE DAX RULES. Read this before adding another.
    *
    * Everything from the first `=` onward is DAX, and this file has always treated it as opaque on
    * purpose: judging an expression needs the model's names and types, which no file check has.
-   * These four are the exception because each is a HARD PARSE OR EVALUATION ERROR whose shape is
+   * These are the exception because each is a HARD PARSE OR EVALUATION ERROR whose shape is
    * visible in the text alone. That matters for false positives: an expression that trips one of
    * these cannot work, so the rule cannot fire on a correct report -- which is the bar AGENTS.md
    * sets and the reason the wider "is this DAX sensible" rules were not written.
    *
    * The fourth is `datatable-rows-must-be-constants`, above: it reads a partition's `source`
-   * through `daxOnly()` and flags only DATE in a row.
+   * through `daxOnly()` and flags only DATE in a row. The fifth is `dax-kpi-table-must-be-quoted`,
+   * at the end of this object: the sibling of the Calculations rule for the one other word with
+   * field evidence, skipping lines of M.
    *
    * The three below are hard errors on Desktop 2.157 against a live model.
    * See feedback/2026-09-05-dax-layer-measured.md.
@@ -953,7 +1173,7 @@ const checkers = {
     };
     const out = [];
     for (const v of p.visuals) {
-      const prefix = Object.values(ZEBRA).find((z) => (v.visualType ?? "").startsWith(z));
+      const prefix = Object.values(ZEBRA).find((z) => hasPrefix(v.visualType, z));
       if (!prefix) continue;
       for (const [role, cap] of Object.entries(MAX[prefix])) {
         const n = projections(v.parsed, role).length;
@@ -1209,6 +1429,28 @@ const checkers = {
         return sd.isDefaultSort !== true;
       })
       .map((v) => ({ location: `${v.rel}:visual.query.sortDefinition` }));
+  },
+
+  /**
+   * A table with computed rows sorted by a value column: the subtotals land among the lines they total.
+   *
+   * The predicate is `enc.computedRowsSortedByValue` and its comment states what counts and why.
+   * Measured over every Tables and Tables+ with `addedFormulas` in the 20 shipped templates and the
+   * working projects (31 tables): silent on all of them, because each writes `categorySort` 0 with
+   * `chartSort` 0, `columnName` only, or no sort at all. The branch that catches a `categorySort` 0
+   * with a value column and no `chartSort` rests on one Desktop render and is vacuous against the
+   * templates (all certified Tables, none omits `chartSort`): a single sighting, kept narrow.
+   */
+  "computed-rows-sorted-by-value"(p) {
+    const out = [];
+    for (const v of p.visuals) {
+      if (!isTable(v.visualType)) continue;
+      const cats = projections(v.parsed, "Category")
+        .flatMap((x) => [x?.field?.Column?.Property, x?.field?.Hierarchy?.Hierarchy, x?.field?.HierarchyLevel?.Level, x?.nativeQueryRef, x?.displayName]);
+      const hit = enc.computedRowsSortedByValue(v.parsed?.visual?.objects, cats);
+      if (hit) out.push({ location: `${v.rel}:sortSettings (${hit.computedRows} computed rows)` });
+    }
+    return out;
   },
 
   /** A handful of properties accept a value and change nothing at all. */
@@ -2107,6 +2349,515 @@ const checkers = {
           const o = f.owner.kind === "prop" ? f.owner.owner : f.owner;
           out.push({ location: `${s.rel}:${f.line}`, detail: `'${f.property}:' sits inside the DAX body of ${o.type} '${o.name}' -- indent the body one level deeper than the properties` });
         }
+      }
+    }
+    return out;
+  },
+
+  // --- rules added 22 Nov 2026, each from a field report ---
+  //
+  // Every one is gated on the exact shape in the report, and every one was run over the corpus of
+  // projects known to open (the 20 shipped templates and the agent-built projects that render) before
+  // it was kept.
+
+  /**
+   * `KPI` is a reserved word in DAX, like `Calculations`: a table named `KPI` loads, and every
+   * unquoted reference (`SELECTEDVALUE ( KPI[Name] )`) fails with "The syntax for 'KPI' is
+   * incorrect", which blanks every visual that uses the measure. `'KPI'[Name]` is fine.
+   *
+   * Only the evidenced word, only in the column-reference position `KPI[`, and only when the model
+   * declares such a table (a variable called kpi is never followed by a bracket). Lines of M (a partition written
+   * `= m`, a shared expression) are skipped: there `KPI[Name]` is a record field access. Read through
+   * `daxOnly`, so a comment or a string that says KPI[Name] is not code.
+   */
+  "dax-kpi-table-must-be-quoted"(p) {
+    if (!p.model || !p.model.present) return [];
+    const declares = (p.model.sources || []).some((s) => /^\s*table\s+'?KPI'?\s*$/im.test(s.text));
+    if (!declares) return [];
+    const out = [];
+    for (const src of p.model.sources || []) {
+      const lines = daxOnly(src.text);
+      const m = mLineSet(src);
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i] || m.has(i)) continue;
+        if (/(?<!['\w.])KPI\s*\[/i.test(lines[i])) {
+          out.push({ location: `${src.rel}:${i + 1}`, detail: "the table 'KPI' is referenced without quotes; write 'KPI'[Column]" });
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * A Zebra BI visual type used on a page must be registered in `report.json`. A type that is not
+   * leaves the visual an unresolved placeholder, so the page draws without it. The AppSource visuals
+   * register as a bare GUID in `publicCustomVisuals`; a visual embedded in the report or minted by
+   * the organization's store registers through `resourcePackages` instead (and then
+   * `publicCustomVisuals` is correctly empty), so a type found there is registered too. The check is
+   * the exact type string, ignoring case. A report with no readable `report.json` is not judged.
+   *
+   * MEASURED 22 Nov 2026, why the registration is read from all three places: the first form of this
+   * rule, "listed in `publicCustomVisuals`" alone, fires on all 20 shipped templates, 17 of which
+   * leave `publicCustomVisuals` empty and register every Zebra BI visual through `resourcePackages`.
+   * Every one of them opens. With the three mechanisms read, the 20 templates and 69 further working
+   * projects give zero findings.
+   */
+  "zebra-visual-type-must-be-registered"(p) {
+    const r = p.files.get("definition/report.json");
+    if (!r || r.parseError || !r.parsed || typeof r.parsed !== "object") return [];
+    const listed = new Set((Array.isArray(r.parsed.publicCustomVisuals) ? r.parsed.publicCustomVisuals : [])
+      .filter((x) => typeof x === "string").map((x) => x.toLowerCase()));
+    const packaged = JSON.stringify([r.parsed.resourcePackages ?? null, r.parsed.organizationCustomVisuals ?? null]).toLowerCase();
+    const used = new Map();     // visualType -> how many visuals use it
+    for (const v of p.visuals) if (isZebra(v.visualType)) used.set(v.visualType, (used.get(v.visualType) || 0) + 1);
+    const missing = [...used].filter(([type]) => !listed.has(type.toLowerCase()) && !packaged.includes(type.toLowerCase()));
+    if (!missing.length) return [];
+    // One finding for the one fault, the registration list; the detail names every type it lacks.
+    return [{ location: "definition/report.json:publicCustomVisuals",
+      detail: `not registered: ${missing.map(([type, n]) => `'${type}' (${n} visual${n === 1 ? "" : "s"})`).join(", ")}; add each to publicCustomVisuals` }];
+  },
+
+  /**
+   * A textbox keeps its `paragraphs` in `visual.objects.general`. Written under
+   * `visualContainerObjects.general` (where the title, background and border live) it is a property
+   * the container schema does not declare, and Desktop refuses the visual: "An additional property
+   * 'paragraphs' was included". `textbox-height-below-font-floor` reads either place for its font
+   * sizes, so the two agree on where the paragraphs are; this one says which place is wrong.
+   */
+  "textbox-paragraphs-must-be-in-objects"(p) {
+    const out = [];
+    for (const v of p.visuals) {
+      if (v.visualType !== "textbox") continue;
+      const general = v.parsed?.visual?.visualContainerObjects?.general;
+      if (!Array.isArray(general)) continue;
+      general.forEach((e, i) => {
+        const props = e && typeof e === "object" ? e.properties : null;
+        if (props && typeof props === "object" && Object.prototype.hasOwnProperty.call(props, "paragraphs")) {
+          out.push({ location: `${v.rel}:visualContainerObjects.general[${i}].properties.paragraphs` });
+        }
+      });
+    }
+    return out;
+  },
+
+  /**
+   * Time runs along a Charts X axis. `chartSettings.showVerticalCharts: true` turns the chart on its
+   * side, which puts months or years down the page. Read from the model: the Category is a column typed
+   * `dateTime`, a column of a table marked `dataCategory: Time`, or a level of the `Date Hierarchy`.
+   * An account, product or region category (a ranking, a cash-flow bridge) is silent, and so is a
+   * report with no model to read. Only the first Category level is judged: in a drill hierarchy it
+   * is the level the chart opens on, so Account then Month is a ranking with a drill.
+   */
+  "charts-vertical-orientation-needs-a-non-time-category"(p) {
+    if (!p.model || !p.model.present) return [];
+    const out = [];
+    for (const v of p.visuals) {
+      if (!isCharts(v.visualType)) continue;
+      if (lit(obj(v.parsed, "chartSettings")?.showVerticalCharts) !== "true") continue;
+      const first = projections(v.parsed, "Category")[0];
+      const hit = first && typeof first === "object" && fieldIsTime(p.model, first.field) ? first : null;
+      if (hit) {
+        const f = hit.field.Column || hit.field.HierarchyLevel;
+        const what = hit.field.Column ? `${entityOf(f.Expression)}[${f.Property}]` : `${entityOf(f.Expression) || "Date Hierarchy"} ${f.Level}`;
+        out.push({ location: `${v.rel}:chartSettings.showVerticalCharts`, detail: `the Category ${what} is a time field` });
+      }
+    }
+    return out;
+  },
+
+  /**
+   * A calculated table's expression is indented with tabs all the way down. Desktop refuses a body
+   * that starts tab-indented and then continues with space-indented lines (rows of a DATATABLE written
+   * with eight spaces under a tab-indented `source =`): "Invalid indentation was detected!" at the
+   * first such line. A file indented with spaces throughout is consistent and is not judged, and the
+   * rule reads only a partition written `= calculated`.
+   *
+   * The body is found by the characters of the leading whitespace, not by its width: a space-indented
+   * row can measure the same width as `source`, which is exactly why a width test would end the body
+   * before it.
+   */
+  "calculated-source-lines-must-be-tab-indented"(p) {
+    if (!p.model || !p.model.present) return [];
+    const out = [];
+    for (const src of p.model.sources || []) {
+      if (!src.tree) continue;
+      const raw = src.text.split(/\r?\n/);
+      const lead = (l) => /^[\t ]*/.exec(l)[0];
+      for (const n of src.tree.nodes) {
+        if (n.type !== "partition" || String(n.def || "").trim().toLowerCase() !== "calculated") continue;
+        for (const pr of n.props) {
+          if (pr.delim !== "=" || pr.name.toLowerCase() !== "source") continue;
+          // A body between ``` fences is read verbatim, indentation included, so it is not judged.
+          if (pr.fenced) continue;
+          const i = pr.line - 1;
+          if (!lead(raw[i]).includes("\t") || lead(raw[i]).includes(" ")) continue;
+          const srcTabs = lead(raw[i]).length;
+          let started = false;
+          for (let j = i + 1; j < raw.length; j++) {
+            if (raw[j].trim() === "") continue;
+            const ws = lead(raw[j]);
+            if (ws.includes("\t")) {
+              // A line led by a tab is body while it is deeper than `source`; otherwise it is the
+              // next property or object. (A tab followed by alignment spaces still counts as tabs.)
+              if ((ws.match(/\t/g) || []).length <= srcTabs) break;
+              started = true;
+              continue;
+            }
+            if (ws.length === 0) break;                         // column 0: an object
+            if (ws.length < srcTabs * 4) break;                 // narrower than `source`: a property, not a row
+            if (!started) break;                                // the body did not start in tabs
+            out.push({ location: `${src.rel}:${j + 1}`,
+              detail: `a space-indented line follows tab-indented lines in the source of partition '${n.name}'; indent every line with tabs` });
+            break;
+          }
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * `sortByColumn`, a hierarchy level's `column` and `groupByColumn` take the NAME of a column of the
+   * same table: bare (`MonthNumber`) or single-quoted when it needs quoting (`'Month Number'`, with
+   * `''` for a quote inside). A DAX-style reference, `'Calendar'[Month Number]` or
+   * `Calendar[Month Number]`, or a quote that is not a well-formed quoted name, is refused by the
+   * TMDL loader and the whole model does not load: "Parsing error type - InvalidName ...
+   * single-quote character in name must be escaped!". A dot outside quotes is not judged.
+   *
+   * Covered because the accepted form is stated in the reference and every one of the 369 uses in
+   * the corpus of real models (710 .tmdl files) is a bare or a quoted name. Relationship `fromColumn` and `toColumn`
+   * (which take `Table.Column`) are read by `tmdl-relationship-endpoints-must-resolve`, so they are
+   * not repeated here. Not covered: a variation's `relationship`, `defaultHierarchy` and
+   * `defaultColumn` (Desktop writes them on its own date tables and the reference says never author
+   * them), a calendar group's `primaryColumn` / `associatedColumn` / `column`, `alternateOf`'s
+   * `baseTable` / `baseColumn`, and a model's `defaultMeasure`: the corpus has no instance of those,
+   * so silence on it would prove nothing.
+   */
+  "tmdl-column-name-property-must-be-a-plain-name"(p) {
+    if (!p.model || !p.model.present) return [];
+    const out = [];
+    // Returns why a value is not a plain (bare or well-formed quoted) name, or null.
+    const problem = (v) => {
+      let i = 0;
+      const n = v.length;
+      if (v[0] === "'") {
+        i = 1;
+        for (;;) {
+          if (i >= n) return "its quote is never closed";
+          if (v[i] === "'") { if (v[i + 1] === "'") { i += 2; continue; } break; }
+          i++;
+        }
+        const rest = v.slice(i + 1);
+        if (rest === "") return null;
+        return rest.startsWith("[") ? "it is a DAX reference, 'Table'[Column]" : "text follows the closing quote";
+      }
+      if (v[0] === "[") return "it is a bracketed reference, [Column]";
+      if (/[[\]]/.test(v)) return "it is a DAX reference, Table[Column]";
+      if (v.includes("'")) return "it holds a single quote that is not escaped";
+      return null;
+    };
+    const WHERE = { column: ["sortbycolumn"], level: ["column"], relatedcolumndetails: ["groupbycolumn"] };
+    for (const src of p.model.sources || []) {
+      if (!src.tree) continue;
+      for (const n of src.tree.nodes) {
+        const names = WHERE[n.type];
+        if (!names) continue;
+        for (const pr of n.props) {
+          if (!names.includes(pr.name.toLowerCase()) || pr.delim !== ":" || !pr.value) continue;
+          const why = problem(pr.value.trim());
+          if (why) out.push({ location: `${src.rel}:${pr.line}`, detail: `${pr.name}: ${pr.value.trim()} -- ${why}; write the column name alone` });
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * `chartSettings.calculations` on a Tables or Tables+ visual is read as ONE COMPARISON PAIR PER
+   * VARIANCE SLOT, by array position: each entry is split on `-` and only the first two parts are
+   * kept, and an entry that names a scenario that is not bound ends the loop. So
+   * `["actual-plan","actual-plan-percent","actual-previousYear","actual-previousYear-percent"]` draws
+   * the plan variance in slots 1 and 2 and never the previous-year variance, with no error. Read from
+   * the visual's own parser (certified Tables 8.3.0.37 and Tables+ 8.3.0.16 carry the same code).
+   *
+   * The slots are simulated by `tableComparisonSlots` in encoders.js, the one implementation the
+   * encoder, the writers and this rule share: slot k starts as (value scenario, k-th bound reference),
+   * the entries overwrite the slots they reach, and the rule fires when two DRAWN slots end up holding
+   * the same pair. That
+   * is the render-verified defect; an entry that merely carries a `-percent` tail but leaves every
+   * drawn slot distinct is not flagged, and neither is a `-percent` entry that lands past the drawn
+   * slots (a table with two scenarios draws one variance, so
+   * `["actual-previousYear","actual-previousYear-percent"]` is harmless there).
+   *
+   * The bound references come from the roles and their projection counts in the visual's own order
+   * (PreviousYear, then Plan and Forecast: Plan before Forecast when PreviousYear is bound, Forecast
+   * before Plan when it is not); a role with several projections adds plan2 / plan3 and
+   * forecast2 / forecast3, and no more: the visual names three measures per role, and a table with no
+   * Values bound takes its value scenario from Forecast, Previous year or Plan, as the visual's own role
+   * assignment does. A `calculations` value that is not a JSON array is not judged (the visual falls
+   * back to its defaults).
+   */
+  "tables-calculations-must-name-distinct-drawn-pairs"(p) {
+    const out = [];
+    for (const v of p.visuals) {
+      if (!isTable(v.visualType)) continue;
+      const calcs = blob(obj(v.parsed, "chartSettings")?.calculations);
+      if (!Array.isArray(calcs)) continue;
+      const roles = {};
+      for (const role of ["Values", "PreviousYear", "Plan", "Forecast"]) roles[role] = projections(v.parsed, role).length;
+      // One implementation of the visual's slot logic, shared with the encoder and the writers.
+      const sim = enc.tableComparisonSlots(roles, calcs);
+      if (!sim.repeats.length) continue;
+      out.push({ location: `${v.rel}:chartSettings.calculations`,
+        detail: `the variance slots draw ${sim.slots.map((s) => s.comparison).join(", ")}`
+          + (sim.missing.length ? `; ${sim.missing.join(", ")} is not drawn` : "") });
+    }
+    return out;
+  },
+
+  /**
+   * `definition.pbir` carries the PBIR `$schema` and `"version": "4.0"`. One build wrote
+   * `{ "version": "1.0", "datasetReference": ... }` with no `$schema` beside a report folder in the PBIR
+   * format (a `definition/` folder of JSON files), and Desktop opened an empty Page 1 with no dialog
+   * instead of its pages. What is known is the mismatch between the file and the folder, not the
+   * mechanism, so the finding says only that. A `$schema` that is present is `pbir-schema-url-invalid`'s;
+   * a missing `$schema` beside version 4.0 is NOT flagged (Desktop loaded those builds).
+   */
+  "pbir-version-must-match-the-pbir-folder-format"(p) {
+    if (!p.files.has("definition/report.json")) return [];
+    const out = [];
+    for (const f of p.pbirFiles || []) {
+      if (f.parseError || !f.parsed || typeof f.parsed !== "object") continue;
+      const v = f.parsed.version;
+      if (typeof v !== "string" && typeof v !== "number") continue;
+      if (typeof f.parsed.$schema === "string") continue;
+      const m = /^(\d+)/.exec(String(v).trim());
+      if (m && Number(m[1]) < 4) {
+        out.push({ location: `${f.rel}:version`,
+          detail: `version is ${JSON.stringify(v)} and there is no $schema, beside a report folder in the PBIR format; write the $schema and "version": "4.0"` });
+      }
+    }
+    return out;
+  },
+
+  /**
+   * Every column a calculated table declares carries `sourceColumn: [Name]` (with `isNameInferred`).
+   * Desktop: "Column 'Year' in calculated table 'Financials' is missing the SourceColumn property".
+   * Judged on a `column` of a table whose partition is written `= calculated` and that has no `=` of
+   * its own: a column with an expression is a calculated COLUMN, which carries its DAX and no
+   * `sourceColumn`, and a column of an imported table is another rule's business.
+   */
+  "calculated-table-column-must-declare-sourcecolumn"(p) {
+    if (!p.model || !p.model.present) return [];
+    const out = [];
+    for (const src of p.model.sources || []) {
+      if (!src.tree) continue;
+      for (const t of src.tree.nodes) {
+        if (t.type !== "table") continue;
+        if (!t.children.some((c) => c.type === "partition" && String(c.def || "").trim().toLowerCase() === "calculated")) continue;
+        for (const c of t.children) {
+          if (c.type !== "column" || c.hasDefault) continue;
+          if (T.prop(c, "sourceColumn")) continue;
+          out.push({ location: `${src.rel}:${c.line}`,
+            detail: `column '${c.name}' of calculated table '${t.name}' has no sourceColumn; write sourceColumn: [${c.name}]` });
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * A column sorted (`sortByColumn`) by a calculated column whose expression reads the sorted column,
+   * directly or through other calculated columns of the same table. Desktop loads the model, then
+   * refuses to evaluate it: "A circular dependency was detected: T[Group], T[Group order], T[Group]";
+   * every calculated table holds no data and every visual shows "Error fetching data for this visual".
+   * The two edges of the loop: a calculated column cannot be evaluated before the columns its
+   * expression reads, and a column sorted by another is built from that column's values.
+   *
+   * Judged per table, from the TMDL tree, on plain names only: a column of the same table named as
+   * `T[c]` or `'T'[c]` with no space before the bracket, or a bare `[c]` when no measure anywhere in
+   * the model is called c and it is not read in the row context of another table (the later arguments
+   * of `FILTER ( Map, ... )` or another iterator over another table). Not judged, so silent: references across tables (RELATED, LOOKUPVALUE),
+   * context transition (CALCULATE, a measure, EARLIER), a whole-table reference, calculated tables and
+   * calculation groups. These may cycle as well; none was reproduced, so leaving them out costs only
+   * misses. A sort column that is a data column or a calculated-table column has no expression and no
+   * edge; a calculated sort column that reads another column (`Month` by `MONTH ( [Date] )`) is silent.
+   * Strings, comments and descriptions are blanked first (`daxOnly`).
+   */
+  "tmdl-sort-column-reads-the-column-it-sorts"(p) {
+    if (!p.model || !p.model.present) return [];
+    const key = (s) => String(s).toLowerCase();
+    const measures = new Set();
+    for (const src of p.model.sources || []) {
+      if (!src.tree) continue;
+      for (const n of src.tree.nodes) if (n.type === "measure" && !T.underCulture(n)) measures.add(key(n.name));
+    }
+    const out = [];
+    for (const src of p.model.sources || []) {
+      if (!src.tree) continue;
+      for (const t of src.tree.nodes) {
+        if (t.type !== "table" || T.underCulture(t)) continue;
+        const cols = new Map();
+        for (const c of t.children) {
+          if (c.type !== "column") continue;
+          const calc = Boolean(T.expressionOf(c));
+          cols.set(key(c.name), { name: c.name, calc, dax: calc ? nodeDax(c) : "", sortBy: T.propValue(c, "sortByColumn") });
+        }
+        // The columns of this table that an expression reads, by lowercase name.
+        const reads = (c) => {
+          const found = new Set();
+          const elsewhere = otherRowContexts(c.dax, t.name);
+          const re = /(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*))?\[((?:[^\]]|\]\])+)\]/g;
+          let m;
+          while ((m = re.exec(c.dax))) {
+            const col = key(m[3].replace(/\]\]/g, "]"));
+            const table = m[1] !== undefined ? m[1].replace(/''/g, "'") : m[2];
+            if (table !== undefined) { if (key(table) === key(t.name)) found.add(col); continue; }
+            // A bare [c]: a space after a table name still qualifies it, and a measure of that name is a measure.
+            const before = c.dax.slice(0, m.index).replace(/\s+$/, "");
+            const word = /([A-Za-z_][A-Za-z0-9_]*)$/.exec(before);
+            if (before.endsWith("'") || (word && !/^(?:return|not|in|and|or)$/i.test(word[1]))) continue;
+            // Inside FILTER ( Map, ... ) or another iterator over another table, a bare [c] is that table's.
+            if (elsewhere.some(([a, b]) => m.index >= a && m.index < b)) continue;
+            if (!measures.has(col)) found.add(col);
+          }
+          return found;
+        };
+        for (const [aKey, a] of cols) {
+          const raw = a.sortBy && a.sortBy.trim();
+          if (!raw || /[[\]]/.test(raw.replace(/^'(?:[^']|'')*'$/, ""))) continue;   // a DAX reference is another rule's
+          const bKey = key(T.unquoteName(raw));
+          const b = cols.get(bKey);
+          if (!b || !b.calc || bKey === aKey) continue;
+          const seen = new Set();
+          const stack = [bKey];
+          let reader = null;
+          while (stack.length && !reader) {
+            const k = stack.pop();
+            if (seen.has(k)) continue;
+            seen.add(k);
+            const c = cols.get(k);
+            if (!c || !c.calc) continue;
+            for (const r of reads(c)) { if (r === aKey) { reader = c; break; } stack.push(r); }
+          }
+          if (reader) out.push({ location: `${src.rel}:column ${a.name} (sortByColumn ${b.name}; ${reader.name} reads ${a.name})` });
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * A slicer whose saved selection names a text value that its column cannot hold, decided only where
+   * the files fix the column's values. Power BI applies the filter as written: no row matches, every
+   * measure is blank, and a Tables+ or Charts+ visual with `suppressNulls` draws an empty frame while
+   * the dropdown still shows the missing value as selected. The way in is a month spelled differently
+   * from the model: `"Month", FORMAT ( [Date], "mmm" )` holds `Sep`, the slicer selects `September`.
+   *
+   * What is decidable, and nothing else is judged:
+   *   - the report's own model (the one its definition.pbir points at) has an explicit English
+   *     `culture:`; the names FORMAT produces depend on it, and a model with no culture takes the
+   *     machine's. The abbreviated forms (`mmm`, `ddd`) are judged for `en` and `en-US` only, because
+   *     other English cultures spell some of them differently (September is `Sept` in en-GB);
+   *     the spelled-out forms (`mmmm`, `dddd`) are the same in every English culture;
+   *   - a table whose only partition is `calculated` and whose whole source is `ADDCOLUMNS` over
+   *     `CALENDAR` or `CALENDARAUTO`, the column defined as `FORMAT ( [Date], "<fmt>" )` with `<fmt>`
+   *     exactly mmm, mmmm, ddd or dddd (any case) and no third argument, and the model column bound to
+   *     it by `sourceColumn: [Name]` a plain string column with no expression of its own. Another
+   *     format string, a concatenation around the call or a different source is never judged;
+   *   - a slicer (`visualType: slicer`) whose `general.filter.filter` holds a `Where` of `In` over that
+   *     column and a string literal. `Not In`, flat-nested selections, filter-pane filters and
+   *     non-string literals are not judged. Text is compared as Power BI compares it, without case
+   *     (`'sep'` is `Sep`), and a literal that matches once its surrounding spaces are trimmed is
+   *     not fired on, because the files do not say whether the filter trims.
+   * A column's values the files cannot fix (an M or imported table, any other expression) stay unjudged.
+   */
+  "slicer-selection-is-not-a-value-of-its-column"(p) {
+    if (!p.model || !p.model.present) return [];
+    const key = (s) => String(s).trim().toLowerCase();
+    const sources = p.model.sources || [];
+    // The model this report points at, not merely the first one found beside it.
+    const target = (p.pbirFiles || []).map((f) => String(f.byPath || "").split(/[\\/]/).filter(Boolean).pop())
+      .filter(Boolean);
+    const modelDir = sources.length ? sources[0].rel.split("/")[0] : null;
+    if (!modelDir || target.length !== 1 || key(target[0]) !== key(modelDir)) return [];
+    let culture = null;
+    for (const src of sources) {
+      if (!src.tree) continue;
+      for (const n of src.tree.nodes) if (n.type === "model") culture = T.propValue(n, "culture");
+    }
+    if (!culture) return [];
+    culture = T.unquoteName(culture).toLowerCase();
+    if (culture !== "en" && !culture.startsWith("en-")) return [];
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    const DAYS_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const SETS = { mmm: MONTHS, mmmm: FULL, ddd: DAYS, dddd: DAYS_FULL };
+    const us = culture === "en" || culture === "en-us";
+    // table.column (the model's own names, lowercase) -> the closed set of values it holds
+    const closed = new Map();
+    for (const src of sources) {
+      if (!src.tree) continue;
+      for (const t of src.tree.nodes) {
+        if (t.type !== "table" || T.underCulture(t)) continue;
+        const parts = t.children.filter((c) => c.type === "partition");
+        if (parts.length !== 1 || String(parts[0].def || "").trim().toLowerCase() !== "calculated") continue;
+        const sp = T.prop(parts[0], "source");
+        if (!sp || sp.delim !== "=") continue;
+        const rawParts = [];
+        if (sp.inline) rawParts.push(sp.inline);
+        if (sp.value && !sp.multiline) rawParts.push(sp.value);
+        for (const l of sp.body || []) rawParts.push(l);
+        const raw = rawParts.join("\n");
+        const defined = formatColumns(daxOnlyAligned(raw), raw, 0, raw.length);
+        if (!defined) continue;
+        const dup = new Set();
+        const seen = new Set();
+        for (const d of defined) { if (seen.has(key(d.name))) dup.add(key(d.name)); seen.add(key(d.name)); }
+        for (const d of defined) {
+          const values = SETS[d.fmt];
+          if (!values || dup.has(key(d.name)) || (!us && (d.fmt === "mmm" || d.fmt === "ddd"))) continue;
+          for (const c of t.children) {
+            if (c.type !== "column" || T.expressionOf(c)) continue;
+            const sc = T.propValue(c, "sourceColumn");
+            const dt = T.propValue(c, "dataType");
+            if (!sc || key(sc.replace(/^\[|\]$/g, "")) !== key(d.name)) continue;
+            if (dt && key(dt) !== "string") continue;
+            closed.set(`${key(t.name)}\u0000${key(c.name)}`, { table: t.name, column: c.name, values: new Set(values.map(key)) });
+          }
+        }
+      }
+    }
+    if (!closed.size) return [];
+    const out = [];
+    for (const v of p.visuals || []) {
+      if (v.visualType !== "slicer" || v.parseError) continue;
+      const f = obj(v.parsed, "general")?.filter?.filter;
+      if (!f || typeof f !== "object" || !Array.isArray(f.Where)) continue;
+      const alias = new Map();
+      for (const s of Array.isArray(f.From) ? f.From : []) {
+        if (s && typeof s.Name === "string" && typeof s.Entity === "string" && (s.Type === undefined || s.Type === 0)) alias.set(s.Name, s.Entity);
+      }
+      for (const w of f.Where) {
+        const inn = w?.Condition?.In;
+        if (!inn || !Array.isArray(inn.Expressions) || !Array.isArray(inn.Values)) continue;
+        inn.Expressions.forEach((ex, i) => {
+          const ref = ex?.Column;
+          const src = ref?.Expression?.SourceRef;
+          const entity = src && (src.Source !== undefined ? alias.get(src.Source) : src.Entity);
+          if (!entity || typeof ref.Property !== "string") return;
+          const col = closed.get(`${key(entity)}\u0000${key(ref.Property)}`);
+          if (!col) return;
+          for (const row of inn.Values) {
+            const raw = Array.isArray(row) ? row[i]?.Literal?.Value : undefined;
+            const m = typeof raw === "string" ? /^'([\s\S]*)'$/.exec(raw) : null;
+            if (!m) continue;
+            const value = m[1].replace(/''/g, "'");
+            if (col.values.has(key(value))) continue;
+            out.push({ location: `${v.rel}:objects.general.filter (${col.table}.${col.column} = '${value}')` });
+          }
+        });
       }
     }
     return out;

@@ -43,6 +43,8 @@ re-done late.
 Say what you actually checked; the claim table at the end is the vocabulary. A clean render on your
 machine is not evidence about anyone else's.
 
+With keys in the files, check each Zebra visual kept its licence; script rebuilds drop it.
+
 ## 3. After: refresh, or ship an empty report
 
 **A model with a calculated-table partition can arrive unprocessed, and the report then renders
@@ -57,8 +59,8 @@ empty.** The shape to watch, and where this was seen, is a portable `.pbip` with
 **Do not go down the entity-name-mismatch trail**, which is where the generic advice points. The
 bindings are already correct, so a TMDL diff comes back clean and costs an hour.
 
-**And no refresh helps when the service cannot reach the source** — a personal workbook, a local
-path, a gateway-less database. Publish the `.pbix`: `references/unreachable-source.md`.
+**And no refresh helps when the service cannot reach the source**: personal workbook, local path,
+no gateway. Embed the rows or ship the `.pbix`: `references/unreachable-source.md`.
 
 One call, about five seconds:
 
