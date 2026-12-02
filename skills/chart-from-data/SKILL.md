@@ -72,4 +72,4 @@ When an answer needs two or more charts, such as revenue by month next to revenu
 
 ## A page to share
 
-When the user wants these charts as an artifact, a page or a link to share, use the `story-artifact` skill: it builds a plain artifact page with the Zebra BI charts. Do not start from the Dashboard Artifact type and do not write the page by hand: neither carries Zebra BI charts.
+When the user wants these charts as an artifact, a page or a link to share, use the `story-artifact` skill: it builds a plain artifact page with the Zebra BI charts. Do not start from the Dashboard Artifact type and do not write the page by hand: `story-artifact` builds the page with the Zebra BI charts in it.
