@@ -109,25 +109,42 @@ def _number(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) != float("inf")
 
 
-def _accepted(x):
-    """The strings a cell holding x may read as: its plain value, then the way a #,##0 cell shows it."""
+def _accepted(x, code="#,##0"):
+    """The strings a cell holding x may read as: its plain value first, then the way a cell with the number format `code`
+    (zoffice.visual.cell_format: "#,##0", "#,##0.0", "0%" or "0.0%") shows it, in the plugin's own punctuation."""
     plain = repr(x)
     out = [plain]
+    percent = code.endswith("%")
+    places = len(code.split(".")[1].rstrip("%")) if "." in code else 0
     try:
-        shown = Decimal(plain).quantize(Decimal(1), ROUND_HALF_UP)
-        out.append(format(int(shown), ","))
+        scaled = Decimal(plain) * 100 if percent else Decimal(plain)
+        shown = scaled.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
+        out.append(format(shown, ",.%df" % places) + ("%" if percent else ""))
         if x < 0 and shown == 0:
-            out.append("-0")
+            out.append("-" + out[-1])
     except ArithmeticError:
         pass
     return out
 
 
+def _general(x):
+    """A number in a General cell (a year or an account code in a category column): it shows as its plain value, or with a
+    decimal comma in a comma locale, so the plain value is also listed as shown and the cell reads the same in either form."""
+    plain = repr(x)
+    return [plain, plain] + ([plain.replace(".", ",")] if "." in plain else [])
+
+
 def cells(v):
-    """The cells the build writes for the visual (zoffice.visual.flat_rows): text, and for a number the strings it may read as."""
+    """The cells the build writes for the visual (zoffice.visual.flat_rows): text, and for a number the strings it may read as.
+    The measure columns have the number format of zoffice.visual.cell_format, the category columns are General."""
     rows = V.flat_rows(v)
-    return [[_accepted(val) if i and _number(val) else ("" if val is None else str(val)) for val in row]
-            for i, row in enumerate(rows)]
+    code = V.cell_format(v)
+    ncats = len(v.get("xcol_name") or []) or 1
+    out = []
+    for i, row in enumerate(rows):
+        out.append([("" if val is None else str(val)) if not (i and _number(val)) else
+                    (_general(val) if c < ncats else _accepted(val, code)) for c, val in enumerate(row)])
+    return out
 
 
 def _embed(obj):

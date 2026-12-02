@@ -1041,3 +1041,146 @@ class DashboardShimInAPage(ShimRunner):
         res = self.run_shim(self.DASH, None)
         self.assertEqual(res["counts"], [1])
         self.assertEqual(res["results"][0]["structuredContent"], self.DASH)
+
+
+# How Excel shows a number in a cell: the thousands mark, the decimal mark and the percent sign of some locales.
+LOCALES = {"en": (",", ".", "%"), "de": (".", ",", "\u00a0%"), "fr": ("\u202f", ",", "\u00a0%"), "ch": ("\u2019", ".", "%"), "in": (",", ".", "%")}
+
+
+def shown_text(x, code, locale):
+    """The text a cell with number format `code` (General, #,##0, #,##0.0, 0%, 0.0% and so on) shows for x in the locale."""
+    group, dec, pct = LOCALES[locale]
+    if code == "General":
+        return format(Decimal(format(x, ".15g")), "f").replace(".", dec)
+    places = len(code.split(".")[1].rstrip("%")) if "." in code else 0
+    value = Decimal(repr(x)) * (100 if code.endswith("%") else 1)
+    q = value.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
+    text = format(q, ",.%df" % places)
+    if locale == "in":   # 12,34,567: the last three digits, then pairs
+        sign, whole, _, frac = re.match(r"(-?)([\d,]+)(\.?)(\d*)", text).groups()
+        digits = whole.replace(",", "")
+        head, tail = digits[:-3], digits[-3:]
+        pairs = [head[max(0, i - 2):i] for i in range(len(head), 0, -2)][::-1]
+        text = sign + ",".join(pairs + [tail]) + ("." + frac if frac else "")
+    return text.replace(",", "\0").replace(".", dec).replace("\0", group) + (pct if code.endswith("%") else "")
+
+
+def read_back(out, mode, locale="en"):
+    """What the bound range of the first visual's sheet gives back for a workbook office.py wrote: the cells of the range as
+    rows, the numbers as their plain value (mode "raw", at the 15 digits Excel keeps) or as the text the cell's number format
+    shows (mode "shown"), text as text, an empty cell as "". A hidden row is read like any other, as Office.js reads a range;
+    that has not been seen for this binding in Excel."""
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with zipfile.ZipFile(out) as z:
+        wb = ET.fromstring(z.read("xl/workbook.xml"))
+        rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels"))}
+        bound = wb.find(ns + "definedNames").find(ns + "definedName").text           # 'Sheet'!A4:C16
+        found = re.match(r"'((?:[^']|'')*)'!\$?[A-Z]+\$?(\d+):", bound)
+        name, top = found.group(1).replace("''", "'"), int(found.group(2))
+        sheet = next(s for s in wb.iter(ns + "sheet") if s.get("name") == name)
+        part = "xl/" + rels[sheet.get("{%s}id" % X.NS_R)].lstrip("/").replace("xl/", "", 1)
+        styles = ET.fromstring(z.read("xl/styles.xml"))
+        custom = {n.get("numFmtId"): n.get("formatCode") for n in styles.iter(ns + "numFmt")}
+        xfs = [x.get("numFmtId") for x in styles.find(ns + "cellXfs")]
+        rows = ET.fromstring(z.read(part)).find(ns + "sheetData")
+    last = re.search(r":\$?([A-Z]+)\$?\d+$", bound).group(1)
+    width = sum((ord(ch) - 64) * 26 ** i for i, ch in enumerate(reversed(last)))
+    code_of = lambda s: "#,##0" if xfs[s] == "3" else custom.get(xfs[s], "General")
+    out_rows = []
+    for row in rows:
+        if int(row.get("r")) < top:
+            continue
+        cells = [""] * width      # a range is a rectangle: a cell the file leaves out reads as empty
+        for c in row:
+            v, inline = c.find(ns + "v"), c.find(ns + "is")
+            col = sum((ord(ch) - 64) * 26 ** i for i, ch in enumerate(reversed(re.match(r"[A-Z]+", c.get("r")).group(0)))) - 1
+            if inline is not None:
+                cells[col] = "".join(t.text or "" for t in inline.iter(ns + "t"))
+            elif v is not None:
+                x = float(v.text)
+                cells[col] = (format(Decimal(format(x, ".15g")), "f") if mode == "raw"
+                              else shown_text(x, code_of(int(c.get("s") or 0)), locale))
+        out_rows.append(cells)
+    return out_rows
+
+
+def real_data(kind):
+    """The first visual with values as real data has them."""
+    v = copy.deepcopy(MONTH)
+    n = 8
+    v["xcol"], v["ycol_ac"], v["ycol_py"] = v["xcol"][:n], v["ycol_ac"][:n], v["ycol_py"][:n]
+    ac, py = v["ycol_ac"], v["ycol_py"]
+    if kind == "percent":
+        v["default_display_as_percentage"] = True
+        for node, x in zip(ac, (0.352, 0.1, -0.0004, 0.25, 0.9999, 0.3333333, 1.2, 0.5)):
+            node["value"] = x
+        for node, x in zip(py, (0.3, 0.12, 0.0, 0.2, None, 0.31, 1.1, 0.45)):
+            node["value"] = x
+    elif kind == "decimals":
+        for node, x in zip(ac, (1234.5, 0.25, -0.04, 0.1 + 0.2, 99.99, 1e-05, 812.75, 56000.5)):
+            node["value"] = x
+        for node, x in zip(py, (1200.5, 0.5, -0.05, 0.3, None, 0.0, 800.25, 55000.0)):
+            node["value"] = x
+    elif kind == "labels":   # numbers stored as text, dates, a year, an account code, a name with markup, empty values
+        for node, name in zip(v["xcol"], ("007", "2018-01-31", "1,5", "12/05/2018", " padded ", 2018, 0.5, "a & b <c>")):
+            node["name"] = name
+        ac[3]["value"] = None
+        py[0]["value"] = None
+    elif kind == "large":    # whole numbers around and above 1,000, a negative and a zero
+        for node, x in zip(ac, (999.0, 1000.0, 1234567.0, -5.0, 43476.0, 5.0, 123456789012.0, 0.0)):
+            node["value"] = x
+    return v
+
+
+def bump_last_digit(text):
+    """The text with its last digit changed, so it is a different number in the same form."""
+    i = max(k for k, ch in enumerate(text) if ch.isdigit())
+    return text[:i] + str((int(text[i]) + 1) % 10) + text[i + 1:]
+
+
+@unittest.skipUnless(NODE, "node is not on the PATH")
+class UneditedWorkbook(ShimRunner):
+    """An unedited workbook that office.py wrote shows no notice, whichever way Excel hands the cells over: the plain values
+    or the text the number format shows in a locale. Which one Excel does, and what a regional format gives, has not been
+    seen in Excel; these are the cells as the file stores them, read back by a stand-in for Excel."""
+
+    def unedited(self, kind, mode, locale="en"):
+        v = real_data(kind)
+        out = self.build(visuals=dict(VISUALS, **{"sales-by-month": v}))
+        self.assertEqual(C.check(out)[0], [])
+        return v, read_back(out, mode, locale)
+
+    def test_no_notice_on_an_unedited_workbook_for_any_data_or_locale(self):
+        for kind in ("plain", "percent", "decimals", "labels", "large"):
+            for mode, locale in (("raw", "en"), ("shown", "en"), ("shown", "de"), ("shown", "fr"), ("shown", "ch"), ("shown", "in")):
+                v, rows = self.unedited(kind, mode, locale)
+                res = self.run_shim(v, rows, [{"key": "zebra", "cells": rows}])
+                self.assertFalse(res["notice"]["shown"], (kind, mode, locale, rows[:4]))
+                self.assertEqual(res["counts"], [1, 1])
+                self.assertEqual(self.visual(res), v)
+
+    def test_an_edit_still_shows_the_notice_for_the_same_data(self):
+        for kind in ("percent", "decimals", "large"):
+            for mode, locale in (("raw", "en"), ("shown", "en"), ("shown", "de"), ("shown", "in")):
+                v, rows = self.unedited(kind, mode, locale)
+                for r, c in ((1, 1), (3, 2)):
+                    if rows[r][c] == "":
+                        continue
+                    edited = [list(x) for x in rows]
+                    edited[r][c] = bump_last_digit(rows[r][c])
+                    res = self.run_shim(v, rows, [{"key": "zebra", "cells": edited}])
+                    self.assertTrue(res["notice"]["shown"], (kind, mode, locale, rows[r][c], edited[r][c]))
+                    self.assertEqual(self.visual(res), v)
+
+    def test_a_hidden_row_is_read_with_the_others(self):
+        out = self.build()
+        with zipfile.ZipFile(out) as z:
+            sheet = next(n for n in z.namelist() if n.startswith("xl/worksheets/sheet") and b'<row r="7">' in z.read(n)
+                         and b"inlineStr" in z.read(n))
+        hidden = os.path.join(self.tmp, "hidden.xlsx")
+        rewrite(out, hidden, {sheet: lambda t: t.replace('<row r="7">', '<row r="7" hidden="1">')})
+        rows = read_back(hidden, "raw")
+        res = self.run_shim(MONTH, rows, [{"key": "zebra", "cells": rows}])
+        self.assertFalse(res["notice"]["shown"])
+        short = rows[:3] + rows[4:]          # a read that left a row out is a different row count
+        self.assertTrue(self.run_shim(MONTH, short, [{"key": "zebra", "cells": short}])["notice"]["shown"])

@@ -10,7 +10,8 @@
 //
 // The double-underscore names in the var statement below are placeholders, each replaced by one JSON value: the
 // binding name, the tool result the build drew, the cells the build wrote for the bound visual (a header row, then rows of
-// text; a number is the list of strings the cell may read as: its plain value first, then the way a #,##0 cell shows it),
+// text; a number is the list of strings the cell may read as: its plain value first, then the way its number format shows it:
+// #,##0 with the build's decimal places, or a percent),
 // the line shown when the cells differ from the build (it names the data sheet), and the plugin version.
 //
 // The data rule: the page always draws the result the build embedded. No content of a worksheet cell becomes chart or
@@ -18,9 +19,11 @@
 // the page keeps the drawing and shows the notice. To draw new data, build again or render the visual again through the
 // Zebra BI MCP server.
 //
-// Whether Excel hands the page raw values or the text a cell shows is not settled, so a built number matches in either
-// form (any thousands grouping), and a regional number format does not raise the notice. A read that mixes the two forms
-// is not what the build wrote.
+// Whether Excel hands the page raw values or the text a cell shows is not settled (not yet seen in Excel), so a built
+// number matches in either form: the text of its number format (#,##0 with the build's decimal places, or a percent) with
+// any grouping and decimal mark, as a comma locale writes them. That, and that a regional number format does not raise the
+// notice, is checked in code and tests only, with the cells as the file stores them; it is not yet seen in Excel. A read that
+// mixes the two forms is not what the build wrote.
 (function () {
   var KEY = __KEY__, BUILT = __RESULT__, CELLS = __CELLS__, NOTICE = __NOTICE__, VERSION = __VERSION__;
   var realPost = window.postMessage.bind(window);
@@ -54,17 +57,45 @@
   function markReady() { if (!ready) { ready = true; send(); } }
   setTimeout(markReady, 1500);
 
-  var PLAIN = /^-?\d+(\.\d+)?$/;
-  var GROUPED = /^-?\d{1,3}([.,'\u00a0\u202f ]\d{3})+$/;   // 43,476 or 43.476 or 43 476: the way a number shows
+  var PLAIN = /^-?\d+(\.\d+)?([eE][+-]?\d+)?$/;
+  var GROUPED = /^-?\d{1,3}([.,'\u00a0\u202f\u2019 ]\d{3})+$/;   // 43,476 or 43.476 or 43 476: the way a number shows
+  var INDIAN = /^-?\d{1,2}(,\d{2})*,\d{3}$/;   // 4,34,760: the lakh grouping of en-IN
   function text(c) { return c == null ? '' : String(c).trim(); }
-  function digits(s) { return s.replace(/[.,'\u00a0\u202f ]/g, ''); }
+  function digits(s) { return s.replace(/[.,'\u00a0\u202f\u2019 ]/g, ''); }
+  // A plain number read back equals the built one to the 15 digits Excel keeps.
+  function same(a, b) { return a === b || Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b)); }
+  // A shown number with decimal places or a percent sign (the build's own punctuation: 1,234.5 or 35.2%) in the form it
+  // is compared in: its sign, integer digits and decimals with the grouping marks and spaces left out, in whichever
+  // locale's punctuation (1.234,5 or 1 234,5 too). null when the text is not shaped like that.
+  function canon(s, pct, places) {
+    var t = String(s).trim();
+    if (pct) {
+      if (!/^%|%$/.test(t)) return null;
+      t = t.replace(/^%|%$/, '');
+    }
+    t = t.replace(/[\s\u00a0\u202f'\u2019]/g, '');
+    if (places > 0) {
+      var m = /^(-?)(\d+(?:[.,]\d+)*)[.,](\d+)$/.exec(t);
+      return m && m[3].length === places ? m[1] + m[2].replace(/[.,]/g, '') + '.' + m[3] : null;
+    }
+    if (/^-?\d+$/.test(t)) return t;
+    return /^-?\d{1,3}([.,]\d{3})+$/.test(t) || INDIAN.test(t) ? t.replace(/[.,]/g, '') : null;
+  }
   // How a cell matches the number the build wrote: 'raw' (its plain value, which differs from the way it shows),
-  // 'shown' (the way a #,##0 cell shows it, in any grouping), 'any' (the two read alike, as for a whole number under
-  // 1,000), or null (it does not match). A string with the same digits counts as shown only when it is grouped.
+  // 'shown' (the way the cell's number format shows it, in any grouping and decimal mark), 'any' (the two read alike, as
+  // for a whole number under 1,000), or null (it does not match). A string with the same digits counts as shown only when
+  // it is grouped. A shown string that ends in a percent sign, or has decimals, is compared as that number format.
   function match(cell, accepted) {
-    var s = text(cell), shown = accepted.slice(1);
-    var asRaw = PLAIN.test(s) && Number(s) === Number(accepted[0]);
-    var asShown = shown.indexOf(s) >= 0 || (GROUPED.test(s) && shown.length > 0 && digits(s) === digits(shown[0]));
+    var s = text(cell), shown = accepted.slice(1), first = shown[0] || '';
+    var pct = /%$/.test(first), dec = /\.(\d+)%?$/.exec(first), places = dec ? dec[1].length : 0;
+    var asRaw = PLAIN.test(s) && same(Number(s), Number(accepted[0]));
+    var asShown;
+    if (pct || places > 0) {
+      var got = canon(s, pct, places);
+      asShown = got !== null && shown.some(function (w) { return canon(w, pct, places) === got; });
+    } else {
+      asShown = shown.indexOf(s) >= 0 || ((GROUPED.test(s) || INDIAN.test(s)) && shown.length > 0 && digits(s) === digits(shown[0]));
+    }
     if (asRaw && asShown) return 'any';
     return asRaw ? 'raw' : asShown ? 'shown' : null;
   }
