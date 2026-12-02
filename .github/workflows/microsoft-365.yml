@@ -1,0 +1,87 @@
+name: Microsoft 365
+
+# Builds the Microsoft 365 Copilot app package from the plugin, so a change to a skill, the overlay
+# or a manifest that breaks the build shows on the pull request that makes it. The Release workflow
+# calls this file with the new version and attaches the package to the GitHub release.
+#
+# The runner has no Microsoft 365 sign-in, so the build checks the manifest against Microsoft's
+# schema (--no-sign-in). A build on a signed-in machine, node microsoft-365/build.js, sends the
+# package to Microsoft's validation service as well.
+#
+# No `paths:` filter, as in checker.yml: the package is built from most of the repository.
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_call:
+    inputs:
+      version:
+        description: Plugin version to build the package for. Empty builds the version in plugin.json.
+        type: string
+        default: ""
+    outputs:
+      tree:
+        description: The Git tree the package was built from.
+        value: ${{ jobs.package.outputs.tree }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: microsoft 365 package
+    runs-on: ubuntu-latest
+    outputs:
+      tree: ${{ steps.tree.outputs.tree }}
+    env:
+      VERSION: ${{ inputs.version }}
+      # The OAuth client registration id from the Teams Developer Portal. Not a secret. Unset, the
+      # package carries the converter's placeholder (see microsoft-365/README.md).
+      AUTH_REFERENCE_ID: ${{ vars.MICROSOFT_365_AUTH_REFERENCE_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      # For a release: the same edit the Release workflow commits, so the package carries the new
+      # version and is built from the files of the release commit.
+      - name: Set the version
+        run: |
+          test -n "$VERSION" || { echo "building the version in plugin.json"; exit 0; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3, got '$VERSION'"; exit 1; }
+          sed -i -E "s/^(  \"version\": )\"[^\"]*\"/\1\"$VERSION\"/" .claude-plugin/plugin.json plugin.json
+          test "$(jq -er .version .claude-plugin/plugin.json plugin.json | sort -u)" = "$VERSION"
+
+      # The Release workflow compares this with the tree of the release commit.
+      - name: Tree the package is built from
+        id: tree
+        run: |
+          git add -u
+          echo "tree=$(git write-tree)" >> "$GITHUB_OUTPUT"
+
+      - name: Staging test
+        run: node microsoft-365/test-build.js
+
+      - name: Build the package
+        run: |
+          args=(--no-sign-in --out "$RUNNER_TEMP/microsoft-365")
+          if [ -n "$AUTH_REFERENCE_ID" ]; then
+            args+=(--auth-reference-id "$AUTH_REFERENCE_ID")
+          else
+            echo "::notice::MICROSOFT_365_AUTH_REFERENCE_ID is not set: the package carries the placeholder sign-in reference"
+          fi
+          node microsoft-365/build.js "${args[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: microsoft-365-copilot-package
+          path: ${{ runner.temp }}/microsoft-365/zebra-bi-microsoft-365-copilot.zip
+          if-no-files-found: error

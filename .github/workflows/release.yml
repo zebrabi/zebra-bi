@@ -2,8 +2,9 @@ name: Release
 
 # Run from develop with the new plugin version. Commits the version bump on top of the develop commit,
 # pushes it to develop and main with the v<version> tag and creates the GitHub release with the plugin
-# ZIP. main moves only here, because the Anthropic directory and /plugin marketplace add publish whatever
-# main holds. The MCP server has its own version and is not published from here.
+# ZIP and the Microsoft 365 Copilot package. main moves only here, because the Anthropic directory and
+# /plugin marketplace add publish whatever main holds. The MCP server has its own version and is not
+# published from here.
 on:
   workflow_dispatch:
     inputs:
@@ -24,7 +25,16 @@ defaults:
     shell: bash
 
 jobs:
+  # The Microsoft 365 Copilot package for the new version. Its build runs Microsoft's toolkit from
+  # npm, so it has a job of its own that holds no secret and cannot push; the release job below
+  # takes the finished package from it.
+  microsoft-365:
+    uses: ./.github/workflows/microsoft-365.yml
+    with:
+      version: ${{ inputs.version }}
+
   release:
+    needs: microsoft-365
     runs-on: ubuntu-latest
     # The environment only accepts develop, waits for an admin's approval and holds RELEASE_DEPLOY_KEY:
     # a write deploy key that the develop, main and Release tags rulesets let through. GITHUB_TOKEN
@@ -36,6 +46,7 @@ jobs:
       checks: read # the CI conclusions on the commit to release
     env:
       VERSION: ${{ inputs.version }}
+      PACKAGE_TREE: ${{ needs.microsoft-365.outputs.tree }}
     steps:
       - name: Run from develop
         run: test "$GITHUB_REF" = refs/heads/develop || { echo "::error::run this workflow from develop, not $GITHUB_REF"; exit 1; }
@@ -122,6 +133,21 @@ jobs:
           done
           sha256sum "$zip" | tee "$zip.sha256"
 
+      # The package the microsoft-365 job built. Its tree and its manifest version tie it to the
+      # release commit, and a mismatch stops the release before anything is pushed.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: microsoft-365-copilot-package
+          path: ${{ runner.temp }}/microsoft-365
+
+      - name: Microsoft 365 Copilot package
+        run: |
+          test "$(git rev-parse "$RELEASE_SHA^{tree}")" = "$PACKAGE_TREE" || { echo "::error::the Microsoft 365 package was not built from the files of the release commit"; exit 1; }
+          package="zebra-bi-microsoft-365-copilot-v$VERSION.zip"
+          cp "$RUNNER_TEMP/microsoft-365/zebra-bi-microsoft-365-copilot.zip" "$package"
+          test "$(unzip -p "$package" manifest.json | jq -er .version)" = "$VERSION"
+          sha256sum "$package" | tee "$package.sha256"
+
       # Atomic, so develop, main and the tag move together or not at all. Without --force, a develop or
       # main that moved since the checks above is rejected rather than overwritten. The deploy key exists
       # only in this step; github.com's host keys come from the API over HTTPS.
@@ -144,5 +170,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" "zebra-bi-v$VERSION.zip" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --notes "SHA-256 of zebra-bi-v$VERSION.zip: $(cut -d' ' -f1 "zebra-bi-v$VERSION.zip.sha256")"
+          zip="zebra-bi-v$VERSION.zip" package="zebra-bi-microsoft-365-copilot-v$VERSION.zip"
+          notes=$(printf 'SHA-256 of %s: %s\n\n' "$zip" "$(cut -d' ' -f1 "$zip.sha256")" "$package" "$(cut -d' ' -f1 "$package.sha256")")
+          gh release create "v$VERSION" "$zip" "$package" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes "$notes"
