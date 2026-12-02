@@ -18,7 +18,11 @@
 // Microsoft's converter (atk import openplugin) writes the app manifest, the build sets the name,
 // descriptions and icons, and atk package and atk validate build and check the zip.
 //
-// Usage: node microsoft-365/build.js [--out DIR] [--app-id ID] [--auth-reference-id ID]
+// atk validate sends the zip to Microsoft's validation service, which needs a Microsoft 365
+// sign-in (atk auth login m365). --no-sign-in checks the manifest against Microsoft's schema
+// instead, which needs none; the release workflow builds that way.
+//
+// Usage: node microsoft-365/build.js [--out DIR] [--app-id ID] [--auth-reference-id ID] [--no-sign-in]
 // Needs Node 20 or later, and network access for npx to fetch the Agents Toolkit CLI.
 
 const fs = require("fs");
@@ -340,10 +344,12 @@ function main(argv) {
     fs.rmSync(zip, { force: true });
     process.stdout.write(atk(["package", "--manifest-file", manifestPath, "--output-package-file", zip,
       "--output-folder", path.join(app, "build"), "--env", "dev"], proj));
-    const validation = atk(["validate", "--package-file", zip], proj);
+    const signedIn = !argv.includes("--no-sign-in");
+    const validation = atk(["validate", ...(signedIn ? ["--package-file", zip] : ["--manifest-file", manifestPath])], proj);
     fs.writeFileSync(path.join(out, "validate.log"), validation);
     process.stdout.write(validation);
-    if (/\(×\)|\b[1-9]\d* failed/.test(validation) || !/\d+ passed/.test(validation)) fail(`atk validate reported a failure; see ${path.join(out, "validate.log")}`);
+    const passed = signedIn ? /\d+ passed/ : /All passed/;
+    if (/\(×\)|\b[1-9]\d* failed/.test(validation) || !passed.test(validation)) fail(`atk validate reported a failure; see ${path.join(out, "validate.log")}`);
     console.log(`\nWrote ${zip} (app version ${m.version}, connector auth reference ${conn.toolSource.remoteMcpServer.authorization.referenceId})`);
   } finally {
     fs.rmSync(work, { recursive: true, force: true });

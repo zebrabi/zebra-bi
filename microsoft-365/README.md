@@ -8,6 +8,8 @@ node microsoft-365/build.js
 
 It writes `microsoft-365/dist/zebra-bi-microsoft-365-copilot.zip` and `validate.log` beside it. It needs Node 20 or later and network access for `npx`, which fetches the Microsoft 365 Agents Toolkit CLI at the version `config.json` pins. `--out DIR` writes elsewhere, `--app-id` sets the manifest id, and `--auth-reference-id` sets the connector's OAuth reference id, which is otherwise the placeholder the converter writes.
 
+The last step sends the zip to Microsoft's validation service, which needs a Microsoft 365 sign-in (`npx @microsoft/m365agentstoolkit-cli auth login m365`). `--no-sign-in` checks the manifest against Microsoft's schema instead and needs no sign-in. The `Microsoft 365` workflow builds that way on every pull request, and the Release workflow attaches the package to the GitHub release as `zebra-bi-microsoft-365-copilot-v<version>.zip`.
+
 | Path | What it is |
 |---|---|
 | `build.js` | Stages the plugin, applies the overlay and the fits, then runs `atk import openplugin`, `atk package` and `atk validate` |
