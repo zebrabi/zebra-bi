@@ -1117,12 +1117,12 @@ def real_data(kind):
         for node, x in zip(py, (0.3, 0.12, 0.0, 0.2, None, 0.31, 1.1, 0.45)):
             node["value"] = x
     elif kind == "decimals":
-        for node, x in zip(ac, (1234.5, 0.25, -0.04, 0.1 + 0.2, 99.99, 1e-05, 812.75, 56000.5)):
+        for node, x in zip(ac, (1234.5, 0.25, -0.04, 0.1 + 0.2, -0.00004, 1e-05, 812.75, 56000.5)):
             node["value"] = x
         for node, x in zip(py, (1200.5, 0.5, -0.05, 0.3, None, 0.0, 800.25, 55000.0)):
             node["value"] = x
     elif kind == "labels":   # numbers stored as text, dates, a year, an account code, a name with markup, empty values
-        for node, name in zip(v["xcol"], ("007", "2018-01-31", "1,5", "12/05/2018", " padded ", 2018, 0.5, "a & b <c>")):
+        for node, name in zip(v["xcol"], ("007", "2018-01-31", "1,5", 2018, 2018.0, " padded ", 0.5, "a & b <c>")):
             node["name"] = name
         ac[3]["value"] = None
         py[0]["value"] = None
@@ -1171,6 +1171,18 @@ class UneditedWorkbook(ShimRunner):
                     res = self.run_shim(v, rows, [{"key": "zebra", "cells": edited}])
                     self.assertTrue(res["notice"]["shown"], (kind, mode, locale, rows[r][c], edited[r][c]))
                     self.assertEqual(self.visual(res), v)
+
+    def test_a_negative_that_rounds_to_zero_reads_as_either_zero(self):
+        v, rows = self.unedited("decimals", "shown")
+        at = [(r, c) for r, row in enumerate(rows) for c, x in enumerate(row) if x == "-0.000"]
+        self.assertEqual(len(at), 1, rows)
+        for text in ("-0.000", "0.000"):
+            cells = [list(r) for r in rows]
+            cells[at[0][0]][at[0][1]] = text
+            res = self.run_shim(v, cells, [{"key": "zebra", "cells": cells}])
+            self.assertFalse(res["notice"]["shown"], text)
+        cells[at[0][0]][at[0][1]] = "0.001"
+        self.assertTrue(self.run_shim(v, cells, [{"key": "zebra", "cells": cells}])["notice"]["shown"])
 
     def test_a_hidden_row_is_read_with_the_others(self):
         out = self.build()

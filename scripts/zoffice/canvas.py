@@ -121,17 +121,18 @@ def _accepted(x, code="#,##0"):
         shown = scaled.quantize(Decimal(1).scaleb(-places), ROUND_HALF_UP)
         out.append(format(shown, ",.%df" % places) + ("%" if percent else ""))
         if x < 0 and shown == 0:
-            out.append("-" + out[-1])
+            out.append(out[-1].lstrip("-"))
     except ArithmeticError:
         pass
     return out
 
 
 def _general(x):
-    """A number in a General cell (a year or an account code in a category column): it shows as its plain value, or with a
-    decimal comma in a comma locale, so the plain value is also listed as shown and the cell reads the same in either form."""
+    """A number in a General cell (a year or an account code in a category column): it shows with up to 15 digits, with a
+    decimal comma in a comma locale, so the shown form is listed beside the plain one and the cell reads the same in either."""
     plain = repr(x)
-    return [plain, plain] + ([plain.replace(".", ",")] if "." in plain else [])
+    shown = format(Decimal(format(x, ".15g")), "f")
+    return [plain, shown] + ([shown.replace(".", ",")] if "." in shown else [])
 
 
 def cells(v):
