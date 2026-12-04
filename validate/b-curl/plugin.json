@@ -35,8 +35,8 @@
           "Compare actual costs with budget: rent 12 vs 12, staff 58 vs 52, travel 9 vs 6.",
           "Chart actual against plan by region: North 120 vs 100, South 80 vs 95, West 140 vs 130."
         ],
-        "logo": "./assets/icon.png",
-        "composerIcon": "./assets/icon.png"
+        "logo": "./.claude-plugin/icon.png",
+        "composerIcon": "./.claude-plugin/icon.png"
       },
       "review": {
         "test_cases": {

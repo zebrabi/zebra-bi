@@ -34,3 +34,9 @@ For each run:
 Afterwards, open each new draft from **Submissions** and select **Delete draft**. Leave the rejected v1.2.0 submission as it is.
 
 All three folders use the plugin name `zebra-bi`. A finding about the name on the second or third folder may only mean the first draft holds it.
+
+## Round 2
+
+Round 1 flagged one thing: `skills/story-artifact/SKILL.md` in `validate/b-curl`, for a download-and-run pattern (it downloaded an archive and unpacked it). The skill now downloads one HTML page and unpacks nothing. The icon in `validate/b-curl` also moved to `.claude-plugin/icon.png`, as the report asked.
+
+One run is enough: **Validate** `validate/b-curl` on `test/directory-validate` again, at the newest commit. We expect the download-and-run warning and the icon note to be gone.
