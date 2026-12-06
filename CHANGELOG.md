@@ -14,7 +14,7 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
-- `encode_table_columns` fixes. `inCellChart: "none"` writes `showAsTable: 1` (the number alone) instead of
+- Changed: `encode_table_columns`. `inCellChart: "none"` writes `showAsTable: 1` (the number alone) instead of
   `0`: 0 means not set, and a column left at 0 can still draw bars or pins in chart view. A column with no
   `inCellChart` still writes 0, so the visual keeps its own default. `hidden` and `hiddenFromGroups` are
   written inside the view object (`tableView` or `chartView`, whichever the mode names) as well as at column
