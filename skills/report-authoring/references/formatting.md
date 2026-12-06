@@ -309,6 +309,27 @@ dataLabels: { numberFormat: word('P') }                 // raw fraction -> "32.6
 `chartSettings.types` (Tables) is the clean control that proves enum encoding works: every one of
 its declared values produces a distinct render, with none silently ignored.
 
+## Format from model — `dataLabelSettings.units: 'PowerBI'`
+
+Under the default `units: 'Auto'`, Tables and Charts choose their own unit scaling by the size of the
+values. **`'PowerBI'`** (pane label *Power BI*, under Data labels > Units; Zebra's help calls it
+*Format from model*) makes the visual use the measure's format from the model instead, including
+dynamic format strings and calculation-group format strings (Zebra's *Reading format from the model
+in Zebra BI visuals*; Tables 6.7, Charts 7.1). The value is a quoted string literal, `"'PowerBI'"`,
+and Zebra's own templates write it.
+
+```js
+dataLabelSettings: { units: word('PowerBI') }   // Tables and Charts: the model's formatString decides
+```
+
+Use it when the format already lives in the model: a currency or unit that changes with a slicer
+through a dynamic format string, a calculation group that switches between amount and percent, or a
+house format the whole model shares. Keep the explicit units (`'K'`, `'M'`, `'P'`) when the page has
+to state one scale for every visual. Which labels it reaches (variance and percent labels, the axis)
+is not documented and not rendered here: read the render. **Cards** gained it in 7.5.1 (Sep 2026),
+later than the builds the property catalog was read from, whose `dataLabels.numberFormat` values carry
+no Power BI option; the property name is not known here, so set it in Desktop and author nothing.
+
 ## The `columnSettings` key set — write every key, always
 
 `chartSettings.columnSettings` is a **blob**: a JSON object serialised into a string and quoted as a
@@ -450,6 +471,20 @@ the period in the title. Two more limits from the same build (render):
   empty groups. Return BLANK from the header measure wherever the row has no data.
 - Period names as headers widen the columns. On a dense multi-block table (Quarter, YTD, TTM) they
   pushed it into horizontal scrolling; keep AC/PY there and name the period in the block title.
+
+**What Zebra's help pages add** (*Dynamic titles in Zebra BI visuals*, *Dynamic column headers in
+Zebra BI Tables*, *Dynamic legend names in Zebra BI Charts*):
+- Measure-driven titles arrived in Charts 6.6 (Dec 2023) and Tables 6.7 (Jan 2024), column headers
+  from measures in Tables 7.6 (Aug 2025), legend names in Charts 7.8 (Nov 2025). All three use the
+  same `Filters` gate.
+- **Use an explicit measure.** A column dropped into `Filters` is aggregated, so it resolves only when
+  a single value is selected; build the label as a measure (`references/dax.md` section 9).
+- **Charts legends conflict with the Charts+ render above.** Zebra documents measure-driven legend
+  names on Charts from 7.8, picked from a dropdown in the legend editor; what that picker stores in
+  `legendHeaderSettings` has not been captured, and a hand-typed `[Measure]` token printed literally.
+  Check the visual version and the render before relying on a dynamic legend; the fallback above
+  still holds.
+- Cards takes legend names from a field parameter (Cards 7.2), not from a token.
 
 **A caveat on every "does nothing" above.** A *scenario-, reference- or period-dependent*
 property looks inert when nothing is bound for it to act on. Before you treat one as inert, bind

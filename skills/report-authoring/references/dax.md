@@ -205,3 +205,45 @@ different question.
 
 Everything else on this list is a **readability** decision at report scale. Prefer the clearer form.
 
+
+## 9. Measures a Zebra visual reads as instructions
+
+Some measures are never shown as numbers: the visual reads their text. Two kinds, both on Tables and
+Charts as `references/visuals.md` describes.
+
+**A Category class measure (Tables).** It returns the row's calculation mark per row: `-` invert,
+`=` result, `/` skip, combined in any order (`-=`, `/=`), and `""` for a plain row. The patterns
+follow Zebra's *Apply calculations from data model in Zebra BI Tables*; names are synthetic.
+
+```dax
+// One level: the class lives on the scheme dimension. SELECTEDVALUE keeps it an explicit
+// measure, which is what still binds when the model has calculation groups.
+Line class = SELECTEDVALUE ( 'Scheme'[Line class], "" )
+
+// Several levels: each level carries its own class attribute.
+Line class =
+SWITCH (
+    TRUE (),
+    ISINSCOPE ( 'Scheme'[Line] ), SELECTEDVALUE ( 'Scheme'[Line class], "" ),
+    ISINSCOPE ( 'Scheme'[Line group] ), SELECTEDVALUE ( 'Scheme'[Group class], "" ),
+    ""
+)
+
+// The sign follows a selection: invert every row while a cost KPI is selected.
+KPI class =
+IF ( SELECTEDVALUE ( 'KPI'[KPI] ) = "Operating cost", "-", "" )
+```
+
+Prefer a class column on the dimension, read through the measure, over a `SWITCH` on account keys
+written into the measure: the scheme then has one place where a sign is decided.
+
+**A label measure for a title, column header or legend.** Build the text in one measure and project
+it into `Filters`; a raw column there is aggregated and resolves only for a single selection. Return
+`BLANK()` where the row has no data, or the measure brings back empty rows and groups.
+
+```dax
+Selected period =
+VAR q = SELECTEDVALUE ( 'Calendar'[Quarter] )
+VAR y = SELECTEDVALUE ( 'Calendar'[Year] )
+RETURN IF ( ISBLANK ( q ) || ISBLANK ( y ), BLANK (), q & " " & y )
+```
