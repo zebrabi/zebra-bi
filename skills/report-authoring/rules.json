@@ -594,6 +594,14 @@
       "held": true
     },
     {
+      "id": "calendar-bound-reads-a-power-query-table",
+      "severity": "wont-open",
+      "check": "calendar-bounds-must-not-read-an-unrefreshed-power-query-table",
+      "message": "A calculated calendar must not take a bound straight from `MIN`, `MAX`, `FIRSTDATE` or `LASTDATE` over a\ntable loaded by Power Query. That table holds no rows until it is refreshed, so the bound is blank and\nCALENDAR fails with *\"The start and end date in calendar function cannot be Blank value.\"* The\ncalculated table takes the whole model with it, and Desktop opens an empty Untitled report with no\ndialog. Give each bound a fallback date, `IF ( ISBLANK ( MaxD ), DATE ( <y>, <m>, <d> ), MaxD )`, or\nwrite fixed dates.",
+      "source": "validator",
+      "held": true
+    },
+    {
       "id": "tmdl-column-name-property-not-a-plain-name",
       "severity": "wont-open",
       "check": "tmdl-column-name-property-must-be-a-plain-name",

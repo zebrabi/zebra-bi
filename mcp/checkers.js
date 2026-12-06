@@ -499,6 +499,54 @@ function formatColumns(b, raw, s, e) {
 
 
 /**
+ * In `daxOnly` text, each `VAR name = <expression>` as lowercase name -> [start, end) of the expression,
+ * which ends at the next `VAR` or `RETURN` at its own depth or at the `)` that closes its scope. A name
+ * declared more than once (in different scopes) maps to null, so it is never followed.
+ */
+function varSpans(b) {
+  const out = new Map();
+  const decl = /\bVAR\s+([A-Za-z_][A-Za-z0-9_]*)\s*=/gi;
+  let m;
+  while ((m = decl.exec(b))) {
+    const s = m.index + m[0].length;
+    let depth = 0, e = b.length;
+    for (let i = s; i < b.length; i++) {
+      const c = b[i];
+      if (c === "[" || c === "'" || c === '"') { i = endOfName(b, i); continue; }
+      if (c === "(") depth++;
+      else if (c === ")") { if (--depth < 0) { e = i; break; } }
+      else if (depth === 0 && /[A-Za-z]/.test(c) && !/[A-Za-z0-9_.]/.test(b[i - 1] || "")
+               && /^(?:VAR|RETURN)(?![A-Za-z0-9_.])/i.test(b.slice(i, i + 7))) { e = i; break; }
+    }
+    const k = m[1].toLowerCase();
+    out.set(k, out.has(k) ? null : [s, e]);
+  }
+  return out;
+}
+
+/**
+ * The span [s, e) of `daxOnly` text `b` when it is, once `VAR` names are followed, exactly
+ * `MIN`, `MAX`, `FIRSTDATE` or `LASTDATE` over one column reference, as { table, text }; else null.
+ */
+function bareAggregate(b, s, e, vars, hops) {
+  [s, e] = trimSpan(b, s, e);
+  const x = b.slice(s, e);
+  if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(x)) {
+    const span = vars.get(x.toLowerCase());
+    return span && hops < 10 ? bareAggregate(b, span[0], span[1], vars, hops + 1) : null;
+  }
+  const f = /^(MIN|MAX|FIRSTDATE|LASTDATE)\s*\(/i.exec(x);
+  if (!f) return null;
+  const o = s + f[0].length - 1;
+  if (closeParen(b, o) !== e - 1) return null;
+  const [is, ie] = trimSpan(b, o + 1, e - 1);
+  const ref = /^(?:'((?:[^']|'')+)'|([A-Za-z_][A-Za-z0-9_]*))\s*\[(?:[^\]]|\]\])+\]$/.exec(b.slice(is, ie));
+  if (!ref) return null;
+  return { table: ref[1] !== undefined ? ref[1].replace(/''/g, "'") : ref[2],
+           text: `${f[1].toUpperCase()} ( ${b.slice(is, ie)} )` };
+}
+
+/**
  * Colour properties of a Zebra BI visual written as a plain string literal. A colour is the nested
  * solid-colour object, `{solid:{color:{expr:{Literal:{Value:"'#0000ff'"}}}}}` (`{__solid:"#0000ff"}`
  * through the writers). The name is the signal: Zebra's colour properties end in Color (fontColor,
@@ -2808,6 +2856,74 @@ const checkers = {
           if (T.prop(c, "sourceColumn")) continue;
           out.push({ location: `${src.rel}:${c.line}`,
             detail: `column '${c.name}' of calculated table '${t.name}' has no sourceColumn; write sourceColumn: [${c.name}]` });
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * A calculated table whose `CALENDAR ( start, end )` takes a bound straight from
+   * `MIN`, `MAX`, `FIRSTDATE` or `LASTDATE` over a column of a table loaded by Power Query
+   * (every partition `= m`, mode import). A Power Query table holds no rows until it is refreshed, so
+   * when Desktop opens a project without its data the aggregate is blank and CALENDAR fails with
+   * "The start and end date in calendar function cannot be Blank value". The failure takes the whole
+   * model with it: Desktop opens an empty Untitled report with no dialog.
+   *
+   * Judged only when the bound, after following `VAR` names, IS the aggregate over one column, so a
+   * guarded bound (`IF ( ISBLANK ( MaxD ), DATE ( ... ), MaxD )`, `COALESCE ( ... )`) is never
+   * reported. Not judged, so silent: `CALENDARAUTO`, which reads the model's metadata rather than
+   * rows; literal bounds; an aggregate over a calculated table (DATATABLE), which holds its rows at
+   * open; and a Power Query table in DirectQuery or Dual mode, which the failure was not seen on.
+   */
+  "calendar-bounds-must-not-read-an-unrefreshed-power-query-table"(p) {
+    if (!p.model || !p.model.present) return [];
+    const sources = (p.model.sources || []).filter((s) => s.tree);
+    const powerQuery = new Map();
+    for (const src of sources) {
+      for (const t of src.tree.nodes) {
+        if (t.type !== "table" || T.underCulture(t)) continue;
+        const parts = t.children.filter((c) => c.type === "partition");
+        if (parts.length && parts.every((c) => String(c.def || "").trim().toLowerCase() === "m"
+            && String(T.propValue(c, "mode") || "import").trim().toLowerCase() === "import")) {
+          powerQuery.set(String(t.name).toLowerCase(), t.name);
+        }
+      }
+    }
+    if (!powerQuery.size) return [];
+    const out = [];
+    for (const src of sources) {
+      for (const t of src.tree.nodes) {
+        if (t.type !== "table" || T.underCulture(t)) continue;
+        for (const part of t.children) {
+          if (part.type !== "partition" || String(part.def || "").trim().toLowerCase() !== "calculated") continue;
+          const sp = T.prop(part, "source");
+          if (!sp || sp.delim !== "=") continue;
+          const rawParts = [];
+          if (sp.inline) rawParts.push(sp.inline);
+          if (sp.value && !sp.multiline) rawParts.push(sp.value);
+          for (const l of sp.body || []) rawParts.push(l);
+          const b = daxOnlyAligned(rawParts.join("\n"));
+          const vars = varSpans(b);
+          const call = /\bCALENDAR\s*\(/gi;
+          let m;
+          while ((m = call.exec(b))) {
+            const open = m.index + m[0].length - 1;
+            const close = closeParen(b, open);
+            if (close < 0) continue;
+            const args = splitArgs(b, open, close);
+            if (args.length !== 2) continue;
+            args.forEach(([s, e], i) => {
+              const agg = bareAggregate(b, s, e, vars, 0);
+              if (!agg || !powerQuery.has(agg.table.toLowerCase())) return;
+              const tbl = powerQuery.get(agg.table.toLowerCase());
+              out.push({ location: `${src.rel}:${sp.line}`,
+                detail: `the ${i === 0 ? "start" : "end"} date of CALENDAR in calculated table '${t.name}' is ${agg.text}, `
+                  + `and '${tbl}' is loaded by Power Query, which holds no rows until it is refreshed: the bound is blank, `
+                  + `CALENDAR fails and Desktop opens an empty Untitled report; give the bound a fallback date `
+                  + `(IF ( ISBLANK ( <bound> ), DATE ( <y>, <m>, <d> ), <bound> )) or write a fixed date` });
+            });
+          }
         }
       }
     }

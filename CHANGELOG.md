@@ -209,6 +209,11 @@ though they shipped would misrepresent what anyone could have installed.
   a rename leaves behind. Each reference is read through its query's `From` alias first, so an alias
   that differs from the table name is not reported, and an alias bound to a subquery, an unbound alias
   and the auto date/time hierarchy are not judged. Skipped when the report reads no local model.
+- New check `calendar-bound-reads-a-power-query-table` (severity `wont-open`) for a calculated calendar
+  whose `CALENDAR` start or end date is a bare `MIN`, `MAX`, `FIRSTDATE` or `LASTDATE` over a table
+  loaded by Power Query. That table is empty until it is refreshed, so the bound is blank, CALENDAR
+  fails and Desktop opens an empty Untitled report. Variables are followed; a bound guarded with
+  `ISBLANK` or `COALESCE`, literal bounds, `CALENDARAUTO` and a calculated source table are not reported.
 
 ## 0.3.2 — 2026-11-04
 
@@ -285,7 +290,7 @@ thing you can do is tell us when it does not.
 | **`setup-doctor`** | Ten checks on the machine, each with a fix. Two are about your model — scenario measures and a marked date table — and they are the ones that decide whether the report comes out right |
 | **`report-authoring`** | Planning, data binding, IBCS variance semantics, formatting, small multiples, comments, and page layouts proven against real Zebra BI templates |
 | **`report-publishing`** | The Zebra-specific parts of publishing. Microsoft's own skill does the upload; this covers the visual-track choice and the refresh without which the report arrives empty |
-| **The checker** | 89 rules over an unopened `.pbip`. Optional — needs Node.js, no dependencies to install |
+| **The checker** | 90 rules over an unopened `.pbip`. Optional — needs Node.js, no dependencies to install |
 | **18 MCP tools** | Profiling, page proposal, the encoders for the property blobs that cannot be written by hand, and the report writers |
 
 Ten on-demand reference layers sit behind the authoring skill and load only when they are needed:

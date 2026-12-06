@@ -1071,6 +1071,62 @@ check("columns of an imported table, calculated columns and a calculated table w
   assert.ok(!scCodes(calcTable("")).has(SC), "fired on a calculated table that declares no columns");
 });
 
+// --- a calculated calendar whose bound reads a Power Query table (6 Dec 2026) ------------------------
+// A Power Query table is empty until refreshed, so MIN/MAX over it is blank and CALENDAR fails:
+// "The start and end date in calendar function cannot be Blank value"; Desktop opens an empty Untitled.
+const CALPQ = "calendar-bound-reads-a-power-query-table";
+const pqTable = (mode = "") => "table Traffic\n\n\tcolumn Date\n\t\tdataType: dateTime\n\t\tsourceColumn: Date\n\n"
+  + "\tpartition Traffic = m\n" + (mode ? "\t\tmode: " + mode + "\n" : "\t\tmode: import\n")
+  + "\t\tsource =\n\t\t\t\tlet\n\t\t\t\t    Source = 1\n\t\t\t\tin\n\t\t\t\t    Source\n\n";
+const dtTable = "table Traffic\n\n\tcolumn Date\n\t\tdataType: dateTime\n\t\tisNameInferred\n\t\tsourceColumn: [Date]\n\n"
+  + "\tpartition Traffic = calculated\n\t\tmode: import\n\t\tsource =\n\t\t\tDATATABLE ( \"Date\", DATETIME, { { \"2025-01-31\" } } )\n\n";
+const calOver = (lines) => "table Cal\n\n\tcolumn Date\n\t\tdataType: dateTime\n\t\tisNameInferred\n\t\tsourceColumn: [Date]\n\n"
+  + "\tpartition Cal = calculated\n\t\tmode: import\n\t\tsource =\n" + lines.map((l) => "\t\t\t" + l + "\n").join("");
+const calPqHits = (tmdl) => srv.validateReport({ projectPath: project({ extraTmdl: tmdl }) }).findings.filter((f) => f.code === CALPQ);
+
+check("a CALENDAR bound that is MIN/MAX over a Power Query table is caught as wont-open, through VARs too", () => {
+  // The self-maintaining form: the start is wrapped in DATE ( YEAR ( ... ) ), which is never blank; the end is bare.
+  const hits = calPqHits(pqTable() + calOver(["ADDCOLUMNS (",
+    "    CALENDAR ( DATE ( YEAR ( MIN ( 'Traffic'[Date] ) ), 1, 1 ), MAX ( 'Traffic'[Date] ) ),",
+    "    \"Year\", YEAR ( [Date] )", ")"]));
+  assert.strictEqual(hits.length, 1, JSON.stringify(hits));
+  assert.strictEqual(hits[0].severity, "wont-open");
+  assert.ok(/extra\.tmdl:\d+$/.test(hits[0].location), hits[0].location);
+  assert.ok(/end date/.test(hits[0].detail) && /'Cal'/.test(hits[0].detail) && /'Traffic'/.test(hits[0].detail)
+    && /ISBLANK/.test(hits[0].detail), hits[0].detail);
+  // Both bounds bare, through variables, unquoted table name, FIRSTDATE/LASTDATE.
+  const viaVars = calPqHits(pqTable() + calOver(["VAR MinD = FIRSTDATE ( Traffic[Date] )", "VAR S = MinD",
+    "VAR MaxD = LASTDATE ( Traffic[Date] )", "RETURN CALENDAR ( S, MaxD )"]));
+  assert.strictEqual(viaVars.length, 2, JSON.stringify(viaVars));
+  assert.ok(/start date/.test(viaVars[0].detail) && /end date/.test(viaVars[1].detail));
+  // A one-line source.
+  const inline = "table Traffic\n\n\tpartition Traffic = m\n\t\tsource =\n\t\t\t\tlet\n\t\t\t\t    S = 1\n\t\t\t\tin\n\t\t\t\t    S\n\n"
+    + "table Cal\n\n\tpartition Cal = calculated\n\t\tmode: import\n\t\tsource = CALENDAR ( DATE ( 2020, 1, 1 ), MAX ( Traffic[Date] ) )\n";
+  assert.strictEqual(calPqHits(inline).length, 1, "missed a one-line source");
+});
+
+check("guarded bounds, literal bounds, CALENDARAUTO, a DATATABLE source, DirectQuery and comments are NOT flagged", () => {
+  const silentCases = {
+    "the ISBLANK guard": pqTable() + calOver(["VAR MinD = MIN ( 'Traffic'[Date] )", "VAR MaxD = MAX ( 'Traffic'[Date] )",
+      "VAR StartD = IF ( ISBLANK ( MinD ), DATE ( 2019, 1, 1 ), DATE ( YEAR ( MinD ), 1, 1 ) )",
+      "VAR EndD   = IF ( ISBLANK ( MaxD ), DATE ( 2025, 6, 30 ), MaxD )",
+      "RETURN ADDCOLUMNS ( CALENDAR ( StartD, EndD ), \"Year\", YEAR ( [Date] ) )"]),
+    "COALESCE": pqTable() + calOver(["CALENDAR ( COALESCE ( MIN ( Traffic[Date] ), DATE ( 2020, 1, 1 ) ), COALESCE ( MAX ( Traffic[Date] ), DATE ( 2025, 12, 31 ) ) )"]),
+    "literal bounds": pqTable() + calOver(["ADDCOLUMNS (", "    CALENDAR ( DATE ( 2025, 1, 1 ), DATE ( 2026, 12, 31 ) ),", "    \"Year\", YEAR ( [Date] )", ")"]),
+    "CALENDARAUTO": pqTable() + calOver(["ADDCOLUMNS ( CALENDARAUTO (), \"Year\", YEAR ( [Date] ) )"]),
+    "a DATATABLE source": dtTable + calOver(["CALENDAR ( MIN ( Traffic[Date] ), MAX ( Traffic[Date] ) )"]),
+    "a DirectQuery table": pqTable("directQuery") + calOver(["CALENDAR ( MIN ( Traffic[Date] ), MAX ( Traffic[Date] ) )"]),
+    "an unknown table": pqTable() + calOver(["CALENDAR ( MIN ( Other[Date] ), MAX ( Other[Date] ) )"]),
+    "a comment and a string": pqTable() + calOver(["// CALENDAR ( MIN ( Traffic[Date] ), MAX ( Traffic[Date] ) )",
+      "ADDCOLUMNS ( CALENDAR ( DATE ( 2025, 1, 1 ), DATE ( 2025, 12, 31 ) ), \"Note\", \"CALENDAR ( MIN ( Traffic[Date] ), MAX ( Traffic[Date] ) )\" )"]),
+  };
+  for (const [name, tmdl] of Object.entries(silentCases)) {
+    assert.strictEqual(calPqHits(tmdl).length, 0, "fired on " + name);
+  }
+  // A DATE literal bound inside DATE ( YEAR ( MIN ( ... ) ) ) alone is not judged: YEAR of a blank is not blank.
+  assert.strictEqual(calPqHits(pqTable() + calOver(["CALENDAR ( DATE ( YEAR ( MIN ( Traffic[Date] ) ), 1, 1 ), DATE ( 2025, 12, 31 ) )"])).length, 0);
+});
+
 // --- name-valued properties take a plain column name (22 Nov 2026) -----------------------------------
 // The TMDL loader refuses `sortByColumn: 'Calendar'[Month Number]`: "Parsing error type - InvalidName ...
 // single-quote character in name must be escaped!". Same grammar for a level's `column` and `groupByColumn`.
