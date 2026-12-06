@@ -117,6 +117,18 @@ though they shipped would misrepresent what anyone could have installed.
   are written on the fact table from templates, with every table reference quoted. `pages` takes a
   `write_report` spec, `"propose"` (`profile_project` and `propose_pages` on the model just
   written), or nothing for one empty page.
+- `write_visual` writes the per-row invert the skill teaches on Tables and Tables+. The
+  `previewSettings.migrationsLog` gate that per-row invert needs is admitted when its value is exactly
+  `{"calculationCorrectionFeature":{"isMigrationCompleted":true}}` and the literal carries nothing else,
+  through a visual's own `properties` or `rawObjects`, on Zebra BI Tables, Tables+, Charts and Charts+
+  only. It stays refused in page properties, in `visualContainerObjects` and on every other visual type.
+  Writing it adds a note to `companions` that it switches on the "Hierarchical calculations" preview
+  feature, where the visual recomputes subtotals. The rest of `previewSettings` is still refused;
+  `previewSettings.calculationCorrectionFeature`, the "Hierarchical calculations" toggle that Tables and
+  Tables+ declare, is refused with a message that names the gate. A per-row invert on Tables or Tables+
+  written without the gate now returns a warning naming the gate to add; the gate is not written for you, because the same switch can change subtotals.
+  Unknown object and property names are not checked yet, because no per-visual declared-object data is
+  shipped to check them against.
 - `write_project` writes only into a folder that does not exist or is empty, never overwrites or
   deletes a file, and returns the files it wrote with their sizes, never the data. It refuses
   mixed-type columns, decimal commas, dates it cannot read, duplicate keys on the one side of a

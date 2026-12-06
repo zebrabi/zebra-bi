@@ -213,7 +213,8 @@ const NEVER_EMIT = {
   version: "the visual's own build number, which it rewrites on every render",
   visualCreatedVersion: "the build number the visual was created under",
   migrationLog: "the visual's internal migration bookkeeping",
-  previewSettings: "preview-feature activation state the visual manages itself",
+  previewSettings: "the visual's Preview features toggles and their logs, which the report author "
+    + "switches in the format pane",
 };
 // `customData` is the Cards telemetry blob, and Desktop rewrites it wholesale. It is reachable
 // through one deliberate, vetted route — `cardInvert`, which is step two of encoders.js's
@@ -222,7 +223,75 @@ const NEVER_EMIT = {
 // procedure exists to stop.
 const CARD_DATA_GROUP = "customData";
 
-function assertEmittable(group, prop, where) {
+/**
+ * The one previewSettings entry that is authored rather than bookkeeping.
+ *
+ * Per-row invert on Tables and Tables+ (references/visuals.md, "Per-row invert on a Table") reads
+ * `categoriesMetadata.invertCalculationCategoriesValues` only while the visual's migration log
+ * says the calculation-correction feature is complete: without the gate the invert is accepted
+ * and ignored. The rest of previewSettings stays refused. This entry is admitted by exact value,
+ * not by name, so no other preview feature can be switched on through it, and no `visualVersion`
+ * can ride along (a matched version string would stop working on a visual release).
+ *
+ * The visuals also declare `calculationCorrectionFeature`, the "Hierarchical calculations" toggle,
+ * on Tables and Tables+ only (not on Charts or Charts+). The skill names it as the feature's switch,
+ * on by default, and teaches writing the migrationsLog gate, not the toggle; so the toggle is refused
+ * with a message that points at the gate.
+ */
+const PREVIEW_GATE_PROP = "migrationsLog";
+const PREVIEW_GATE_VALUE = { calculationCorrectionFeature: { isMigrationCompleted: true } };
+const PREVIEW_TOGGLE_PROP = "calculationCorrectionFeature";
+const PREVIEW_GATE_EXAMPLE = `"previewSettings.${PREVIEW_GATE_PROP}": `
+  + JSON.stringify(JSON.stringify(PREVIEW_GATE_VALUE));
+function previewRefusal(prop, where) {
+  const at = where ? ` (${where})` : "";
+  if (prop === PREVIEW_TOGGLE_PROP) {
+    return `'previewSettings.${PREVIEW_TOGGLE_PROP}' cannot be written${at}: it is the "Hierarchical `
+      + `calculations" toggle in the visual's Preview features pane, declared on Zebra BI Tables and `
+      + `Tables+ only and on by default. write_visual does not set it. Per-row invert needs the `
+      + `migrationsLog gate instead: ${PREVIEW_GATE_EXAMPLE}, on Tables, Tables+, Charts or Charts+. `
+      + `Remove ${PREVIEW_TOGGLE_PROP} from the spec.`;
+  }
+  return `'previewSettings.${prop}' cannot be written${at}: previewSettings is `
+    + `${NEVER_EMIT.previewSettings}. The one entry write_visual admits is the per-row invert gate, `
+    + `${PREVIEW_GATE_EXAMPLE}. Remove it from the spec.`;
+}
+const isPreviewGate = (group, prop) => group === "previewSettings" && prop === PREVIEW_GATE_PROP;
+// The routes that write a visual's own objects. Page properties and visualContainerObjects are not
+// read by the visual, so the gate stays refused there like the rest of previewSettings.
+const PREVIEW_GATE_ROUTES = new Set(["properties", "rawObjects"]);
+// The visuals that read the gate: Tables and Tables+ (taught by the skill), and Charts and Charts+,
+// whose per-row invert the skill says to confirm in a render. Not Cards, not non-Zebra visuals.
+const admitsPreviewGate = (t = "") => isZebraType(t) && !t.startsWith("zebraBiCards");
+const keysExactly = (o, key) => !!o && typeof o === "object" && !Array.isArray(o)
+  && Object.keys(o).length === 1 && Object.keys(o)[0] === key;
+
+/** True when any categoriesMetadata entry carries a per-row invert list that is not empty. */
+function perRowInvertWritten(objects) {
+  return (Array.isArray(objects.categoriesMetadata) ? objects.categoriesMetadata : []).some((e) => {
+    const v = e && e.properties && e.properties.invertCalculationCategoriesValues;
+    if (!v) return false;
+    const raw = v.expr && v.expr.Literal && v.expr.Literal.Value;
+    return !(typeof raw === "string" && /^'\s*\[\s*\]\s*'$/.test(raw));
+  });
+}
+
+function assertPreviewGateValue(literal, where) {
+  // Exactly {expr: {Literal: {Value}}}: nothing may ride along beside the value.
+  const v = keysExactly(literal, "expr") && keysExactly(literal.expr, "Literal")
+    && keysExactly(literal.expr.Literal, "Value") ? literal.expr.Literal.Value : undefined;
+  let parsed;
+  if (typeof v === "string" && v.length >= 2 && v.startsWith("'") && v.endsWith("'")) {
+    try { parsed = JSON.parse(v.slice(1, -1)); } catch (_) { parsed = undefined; }
+  }
+  need(JSON.stringify(parsed) === JSON.stringify(PREVIEW_GATE_VALUE),
+    `previewSettings.${PREVIEW_GATE_PROP} cannot be written${where ? ` (${where})` : ""} with this `
+    + `value. The only previewSettings entry this writer admits is the per-row invert gate, as `
+    + `${JSON.stringify(JSON.stringify(PREVIEW_GATE_VALUE))} and nothing else in it. The rest of `
+    + `previewSettings is ${NEVER_EMIT.previewSettings}.`);
+}
+
+function assertEmittable(group, prop, where, literal) {
   // `group in NEVER_EMIT` also matched Object.prototype, so a group called `toString`,
   // `constructor` or `__proto__` was refused with "toString is function toString() { [native
   // code] }". It failed CLOSED, so nothing slipped through and there was no pollution; the
@@ -232,6 +301,11 @@ function assertEmittable(group, prop, where) {
   need(!(group in {}),
     `'${group}' cannot be used as a property group: the name collides with a built-in object `
     + `member, so it cannot be used as a key. Check the group name in the spec.`);
+  if (isPreviewGate(group, prop) && PREVIEW_GATE_ROUTES.has(where)) {
+    assertPreviewGateValue(literal, where);
+    return;
+  }
+  need(group !== "previewSettings", previewRefusal(prop, where));
   need(!Object.prototype.hasOwnProperty.call(NEVER_EMIT, group),
     `'${group}.${prop}' cannot be written${where ? ` (${where})` : ""}: ${group} is ${NEVER_EMIT[group]}. `
     + `It is not design, it is the visual's own bookkeeping, and Power BI Desktop rewrites it on `
@@ -328,7 +402,7 @@ function setObjectProperty(objects, dotted, value, seen, warnings, where) {
     + `Every Zebra property lives under exactly one object group.`);
   const group = dotted.slice(0, i);
   const prop = dotted.slice(i + 1);
-  assertEmittable(group, prop, where);
+  assertEmittable(group, prop, where, value);
 
   if (seen.has(dotted)) {
     warnings.push(`'${dotted}' was set twice — by ${seen.get(dotted)} and then by ${where}. The `
@@ -691,6 +765,13 @@ function writeVisual(spec = {}) {
     }
   }
 
+  // Unknown object and property names are NOT checked here. A warning for a name the visual does
+  // not declare needs the declared objects of each Zebra visual, and none is shipped in this
+  // repository (the visuals' capabilities are not part of it, and the skill's tables list only
+  // the properties that matter). Without that data a check would either never fire or flag valid
+  // names, and a warning on a correct report is worse than none. When per-visual declared-object
+  // data is shipped, the check belongs in setObjectProperty and the rawObjects loop below.
+  //
   // The escape hatch. Roughly 200 distinct property paths are needed to reproduce 90% of real
   // files, so this is the main road rather than a side door -- and it is applied last so that an
   // explicit path can override an encoder, with a warning saying it did.
@@ -704,11 +785,47 @@ function writeVisual(spec = {}) {
   // against the never-emit set, because a passthrough that skipped that check would be the one
   // door left open to the visual's own bookkeeping.
   for (const [group, entries] of Object.entries(spec.rawObjects ?? {})) {
-    assertEmittable(group, "*", "rawObjects");
+    if (group === "previewSettings") {
+      // Only the per-row invert gate passes: one entry, one property, the exact value.
+      const props = Array.isArray(entries) && entries.length === 1 && entries[0]
+        && Object.keys(entries[0]).join() === "properties" ? entries[0].properties : null;
+      need(!(props && typeof props === "object"
+        && Object.prototype.hasOwnProperty.call(props, PREVIEW_TOGGLE_PROP)),
+        previewRefusal(PREVIEW_TOGGLE_PROP, "rawObjects"));
+      need(props && typeof props === "object" && Object.keys(props).join() === PREVIEW_GATE_PROP,
+        `previewSettings cannot be written (rawObjects) except as one entry holding only `
+        + `${PREVIEW_GATE_PROP}, the per-row invert gate. The rest of previewSettings is `
+        + `${NEVER_EMIT.previewSettings}. Remove it from the spec.`);
+      assertEmittable(group, PREVIEW_GATE_PROP, "rawObjects", props[PREVIEW_GATE_PROP]);
+    } else {
+      assertEmittable(group, "*", "rawObjects");
+    }
     need(!objects[group],
       `rawObjects.${group} collides with a group already built from properties or an encoder. `
       + `Write the group once, one way.`);
     objects[group] = entries;
+  }
+
+  if (objects.previewSettings) {
+    // Only the per-row invert gate can have got here (assertEmittable admits nothing else).
+    need(admitsPreviewGate(visualType),
+      `'previewSettings.${PREVIEW_GATE_PROP}' cannot be written on '${visualType}': previewSettings is `
+      + `${NEVER_EMIT.previewSettings}. The per-row invert gate is admitted only on Zebra BI Tables, `
+      + `Tables+, Charts and Charts+, which declare it. Remove it from the spec.`);
+    // A disclosure, not a fault: the report is correct, so it is surfaced beside the result.
+    companions.push("previewSettings: migrationsLog switches on the \"Hierarchical calculations\" "
+      + "preview feature for this visual, which per-row invert (categoriesMetadata."
+      + "invertCalculationCategoriesValues) needs. With it on, the visual recomputes subtotals. "
+      + "Say so when handing the report over.");
+  } else if (visualType.startsWith("ZebraBITables") && perRowInvertWritten(objects)) {
+    // Not written by default: the gate switches on Hierarchical calculations, so writing it
+    // unasked could change subtotals the caller did not ask to change.
+    warnings.push("categoriesMetadata.invertCalculationCategoriesValues is written without the "
+      + "previewSettings.migrationsLog gate. Without it the visual accepts the per-row invert and "
+      + "ignores it, so those rows keep default polarity. Add \"previewSettings.migrationsLog\": "
+      + `${JSON.stringify(JSON.stringify(PREVIEW_GATE_VALUE))} to properties. The gate switches on the `
+      + "\"Hierarchical calculations\" preview feature, where the visual recomputes subtotals, so "
+      + "check the subtotals in the render.");
   }
 
   checkTableCalculations(objects, visualType, spec.bindings, warnings);
