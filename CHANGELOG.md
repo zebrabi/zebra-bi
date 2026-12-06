@@ -27,17 +27,6 @@ though they shipped would misrepresent what anyone could have installed.
   not apply `chartSettings.invert` until licensed, and a Free Tables+ with three scenario
   measures and a `Filters` measure shows "Feature Limit Reached" instead of the table. A Free render
   is evidence about numbers and layout only.
-- The setup skill's checks now separate "not on PATH" from "not installed". Check 7 is Node.js and
-  git: a `node` missing from the shell's PATH is searched for in the winget and Program Files
-  locations before it is reported absent, git is checked against the Machine and User `Path` rather
-  than `git --version` (which passes in Git Bash), and an install off the PATH is its own state.
-  Check 1 gives each version when two Desktop builds are present, since an older build was seen to
-  open a newer model as a blank window. Check 2 says which project it checked and does not fail a
-  scaffold with no tables on checks 5 and 6. A probe the host's permission mode refused is reported
-  as blocked, not as failed.
-- The licence reference of the setup skill now lists the comment-body replacement on a Free
-  Tables+ or certified Charts, says what a service viewer without a stored licence sees, and tells a
-  hand-over scan to search every visual file for the licence property names rather than one key value.
 - `dax-var-named-after-a-function` now also catches a variable named `id` or `rows`, in any case.
   Neither is a function name, and the engine refuses both: a measure using one publishes, then every
   query that touches it fails with *"Failed to resolve name 'SYNTAXERROR'"*. Names that only contain
@@ -196,6 +185,17 @@ though they shipped would misrepresent what anyone could have installed.
   column of a table in scope or a column the expression introduces (including `[Value]` of
   GENERATESERIES or a table constructor); quotes non-ASCII table names; and
   writes through a temporary file, refusing if the file changed since it was read.
+- The setup skill's checks now separate "not on PATH" from "not installed". Check 7 is Node.js and
+  git: a `node` missing from the shell's PATH is searched for in the winget and Program Files
+  locations before it is reported absent, git is checked against the Machine and User `Path` rather
+  than `git --version` (which passes in Git Bash), and an install off the PATH is its own state.
+  Check 1 gives each version when two Desktop builds are present, since an older build was seen to
+  open a newer model as a blank window. Check 2 says which project it checked and does not fail a
+  scaffold with no tables on checks 5 and 6. A probe the host's permission mode refused is reported
+  as blocked, not as failed.
+- The licence reference of the setup skill now lists the comment-body replacement on a Free
+  Tables+ or certified Charts, says what a service viewer without a stored licence sees, and tells a
+  hand-over scan to search every visual file for the licence property names rather than one key value.
 - A Tables or Tables+ visual with computed rows (`addedFormulas`) that is sorted by a value column draws
   the computed rows among the lines by size, so the gross profit and margin rows land between cost of
   sales and revenue. `write_visual`, `write_page` and `write_report` now warn in one sentence, with the

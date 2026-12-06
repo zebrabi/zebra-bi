@@ -48,9 +48,9 @@ Point at AppSource or the Microsoft Store. On macOS or Linux, report a capabilit
 service route.
 
 **Both builds present: give each version on this line** (`Get-AppxPackage
-Microsoft.MicrosoftPowerBIDesktop` for the Store build, whose alias exe carries none). Seen once:
-a 2024 build opened a `compatibilityLevel` 1606 model as a blank white window (no title, no
-`msmdsrv`, no dialog), which reads as a broken model. Say the launch recipe starts the Store
+Microsoft.MicrosoftPowerBIDesktop` for the Store build, whose alias exe carries none). A 2024
+build may open a `compatibilityLevel` 1606 model as a blank white window (no title, no `msmdsrv`,
+no dialog), which reads as a broken model. Say the launch recipe starts the Store
 build, and that a double-clicked `.pbip` may open the other.
 
 ### 2. The `.pbip` project shape — *fail*
