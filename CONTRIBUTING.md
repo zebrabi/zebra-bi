@@ -23,20 +23,19 @@ uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0
 for skill in skills/*/; do uvx --from skills-ref==0.1.1 agentskills validate "$skill"; done
 python3 -I -m unittest discover -s scripts/tests
 (cd mcp && for t in test-*.js; do node "$t"; done)
-(cd skills/report-authoring && sha256sum -c .bundle-sha256)
 node microsoft-365/test-build.js
 for g in .github/scripts/check-*.js; do node "$g"; done
 ```
 
-The Python line needs Chrome, Edge or Chromium for the two PDF build tests; without one they are skipped. The Node lines need Node 20 or 22, with nothing to install; the `mcp/`, `.bundle-sha256` and `check-*.js` lines are the Power BI part. `microsoft-365/test-build.js` runs in no workflow, so run it on every change that adds or edits a skill and say so in the pull request: a skill missing from `microsoft-365/config.json`, or an included skill that names an excluded one, passes CI and fails only there.
+The Python line needs Chrome, Edge or Chromium for the two PDF build tests; without one they are skipped. The Node lines need Node 20 or 22, with nothing to install; the `mcp/` and `check-*.js` lines are the Power BI part. `microsoft-365/test-build.js` runs in no workflow, so run it on every change that adds or edits a skill and say so in the pull request: a skill missing from `microsoft-365/config.json`, or an included skill that names an excluded one, passes CI and fails only there.
 
 ## Power BI report authoring
 
 The Power BI part moved here from `zebrabi/zebra-bi-agentic` at its 0.3.2. It is three skills (`report-authoring`, `report-publishing`, `setup-doctor`), the checker in `mcp/`, and the gates in `.github/scripts/` with their data in `perf/`. [`AGENTS.md`](AGENTS.md) is its full contributor contract; read it before changing any of those paths. The rules that differ from the rest of the repository:
 
-- **`skills/report-authoring/` is generated.** It is build output from a private Zebra BI repository, where the disclosure checks run. A pull request cannot change it: the next build reverts the edit. Open an issue and the source changes. `.bundle-sha256` and the `bundle` job fail an edit that skips the checksum; an edit that updates the checksum too passes CI, and only review catches it. A rebuilt bundle and its `.bundle-sha256` are one commit.
+- **`skills/report-authoring/` is edited here, by pull request.** This is its only copy, and every sentence in it ships. Review it for disclosure as well as accuracy: `AGENTS.md` ("Disclosure") has the four questions to ask of each sentence, and `check-public-surface.js` reads the skill like every other file.
 - **The checker has no dependencies and stays offline.** No `package.json`, no lockfile, no `node_modules`, and no network or process module in `mcp/`. The `checker` jobs fail on each. It has to run on a locked-down machine, and `SECURITY.md` states that it makes no network calls.
-- **A rule is a sentence and a function.** The sentence is in `rules.json` (generated), the function in `mcp/checkers.js` (authored here), and `check-rule-implementations.js` fails when they disagree. Every rule needs a fixture where it fires and an otherwise identical one where it stays silent. A rule that fires on a correct report is a defect.
+- **A rule is a sentence and a function.** The sentence is in `rules.json` beside the skill, the function in `mcp/checkers.js` (authored here), and `check-rule-implementations.js` fails when they disagree. Every rule needs a fixture where it fires and an otherwise identical one where it stays silent. A rule that fires on a correct report is a defect.
 - **Stated numbers are pinned.** The rule count is stated in `POWER-BI.md`, `CHANGELOG.md` and the setup skill, and `check-rule-count.js` fails when one drifts. Skill sizes are budgeted in `perf/context-budget.json`: every markdown file under `skills/` has an entry, and a raised ceiling is argued in its history.
 - **Two server names.** `.mcp.json` lists the hosted server as `zebra-bi` and the checker as `zebra-bi-reports`. Root `mcp.json`, which ChatGPT, Codex and VS Code read, carries the hosted server only: the OpenAI directory connects one server per plugin, and each host names the plugin root differently. The `bundle` job checks both.
 - **Licence.** These paths are under the Zebra BI Agent Skills Licence (`LICENSE-ZEBRA-AGENT-SKILLS`), not Apache-2.0. Section 5 of that licence sets the terms of a contribution to them.

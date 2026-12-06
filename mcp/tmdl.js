@@ -272,7 +272,7 @@ function dateTable(model) {
   // Report whether it is used so the caller can decide. NOT claimed here: that DATEADD on an
   // unmarked but valid date column actually breaks -- marking is Power BI best practice and the
   // remaining templates ship working prior-year columns. Softening the message from a
-  // wrong-numbers fact to a warning is a marked-source change and is escalated.
+  // wrong-numbers fact to a warning changes the rule's entry in rules.json and is escalated.
   const TIME_INTEL = /\b(SAMEPERIODLASTYEAR|DATEADD|PARALLELPERIOD|PREVIOUSYEAR|PREVIOUSMONTH|PREVIOUSQUARTER|DATESYTD|DATESQTD|DATESMTD|TOTALYTD|TOTALQTD|TOTALMTD)\s*\(/i;
   let usesTimeIntelligence = false;
   for (const t of model.tables) {

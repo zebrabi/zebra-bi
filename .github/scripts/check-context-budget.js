@@ -29,9 +29,8 @@ const ROOT = path.resolve(__dirname, "..", "..");
 const BUDGET = path.join(ROOT, "perf", "context-budget.json");
 
 // Every markdown file under here is always-loaded or one reference away from it, so a new one must
-// be budgeted rather than appearing unmeasured. `sha256sum -c` in the bundle job has the same
-// blind spot for the same reason: verifying what you were told about says nothing about what was
-// added.
+// be budgeted rather than appearing unmeasured: verifying what you were told about says nothing
+// about what was added.
 const COVERED_TREE = path.join(ROOT, "skills");
 
 function tokens(text) {

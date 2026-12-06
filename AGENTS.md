@@ -10,9 +10,8 @@ This file is for anyone editing those paths — Zebra BI engineers, outside cont
 coding agents alike. It is not end-user documentation. Keep customer onboarding in `POWER-BI.md`;
 keep contributor workflow and repository guardrails here.
 
-**Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first if you do not work at Zebra BI.** Half of this
-repository is generated from a source you cannot see, and which half decides whether your change
-can be merged at all.
+**Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first if you do not work at Zebra BI.** It covers the
+checks, the branches and the licence terms that apply to a contribution.
 
 ## Working agreement
 
@@ -40,7 +39,7 @@ can be merged at all.
   Microsoft's `powerbi-report-management`, which owns the upload itself. **Authored directly
   here**, not generated.
 - `skills/report-authoring/SKILL.md` — the agent's main authoring workflow and
-  non-negotiable rules. **Generated** — see the last section of this file.
+  non-negotiable rules. **Authored directly here** — see the last section of this file.
 - `skills/report-authoring/references/` — detailed, task-specific authoring
   knowledge loaded from the main skill.
 - `skills/report-authoring/rules.json` — validator rule catalogue and user-facing
@@ -83,14 +82,14 @@ skill content.
 - If the rule count changes, update assertions that deliberately pin the complete catalogue, and
   every prose site that states it. Two are here — `POWER-BI.md` ("About the checker") and the example
   doctor output in `skills/setup-doctor/SKILL.md` — and both are pinned by
-  `.github/scripts/check-rule-count.js`, so CI will tell you. A third lives in the generator's own
-  repository and no check here can reach it; whoever holds that repository owns keeping it true.
+  `.github/scripts/check-rule-count.js`, so CI will tell you.
   This used to be a purely manual instruction and it was not followed for over a week: three sites
   read 24 while `rules.json` carried 31. That is why two of them are now a gate.
 - Retiring a rule is a normal outcome, not a failure — a check that fires on a correct report is
   worse than no check. But the rule message may be the only place a true fact reaches the customer,
-  because held files never ship as prose. Before removing one, find where the knowledge lands
-  afterwards, and if the answer is nowhere, write it into a shipping file first.
+  because a rule marked `"held": true` in `rules.json` has no sentence in the skill's prose. Before
+  removing one, find where the knowledge lands afterwards, and if the answer is nowhere, write it
+  into a shipping file first.
 - Run the real-project test. Its fixture is vendored, so it always runs. A new finding requires
   human judgement: pin it with a reason only when it is a real defect; otherwise fix the false
   positive.
@@ -118,32 +117,18 @@ yourself about to write a height threshold for Cards, read that comment first.
 
 Two mechanical traps when adding a rule, both of which cost a cycle:
 
-- **`check=` on a `ZBI:RULE` marker is the checker function's key, not a description.** Put prose there
+- **`check` on a `rules.json` entry is the checker function's key, not a description.** Put prose there
   and `test-tmdl.js` fails with "checker with no rule".
 - **The suites disagree on whether a rule may lack a checker.** `test-checkers.js` allows it as long as
   the server declares the unimplemented count; `test-tmdl.js` asserts every rule has a checker and
   every checker has a rule. So a rule added without a checker **passes one suite and fails the other**.
   Worth reconciling; until then, expect the `test-tmdl.js` failure and know it is the real constraint.
 
-#### One defect already shipped, and is now fixed at source
+#### Two things to keep out of the skill's prose
 
-`render_pointer` in the generator substituted on the rule block's *opening* comment only, so it emitted
-the customer sentence plus the validator pointer and then left the original sentence sitting where it
-already was. **Every rule authored in a file that ships printed its sentence twice.** It survived
-because 21 of the then-22 rules live in the held trap catalogue, which never ships as prose — the one
-exception is `colour-gate` in `formatting.md`, and its duplicate is in the released **v0.2.5** bundle.
-
-Fixed in the generator (substitute over the whole open..close span, keeping a trailing newline, because
-this corpus puts `END-RULE` on its own line and lets that line be the paragraph break). **Nothing needs
-doing here** — it is stated so that a regenerated bundle showing a removed duplicate paragraph reads as
-the fix rather than as lost content. Nothing checks for the class; it is what gate A9 is for.
-
-#### The build will reject two things you would not expect, in shipped prose
-
-Both live in `check_readthrough_classes` and both fire on the *generated* text, not on this file:
-an **ISO date** anywhere in public prose ("state the sample, not the day"), and a **new
-self-reference** — "see the X above/below" — until a person registers it. Write provenance and
-cross-references inside `ZBI:INTERNAL`, or phrase them so they resolve from shipped text alone.
+An **ISO date** ("state the sample, not the day"), and a **self-reference** — "see the X above/below"
+— whose X is not in the shipped text. Keep provenance out of the skill, and phrase cross-references so
+they resolve from shipped text alone. No check catches either; review does.
 
 ## A shipped instruction must be executable from shipped text alone
 
@@ -166,10 +151,8 @@ narrowing to "the referent survives inside a shipped code fence" fails too, beca
 comment inside the fence carries the word without the mechanism. Each version looked like a guard
 and caught nothing, **which is worse than no guard, because it reads as coverage.**
 
-What the build does instead is narrower and honest: `check_no_new_deixis` refuses a *new*
-self-reference in shipped prose until a person registers it. That catches "see the X above" where X
-was never public. It does not catch a referent that was public and later got held, which is the
-class above. That one is caught by reading the bundle, which is gate A9.
+Both forms, "see the X above" where X never shipped and a referent that shipped and was later
+removed, are caught by reading the skill, which is gate A9.
 
 ### Gate A9 — reading the bundle. A first pass ran 2026-08-15
 
@@ -190,9 +173,8 @@ What the first pass found, both now fixed:
 | **Executability** | Four sites gave operating instructions for the node engine, which explicitly does not ship: `Use report.buildAndValidate()`, `verify.validate() filters both into .real`, `scripts/zebra/*` named as a path, and `buildReport handles the ordering`. The section correctly said *"assume it is absent"* and then told the reader to call it anyway |
 | **Accuracy** | The rule count was **24** in all three prose sites while `rules.json` carried **31** — against the explicit instruction eighty lines above in this file to update those three sites when the count moves. A written rule, not followed |
 
-Neither was a disclosure leak. That is worth knowing: the disclosure checks in the generator are
-carrying their weight, and the classes that survive them are *staleness* and *instructions with no
-referent*.
+Neither was a disclosure leak. The classes that survived the checks of the time were *staleness*
+and *instructions with no referent*.
 
 **A repeatable pass, in the order that finds things fastest:**
 
@@ -201,15 +183,14 @@ referent*.
    `<something>.<method>()` in shipped prose. For each: does the thing ship? If not, is the sentence
    still an *instruction*? A named tool inside a clearly-labelled "you do not have this" section is
    fine; an imperative inside one is the ADOMD bug again.
-2. **Check every stated count against its source.** `rules.json` versus the three prose sites; the
+2. **Check every stated count against its source.** `rules.json` versus the two prose sites; the
    property and template counts in the references. Numbers in prose have no owner and no check.
 3. **Then read it front to back, in order, for the leak lens.** Statements that our own products are
    defective, colleagues' names, the vendor speaking in the first person about its own catalogue
    (the gate below now catches the common form of this), internal process identifiers (delivery-gate
    ids, harness names), internal file names, and anything a customer would read as a note we left
    ourselves.
-4. **Read the README and this file too.** They are in the public repository and they are not
-   generated, so no build check has ever looked at them.
+4. **Read the README and this file too.** They ship in the same public repository as the skill.
 
 **What a keyword sweep does not do.** A grep for a pattern you already suspect is not this gate — it
 finds what you thought of, which is the same limitation that makes every automated version of A9
@@ -345,15 +326,14 @@ when a change makes claims about Power BI Desktop or Zebra BI visual behaviour.
 
 ## Disclosure: what is held back, and how to write a sentence that ships
 
-Roughly a third of the source this bundle is generated from never ships as prose: the measurements,
-the derivations, the corpus censuses and the incident history behind every encoding and every rule.
-What ships is the **conclusion** — the property, the value, the binding, the check. That split is
+The measurements, the derivations, the corpus censuses and the incident history behind every
+encoding and every rule do not ship. What ships is the **conclusion** — the property, the value, the binding, the check. That split is
 deliberate and it is the whole disclosure model: a reader learns *what* to write, and the months of
 *how it was established* stay with Zebra BI. Nothing in the shipped tree is secured by obscurity,
 and nothing here should be written as if it were — the licence, not the wording, is what protects
 the reusable parts.
 
-Four questions for any sentence that will ship, in this repository or through the generator:
+Four questions for any sentence that will ship:
 
 1. **Mechanism or derivation?** Ship the mechanism ("write every key in the settings object"). Hold
    how you found it, what you measured, how many files said so.
@@ -365,11 +345,11 @@ Four questions for any sentence that will ship, in this repository or through th
    there, so the sentence is about authoring Zebra BI and not a consulting note that works anywhere.
 4. **Does it ship with its referent, and without our names?** Nothing cited that the reader cannot
    open; no colleague by name, no sales framing in the first person, no internal path or corpus
-   file. The gate below and the generator's seed list enforce the mechanical part; the rest is the
-   A9 read.
+   file. `check-public-surface.js` enforces the mechanical part; the rest is review and the A9
+   read.
 
-When you find a new class of leak, turn it into a check — a seed in the generator if naming it would
-itself disclose something, an entry in `.github/scripts/check-public-surface.js` if it is about
+When you find a new class of leak, turn it into a check — a private check at Zebra BI if naming it
+would itself disclose something, an entry in `.github/scripts/check-public-surface.js` if it is about
 audience rather than secrecy — rather than into something a person remembers.
 
 ## Data and security boundaries
@@ -406,10 +386,8 @@ moves only when the Release workflow runs; `CONTRIBUTING.md` covers branches and
 - **All checks green.** The jobs in `checker.yml` (`checker`, `bundle`, `gates`) run beside
   `validate` and `tests`, and the Release workflow refuses a commit where any of them has not
   passed.
-- **Nothing hand-edits the generated bundle.** `skills/report-authoring/**` is
-  build output; see the last section of this file. The `bundle` job fails on it, so this rule saves
-  you the effort rather than catching you.
-- **A bundle change and its `.bundle-sha256` are one commit.** There is no safe half.
+- **A rule is one pull request.** Its entry in `skills/report-authoring/rules.json`, its function in
+  `mcp/checkers.js`, its fixtures, and every sentence that states it change together.
 - **Leave `version` alone.** The Release workflow bumps it in both manifests. A pull request that
   changes it is refused.
 - **A changed number changes every sentence that states it.** `check-rule-count.js` enforces the
@@ -437,33 +415,23 @@ For a user-facing release:
 - State any capability or verification downgrade rather than allowing it to look like a product
   regression.
 
-## The shipped skill is generated. Never edit it directly
+## The shipped skill is edited here
 
-`skills/report-authoring/` is **build output**. It is emitted from a marked source
-in a private repository, and that build is where every disclosure check runs — no internal path, no
-held-file prose, no held rule's sentence in the public text.
+`skills/report-authoring/` (`SKILL.md`, `references/` and `rules.json`) is authored in this repository
+and changed by pull request, like the other skills. Nothing regenerates it, so an edit here is the
+change. Releases before this one built it from a private source; that route is retired.
 
-Editing those files directly fails two ways at once. The next build silently reverts the edit, so
-the work looks landed and is not; and an edit that never went through the build never went through
-the disclosure checks either. `.bundle-sha256` and the `Checker` workflow turn a hand-edit that
-skips the checksum update from a silent leak into a failed build. An edit that updates the checksum
-as well passes CI, and only review can catch it.
+What that puts on every pull request that touches it:
 
-If you need to change shipped prose, change the marked source and re-run the generator.
-
-**Commit the bundle and `.bundle-sha256` in the SAME commit.** That file hashes every file in
-`report-authoring/`, so staging part of a rebuilt bundle without it — or with it but without the
-rest — pins a hash that does not describe the tree, and the `bundle` job fails on a commit that is
-individually broken even though the branch tip is fine. Two commits went red this way within one
-hour on 2026-09-05, from two different contributors, each having reasoned that holding the hash back
-was the safer half. There is no safe half: the unit is the whole directory. Before you commit,
-run `sha256sum -c .bundle-sha256` inside `skills/report-authoring/` and expect
-every line to say `OK` — the same command `CONTRIBUTING.md` gives for trusting a test result, at the
-one other moment it matters.
-
-**The public CI cannot re-check the boundary**, and it is worth knowing why rather than assuming it
-does. The checks live in the generator, in a private repository, and the list they match against
-names the very things it protects — publishing it here would be the leak it prevents. So CI proves
-two things about the bundle: it matches the checksums committed beside it, and nothing was added.
-Because `.bundle-sha256` lives in this tree, one commit can change a skill file and its checksum
-together and stay green. That the bundle came from the generator rests on review.
+- **Disclosure is decided in review.** Every sentence in the skill reaches customers. Ask the four
+  questions under "Disclosure" of each new or changed one. `check-public-surface.js` reads the skill
+  for paths a reader cannot open and for private-audience wording. It does not know what is
+  internal, and must not: a list of what is protected names it.
+- **The `bundle` job checks structure, not what a sentence discloses.** `rules.json` parses and
+  every rule carries its fields, rule ids are unique, every stated rule sentence matches its
+  `rules.json` message, every reference `SKILL.md` names exists and every reference is named, and
+  the checker's server entry resolves.
+- **`SKILL.md` stays inside its budget** in `perf/context-budget.json`; references may grow.
+- **`held` and `source` in `rules.json`.** `"held": false` means the sentence is also stated word for
+  word in the file `source` names, and the `bundle` job checks it. `"held": true` means the message
+  is the only place the fact is stated, and `source` is `validator`.
