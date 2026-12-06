@@ -544,6 +544,27 @@ check("every page carries the numbers that justified it", () => {
   for (const x of r.rationale) assert.ok(/effect [\d.]+/.test(x.why), x.why);
 });
 
+check("every proposed visual sits on the page grid of design.md section 8", () => {
+  const r = proposed({ fact: SIGNAL_FACT, measures: MEASURES }, { maxPages: 4 });
+  assert.strictEqual(r.ok, true, r.error);
+  for (const pg of r.spec.pages) {
+    const boxes = pg.visuals.map((v) => v.position);
+    assert.ok(boxes.length >= 1, "a page without a visual");
+    for (const b of boxes) {
+      assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= 1280 && b.y + b.height <= 720, `outside the canvas ${JSON.stringify(b)}`);
+    }
+    // One big visual: edge to edge (x 0-10, w 1270-1280), first content visual at y 64-74, to the bottom edge.
+    const big = boxes[0];
+    assert.ok(big.x >= 0 && big.x <= 10 && big.width >= 1270 && big.width <= 1280, JSON.stringify(big));
+    assert.ok(big.y >= 64 && big.y <= 74, `first content visual at y ${big.y}`);
+    assert.strictEqual(big.y + big.height, 720, "does not run to the bottom edge");
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, "visuals overlap");
+    }
+  }
+});
+
 check("a missing project is an error, not an empty profile", () => {
   const r = srv.profileProjectTool({ projectPath: path.join(os.tmpdir(), "zbi-does-not-exist") });
   assert.strictEqual(r.ok, false, "returned a clean profile for a directory that does not exist");

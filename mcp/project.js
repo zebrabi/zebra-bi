@@ -1145,7 +1145,7 @@ function windowSlicer(window) {
   return {
     name: "periodSlicer", visualType: "slicer",
     // tabOrder is left to write_page, which numbers the visuals of a page in reading order.
-    position: { x: 16, y: 16, z: 2000, width: 260, height: 64 },
+    position: { ...propose.SLICER, z: 2000 },
     bindings: { Values: [{ entity: CALENDAR, property: "YearMonth", kind: "Column" }] },
     properties: {
       // Object groups as the slicer's own schema names them: the header is `header`, and the item
@@ -1177,7 +1177,7 @@ function applyReportingWindow(spec, fact, sc, dateInfo, fiscalStart, assumptions
   if (!w) return null;
   for (const p of spec.pages || []) {
     for (const v of p.visuals || []) {
-      if (v.position) { v.position = { ...v.position, y: 96, height: 608 }; }
+      if (v.position) { v.position = { ...v.position, ...propose.BIG_VISUAL_UNDER_SLICER }; }
       if (v.properties && typeof v.properties["titleSettings.text"] === "string") {
         v.properties["titleSettings.text"] = `${v.properties["titleSettings.text"]}, ${w.label}`;
       }
