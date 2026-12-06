@@ -1,17 +1,12 @@
 #!/usr/bin/env node
 "use strict";
 
-// The authored half of this repository has never been checked by anything.
+// Every file in this repository, the skills included, is written by hand straight into a public
+// repository: README.md, AGENTS.md, CONTRIBUTING.md, SECURITY.md, skills/, perf/, mcp/, the
+// workflow, the issue forms. AGENTS.md has said so in its own gate-A9 procedure and left it as a
+// thing a person is supposed to remember. This is that check.
 //
-// The generated bundle under `skills/report-authoring/` goes through the
-// generator's disclosure checks. `.bundle-sha256` catches a hand-edit to it that skips the checksum
-// update; it cannot prove provenance, because the checksum file lives in this tree and one commit
-// can change both. Everything else -- README.md, AGENTS.md, CONTRIBUTING.md, SECURITY.md, perf/, mcp/,
-// the workflow, the issue forms -- is written by hand straight into a public repository. AGENTS.md
-// has said so in its own gate-A9 procedure ("no build check has ever looked at them") and left it
-// as a thing a person is supposed to remember. This is that check.
-//
-// WHAT IT DOES NOT DO, and why. It is NOT a denylist of internal names. The generator keeps one and
+// WHAT IT DOES NOT DO, and why. It is NOT a denylist of internal names. Zebra BI keeps one and
 // keeps it private for a good reason: a list of the strings you are protecting names the things you
 // are protecting, so publishing it here would be the leak it exists to prevent. Two checks instead,
 // neither of which names a secret:
@@ -42,10 +37,6 @@ const toPosix = (s) => s.split(BSLASH).join("/");
 const ROOT = process.env.ZBI_SURFACE_ROOT
   ? path.resolve(process.env.ZBI_SURFACE_ROOT)
   : path.resolve(__dirname, "..", "..");
-
-// The generated bundle is the generator's job, not this one's. Checking it here would duplicate a
-// stronger check and would go red for reasons the person reading this output cannot fix.
-const GENERATED = path.join("skills", "report-authoring");
 
 /** Phrases that describe a private audience. Not secrets -- statements that stop being true. */
 const AUDIENCE = [
@@ -125,6 +116,11 @@ function selfTest() {
      { "README.md": "Removed on Priya's instruction.\n" }, true],
     ["the same decision cited by role",
      { "README.md": "Removed on the product owner's instruction.\n" }, false],
+    // The report-authoring skill is authored here and read like every other file. The clean README
+    // keeps the tree non-empty if the skill were skipped, so the case cannot pass on "0 files read".
+    ["the authoring skill citing a script the repo does not ship",
+     { "README.md": "Nothing here cites anything.\n",
+       "skills/report-authoring/SKILL.md": "Run `tools/render-loop/server.js` first.\n" }, true],
   ];
   let failed = 0;
   for (const [name, files, shouldFail] of cases) {
@@ -166,7 +162,7 @@ const shippedPaths = all.map((p) => toPosix(path.relative(ROOT, p)));
 const SELF = path.join(".github", "scripts", "check-public-surface.js");
 const authored = all.filter((p) => {
   const rel = path.relative(ROOT, p);
-  return !rel.startsWith(GENERATED) && rel !== SELF && /\.(md|json|ya?ml|js)$/.test(rel);
+  return rel !== SELF && /\.(md|json|ya?ml|js)$/.test(rel);
 });
 
 // A backticked path with an extension we ship as a file. Deliberately narrow: prose is full of
@@ -248,7 +244,7 @@ if (!authored.length) {
     + "gate is reading nothing, and a gate that reads nothing cannot be told from one that passes.");
   process.exit(1);
 }
-console.log(`public surface — ${authored.length} authored file(s) read, ${ALLOWED.length} reasoned exemption(s) (the generated bundle is the generator's job)`);
+console.log(`public surface — ${authored.length} authored file(s) read, ${ALLOWED.length} reasoned exemption(s)`);
 if (problems.length) {
   console.error(`\npublic surface FAILED — ${problems.length} problem(s)\n`);
   for (const p of problems) console.error("  - " + p);

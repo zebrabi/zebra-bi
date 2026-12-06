@@ -564,6 +564,24 @@ bars — the rows are all there and the visual is unreadable. Zebra BI's own tem
 **A scrollbar is a layout defect** (§8), so the ladder is for choosing how to spend space that
 exists — never for making unbounded content fit.
 
+**One rhythm per report.** The ladder picks a height for one table. A report needs one answer for
+all of them, or tables on neighbouring pages look as if they use different fonts. On an 11-page
+report built with this ladder, Stretch and Font sized x1.5 gave every table a different row pitch,
+and the pages read as mixed font sizes although the font setting was the same. What fixed it
+(render, every page on a cold open):
+- Zebra `fontSize` values render as pixels, while textboxes and Power BI's own visuals use points.
+  Pick one Zebra text size for the report, 15 px (about 11 pt) or more, and write it on every
+  Tables+ and Charts+ text role: `dataLabelSettings.fontSize`, `groupTitleSettings.fontSize`,
+  `commentBoxSettings.fontSizeTitle` and `fontSizeText`, `dotChartDataLabelSettings.fontSize`.
+- Use `5D` Fixed with at most two heights: 30 px standard and 22 px dense (at 15 px text), one per
+  page. No Stretch and no Auto on a table in a tall box.
+- Size the box to the rows: header band (48 px, or 64 px with a column group row) plus rows times
+  row height plus the total row. Size for the largest slicer state and move the next visual up.
+- Put section titles in textboxes of one size and weight above the visuals. A Zebra `titleSettings`
+  title renders in pixels and reads smaller than the textbox titles next to it.
+- Tooltip pages near 480 x 320 hold the same 15 px text. Show change only in a tooltip split (ΔPY
+  bars with the total last) and cap long splits with Top N and a named remainder.
+
 ### 15.2 Table row rules — `chartSettings.gridlineDensity`
 
 Zebra BI's "gridlines" on a Table are **horizontal rules between rows**, not value gridlines behind

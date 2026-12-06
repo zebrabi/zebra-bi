@@ -97,7 +97,6 @@
     }
   ],
   "known_gaps": [
-    "A THIRD prose site lives in the generator's own repository, which is private, so no check here can reach it. It is the one copy of the count that is still unguarded.",
     "Two code sites assert a lower bound rather than a count: .github/workflows/checker.yml ('at least 20') and mcp/test-real-project.js ('the catalogue is down to N'). A floor does not go stale, so they are deliberately out of scope for this gate."
   ]
 }

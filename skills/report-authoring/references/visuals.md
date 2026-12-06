@@ -389,11 +389,15 @@ Worked evidence: `Marketing Attribution Dashboard` is pure mechanism 2 — `publ
 not a bug to fix — on a mechanism-2 report it is correct, and "helpfully" adding the AppSource GUID
 gives you two registrations for one product and a visual that resolves to the wrong build.
 
-**Both registrations render with `licenseSettings` omitted.** A Zebra Table authored against the
-mechanism-2 GUID and one against the mechanism-1 GUID **render live and unlocked**, with no "Feature
-Limit Reached" and no grey box. With `CustomVisuals/` deleted, every `CustomVisual` resource package
-stripped and `publicCustomVisuals` set to the three AppSource GUIDs, a Table authored with no
-licence key **renders a complete IBCS variance table** — PY column, AC bars, ΔPY, ΔPY%.
+**A certified Table renders under both registrations with `licenseSettings` omitted.** A two-measure
+certified Table authored against the mechanism-2 GUID and one against the mechanism-1 GUID **render
+live and unlocked**, with no "Feature Limit Reached" and no grey box. With `CustomVisuals/` deleted,
+every `CustomVisual` resource package stripped and `publicCustomVisuals` set to the three AppSource
+GUIDs, that Table authored with no licence key **renders a complete IBCS variance table** — PY
+column, AC bars, ΔPY, ΔPY%. The result covers that Table only. Tables+ and Charts+ with no licence
+render in Free mode, which is limited: a Tables+ with three scenario measures and a measure in
+`Filters` shows "Feature Limit Reached" instead of the table, and `chartSettings.invert` applies
+only when licensed. Read a Free render as evidence about numbers and layout, not about every setting.
 
 Three things follow:
 

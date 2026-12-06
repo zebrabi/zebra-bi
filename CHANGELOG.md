@@ -14,6 +14,7 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- The report-authoring skill is now edited in this repository by pull request; `.bundle-sha256` is gone and the `bundle` job checks the skill's structure instead. The skill gains one text size and row rhythm per report, Charts+ header tokens that print literally, and the no-licence render claim limited to the certified Table it was tested on; the sentence on a refused reload keeping the last good model is withdrawn.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

@@ -134,11 +134,8 @@ the count going stale, would be a joke at our own expense. Run the gate; it prin
 *stay* at 24 and 31 when the count next moves, or the account is destroyed. Those lines are
 exempted with that reason.
 
-**Two known gaps, both recorded in `rule-count-sites.json`:**
+**One known gap, recorded in `rule-count-sites.json`:**
 
-- A **third** prose site lives in the generator's own repository, which is private, so nothing here
-  can reach it. It is the one copy of the count still unguarded, and whoever holds that repository
-  owns keeping it true.
 - Two *code* sites assert a lower bound rather than a count — `checker.yml` ("at least 20") and
   `test-real-project.js` ("the catalogue is down to N"). A floor cannot go stale, so they are
   deliberately out of scope.
@@ -184,7 +181,7 @@ how contributors learn to ignore both.
 only ever seen to pass is indistinguishable from a gate that reads nothing. Both this script and
 `check-rule-count.js` accept **`ZBI_RULES`**, an override pointing at another `rules.json` — the
 same convention as `ZBI_REAL_PROJECT` in the test suite — so either can be watched failing without
-editing generated output under `skills/`:
+editing the catalogue under `skills/`:
 
 ```sh
 ZBI_RULES=/tmp/rules-with-a-bogus-entry.json node .github/scripts/check-rule-implementations.js
