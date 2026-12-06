@@ -237,21 +237,40 @@ def _windows_sid():
     return _user_sid[0]
 
 
+def _windows_text(sd):
+    """The access list of a security descriptor as SDDL text, e.g. D:PAI(A;OICI;FA;;;SY). Windows writes a SID it
+    has a short name for (SY, BA, OW, LA for the built-in administrator account) by that name."""
+    ctypes, wintypes, adv, k32, ptr = _windows_api()
+    text = ctypes.c_wchar_p()
+    if not adv.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 0x4, ctypes.byref(text), None):
+        raise _windows_error(ctypes.get_last_error())
+    try:
+        return text.value
+    finally:
+        k32.LocalFree(ctypes.cast(text, ptr))
+
+
 def _windows_sddl(path):
-    """The access list of path as SDDL text, e.g. D:PAI(A;OICI;FA;;;SY)."""
+    """The access list of path as SDDL text."""
     ctypes, wintypes, adv, k32, ptr = _windows_api()
     acl, sd = ptr(), ptr()
     code = adv.GetNamedSecurityInfoW(path, 1, 0x4, None, None, ctypes.byref(acl), None, ctypes.byref(sd))
     if code:
         raise _windows_error(code)
     try:
-        text = ctypes.c_wchar_p()
-        if not adv.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 0x4, ctypes.byref(text), None):
-            raise _windows_error(ctypes.get_last_error())
-        try:
-            return text.value
-        finally:
-            k32.LocalFree(ctypes.cast(text, ptr))
+        return _windows_text(sd)
+    finally:
+        k32.LocalFree(sd)
+
+
+def _windows_spelled(sddl):
+    """sddl as _windows_sddl would give it back, so the two can be compared."""
+    ctypes, wintypes, adv, k32, ptr = _windows_api()
+    sd = ptr()
+    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(sd), None):
+        raise _windows_error(ctypes.get_last_error())
+    try:
+        return _windows_text(sd)
     finally:
         k32.LocalFree(sd)
 
@@ -281,7 +300,7 @@ def _windows_private_dir(path):
     ours = all(n in KEPT or n == "renderer" or n.endswith(".tmp") for n in names)
     if ours:
         flags, _, aces = current[2:].partition("(")
-        if "P" in flags and "(" + aces == entries:
+        if "P" in flags and aces == _windows_spelled("D:P" + entries)[2:].partition("(")[2]:
             return
         code = _windows_set(path, "D:P" + entries)
         if code and code in NO_ACLS:
