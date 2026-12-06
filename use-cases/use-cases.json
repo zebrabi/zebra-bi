@@ -1,0 +1,72 @@
+{
+  "$comment": "One entry per use-case plugin. node use-cases/build.js writes plugins/<name>/ and the matching entries in .claude-plugin/marketplace.json from this file and from skills/; never edit those outputs by hand. The generic plugin (the repository root, zebra-bi) is not listed here.",
+  "connector": {
+    "server": "zebra-bi",
+    "url": "https://mcp.zebrabi.com/mcp",
+    "pluginHeader": "X-Zebra-Plugin"
+  },
+  "plugins": [
+    {
+      "name": "zebra-bi-variance-reports",
+      "id": "variance",
+      "displayName": "Zebra BI Variance Reports",
+      "description": "Budget vs actual and variance analysis, drawn as a variance chart or table.",
+      "readme": "Zebra BI Variance Reports draws budget vs actual and variance analysis in the conversation. Paste or attach actual and plan, budget, forecast or last year, by cost centre or by month, and ask how you stand. You get an IBCS-style variance chart or table, with each variance in absolute figures and percent and costs marked so that an overrun reads red. Zebra BI receives the title, labels and figures of each visual it draws.",
+      "keywords": ["variance", "variance-analysis", "variance-report", "budget-vs-actual", "actual-vs-plan", "ibcs", "charts"],
+      "skills": ["variance-analysis", "chart-from-data"],
+      "mayName": {
+        "data-story": "Named as the skill for a month-end story across several charts; it comes with the Zebra BI plugin.",
+        "story-artifact": "Named as the route to a page to share; it comes with the Zebra BI plugin."
+      }
+    },
+    {
+      "name": "zebra-bi-pl-reports",
+      "id": "pnl",
+      "displayName": "Zebra BI P&L Reports",
+      "description": "Income statement and P&L with variances to plan and prior year.",
+      "readme": "Zebra BI P&L Reports draws an income statement against plan or last year in the conversation. Paste revenue and cost lines with actual and plan and ask for an income statement with variances. Zebra BI draws it as an IBCS-style chart or table, with costs as deductions, so revenue above plan reads green and a cost overrun red. Zebra BI receives the title, labels and figures of each visual it draws.",
+      "keywords": ["p-and-l", "pnl", "income-statement", "profit-and-loss", "variance", "ibcs", "charts"],
+      "skills": ["variance-analysis", "chart-from-data"],
+      "mayName": {
+        "data-story": "Named as the skill for a month-end story across several charts; it comes with the Zebra BI plugin.",
+        "story-artifact": "Named as the route to a page to share; it comes with the Zebra BI plugin."
+      }
+    },
+    {
+      "name": "zebra-bi-kpi-dashboards",
+      "id": "kpi",
+      "displayName": "Zebra BI KPI Dashboards",
+      "description": "KPI dashboard and CFO dashboard: up to 6 IBCS-style charts and tables side by side in the conversation.",
+      "readme": "KPI dashboard, CFO dashboard or month-end overview: ask for one with your figures pasted or attached, and Zebra BI draws up to 6 IBCS-style charts and tables side by side in the conversation, each against plan or last year, overview first. Zebra BI receives the title, labels and figures of each visual it draws.",
+      "keywords": ["kpi", "kpi-dashboard", "cfo-dashboard", "dashboard", "scorecard", "ibcs", "charts"],
+      "skills": ["chart-from-data", "variance-analysis"],
+      "mayName": {
+        "data-story": "Named as the skill for a month-end story across several charts; it comes with the Zebra BI plugin.",
+        "story-artifact": "Named as the route to a page to share; it comes with the Zebra BI plugin."
+      }
+    },
+    {
+      "name": "zebra-bi-sales-reports",
+      "id": "sales",
+      "displayName": "Zebra BI Sales Reports",
+      "description": "Sales and revenue by region, product and period.",
+      "readme": "Zebra BI Sales Reports draws sales and revenue by region, product and period in the conversation, against last year or plan, as IBCS-style charts and tables or a dashboard of a few views. Paste or attach your sales figures and ask how revenue did by region against plan and last year. Zebra BI receives the title, labels and figures of each visual it draws.",
+      "keywords": ["sales", "sales-report", "sales-dashboard", "revenue", "revenue-by-region", "sales-vs-plan", "ibcs", "charts"],
+      "skills": ["chart-from-data", "variance-analysis"],
+      "mayName": {
+        "data-story": "Named as the skill for a month-end story across several charts; it comes with the Zebra BI plugin.",
+        "story-artifact": "Named as the route to a page to share; it comes with the Zebra BI plugin."
+      }
+    },
+    {
+      "name": "zebra-bi-report-builder",
+      "id": "report-builder",
+      "displayName": "Zebra BI Report Builder",
+      "description": "Build Power BI report pages with an agent, checked before you open them.",
+      "readme": "Zebra BI Report Builder builds Power BI report pages with Zebra BI visuals from the terminal. Point it at a spreadsheet or a saved Power BI project and describe the page; it writes the model and the page as a Power BI project and checks the result before Power BI Desktop opens it. Run the setup check first to see what your machine can verify.",
+      "keywords": ["power-bi", "pbip", "pbir", "tmdl", "report-authoring", "ibcs", "zebra-bi-visuals"],
+      "skills": ["report-authoring", "report-publishing", "setup-doctor"],
+      "checker": true
+    }
+  ]
+}

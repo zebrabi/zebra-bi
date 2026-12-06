@@ -1,0 +1,28 @@
+{
+  "name": "zebra-bi-sales-reports",
+  "displayName": "Zebra BI Sales Reports",
+  "version": "1.2.0",
+  "description": "Sales and revenue by region, product and period.",
+  "author": {
+    "name": "Zebra BI",
+    "url": "https://zebrabi.com"
+  },
+  "homepage": "https://zebrabi.com/",
+  "repository": "https://github.com/zebrabi/zebra-bi",
+  "license": "Apache-2.0",
+  "keywords": [
+    "sales",
+    "sales-report",
+    "sales-dashboard",
+    "revenue",
+    "revenue-by-region",
+    "sales-vs-plan",
+    "ibcs",
+    "charts"
+  ],
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://help.zebrabi.com/",
+  "supportUrl": "https://help.zebrabi.com/",
+  "privacyPolicyUrl": "https://zebrabi.com/legal/?doc=privacy-policy",
+  "termsOfServiceUrl": "https://zebrabi.com/legal/"
+}

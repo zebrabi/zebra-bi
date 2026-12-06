@@ -8,6 +8,7 @@
 /skills/report-authoring/     @dhaval-zebra @LukaLeskovsek-ZebraBI
 /skills/report-publishing/    @dhaval-zebra @LukaLeskovsek-ZebraBI
 /skills/setup-doctor/         @dhaval-zebra @LukaLeskovsek-ZebraBI
+/plugins/zebra-bi-report-builder/  @dhaval-zebra @LukaLeskovsek-ZebraBI @rokpv-zbi
 /scripts/                     @rokpv-zbi @LukaLeskovsek-ZebraBI
 
 # What builds, checks and releases the plugin, and what tells people how it handles their data.

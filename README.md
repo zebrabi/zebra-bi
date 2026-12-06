@@ -114,8 +114,9 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 | `mcp/` | The Power BI checker, started by `.mcp.json` as `zebra-bi-reports`: plain Node.js, no dependencies |
 | `perf/`, `.github/scripts/` | The gates on the Power BI skills: context budget, stated rule count, public surface, tenant identifiers |
 | `microsoft-365/` | The build of the Microsoft 365 Copilot app package from `skills/`, `mcp/` and the manifests |
+| `use-cases/`, `plugins/` | The use-case plugins in the marketplace beside `zebra-bi`: `use-cases/use-cases.json` names each one and its skills, and `use-cases/build.js` writes its folder under `plugins/` and its marketplace entry |
 
-`skills/report-authoring/` is generated from a private source and is never edited here.
+`skills/report-authoring/` is generated from a private source and is never edited here. `plugins/` is built by `node use-cases/build.js` and is never edited by hand either.
 
 `node microsoft-365/build.js` builds the Microsoft 365 Copilot app package: the Zebra BI connector, the chart, data story, in-Excel and Power BI skills, and the checker as scripts inside report-authoring. The Copilot-specific text lives in `microsoft-365/overlay/` and is applied at build time, so the skills here stay the only copy. [`microsoft-365/README.md`](microsoft-365/README.md) covers what the build changes and why.
 
@@ -123,7 +124,7 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 
 ## Versions
 
-The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `.claude-plugin/plugin.json` and `plugin.json`, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
+The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `.claude-plugin/plugin.json` and `plugin.json`, and in each use-case plugin under `plugins/`, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
 
 Releases are cut from `develop`; `CONTRIBUTING.md` covers how.
 

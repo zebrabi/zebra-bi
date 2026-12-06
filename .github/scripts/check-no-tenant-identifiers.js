@@ -90,9 +90,15 @@ function guidsFromDriveId(driveId) {
   return [one(0), one(16), one(32)];
 }
 
+// plugins/<name>/ holds byte-identical copies of skills/, scripts/, mcp/ and assets/, built by
+// use-cases/build.js and held to their source by its --check in validate, so a copy is exempt
+// exactly where its source is, and nowhere else in the plugin folder.
+const sourceOf = (file) => file.replace(/^plugins\/[a-z0-9-]+\/(?=(skills|scripts|mcp|assets)\/)/, "");
+
 // Registry declarations themselves may state these documented synthetic GUIDs. This
 // exception applies only to the exact declaration line, not to other detector content.
 function isExemptGuid(guid, file, line) {
+  file = sourceOf(file);
   if (GUID_PATH_EXEMPTIONS.some((e) => file.startsWith(e.prefix))) return true;
   return GUID_EXEMPTIONS.some((e) => e.value.toLowerCase() === guid &&
     (e.file === file || (file === GATE_FILE && line.trim() === `{ value: "${e.value}",`)));
@@ -204,6 +210,11 @@ function selfTest() {
     expectFindings("refuse non-declaration GUID in detector for " + exemption.file,
       `const id = "${exemption.value}";`, 1, GATE_FILE);
   }
+  const lineageTag = GUID_EXEMPTIONS.find((e) => e.file.endsWith("references/tmdl.md"));
+  expectFindings("allow fixture GUID in a use-case plugin's copy of its file", lineageTag.value, 0,
+    "plugins/zebra-bi-report-builder/" + lineageTag.file);
+  expectFindings("refuse fixture GUID elsewhere in a use-case plugin", lineageTag.value, 1,
+    "plugins/zebra-bi-report-builder/README.md");
   // Independent packed bytes for the asymmetric encoder fixture; no decoder builds this oracle.
   const encoderFixture = GUID_EXEMPTIONS.find((e) => e.file.endsWith("test-encoders.js"));
   const packed = Buffer.concat([Buffer.from("67452301ab89de4c8f0123456789abcd", "hex"),
