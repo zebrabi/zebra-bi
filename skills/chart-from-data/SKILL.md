@@ -30,7 +30,7 @@ Before the first chart in a conversation, say in one line that its labels and ag
 3. `waterfall` shows how parts add up to a total.
 4. `line` or `area` show a trend over time.
 
-A request for a **bridge** or a **walk** from plan or last year to actual (often called a waterfall) asks for `waterfall`, not `variance`. Send the contributors (cost centres, accounts, regions) as the category, with `Val` and the reference (`PL` or `PY`) in `measure`. In the renders seen so far, a waterfall on such a category is drawn as a table whose actuals cascade from zero: it neither starts at the plan total nor ends at an actual total bar. Say so in one line, and give the reference total, each contributor's variance and the actual total in the reply, at the chart's rounding.
+A request for a **bridge** or a **walk** from plan or last year to actual (often called a waterfall) asks for `waterfall`, not `variance`. Send the contributors (cost centres, accounts, regions) as the category, with `Val` and the reference (`PL` or `PY`) in `measure`. A waterfall on such a category may be drawn as a table whose actuals cascade from zero, neither starting at the plan total nor ending at an actual total bar. Give the reference total, each contributor's variance and the actual total in the reply, at the chart's rounding, and when the chart draws it this way, say so in one line.
 
 A category with `time_axis` is drawn as a chart, and so are `line` and `area`. Any other category is drawn as a table with inline charts, rows for the categories and columns for the scenarios.
 

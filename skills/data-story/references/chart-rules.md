@@ -58,4 +58,4 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 | Fastest growers | `variance`, sort `variance_rel_py` desc |
 | Long trend, no comparison | `line` |
 | What adds up to a total change | `waterfall` |
-| Plan or PY to actual by contributor ("bridge", "walk") | `waterfall`, not `variance`: contributors as the category, `Val` plus `PL` or `PY`. In the renders seen so far it neither starts at the reference total nor ends at an actual total bar, so the text gives both totals |
+| Plan or PY to actual by contributor ("bridge", "walk") | `waterfall`, not `variance`: contributors as the category, `Val` plus `PL` or `PY`. It may neither start at the reference total nor end at an actual total bar, so the text gives both totals |
