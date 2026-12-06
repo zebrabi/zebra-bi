@@ -341,8 +341,9 @@ check("the period slicer names its header and item text size as the slicer's own
   assert.strictEqual(o.items[0].properties.textSize.expr.Literal.Value, "10D");
   assert.strictEqual(o.data[0].properties.mode.expr.Literal.Value, "'Dropdown'");
   assert.ok(!("slicerHeader" in o) && !("textSize" in o.data[0].properties), "an old property name is still written");
-  // Full height of a dropdown with its header showing, and clear of the table below it.
-  assert.strictEqual(slicer.position.height, 76);
+  // 64 px: above the 52 px floor at which a 10pt dropdown with its header showing was measured
+  // clean (slicer-height-must-clear-its-header), and clear of the table below it.
+  assert.strictEqual(slicer.position.height, 64);
   const table = JSON.parse(files["Sales.Report/definition/pages/p1/visuals/p1Table/visual.json"].toString("utf8"));
   assert.ok(slicer.position.y + slicer.position.height <= table.position.y, "the slicer overlaps the table");
 });

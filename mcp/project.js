@@ -1145,7 +1145,7 @@ function windowSlicer(window) {
   return {
     name: "periodSlicer", visualType: "slicer",
     // tabOrder is left to write_page, which numbers the visuals of a page in reading order.
-    position: { x: 16, y: 16, z: 2000, width: 260, height: 76 },
+    position: { x: 16, y: 16, z: 2000, width: 260, height: 64 },
     bindings: { Values: [{ entity: CALENDAR, property: "YearMonth", kind: "Column" }] },
     properties: {
       // Object groups as the slicer's own schema names them: the header is `header`, and the item

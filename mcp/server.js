@@ -56,7 +56,7 @@ function loadRules() {
   }
 }
 
-const { checkers, pageSizeFindings } = require("./checkers.js");
+const { checkers, pageSizeNotes } = require("./checkers.js");
 const tmdl = require("./tmdl.js");
 const enc = require("./encoders.js");
 const wr = require("./writers.js");
@@ -377,8 +377,9 @@ function validateReport(args) {
     }
   }
 
-  // Report-shape facts that are not catalogue rules; see pageSizeFindings.
-  findings.push(...pageSizeFindings(project));
+  // Report-shape facts that are not catalogue rules and not faults, so they never affect `clean`.
+  // See pageSizeNotes.
+  const notes = pageSizeNotes(project);
 
   const severityOrder = { "wont-open": 0, blank: 1, "wrong-numbers": 2, "looks-fine": 3 };
   findings.sort((a, b) => (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9));
@@ -393,6 +394,7 @@ function validateReport(args) {
     clean: findings.length === 0,
     counts: { ...counts, total: findings.length },
     findings,
+    notes,
     checked: project.checked,
     rulesRun: ran.length,
     // Never empty, and deliberately specific. A green result from this tool is not a claim
@@ -1021,7 +1023,9 @@ const TOOLS = [
       "Check an unopened Power BI project (.pbip) for faults that render blank, wrong or " +
       "not at all. Returns what was checked, what was found, and what it could not see. " +
       "`ok` means the check ran, not that the project is fine: read `clean` (true only when " +
-      "there are no findings) and `counts` (findings per severity, and the total).",
+      "there are no findings) and `counts` (findings per severity, and the total). `notes` " +
+      "carries facts about the report's shape, such as pages of different sizes; they are " +
+      "informational and do not affect `clean`.",
     inputSchema: {
       type: "object",
       properties: {

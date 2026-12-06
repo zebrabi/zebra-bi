@@ -536,6 +536,13 @@ check("every page carries displayOption: FitToPage by default, ActualSize on a t
   }
 });
 
+check("an empty displayOption takes the default, FitToPage or ActualSize on a tooltip page, without a warning", () => {
+  const r = w.writePage({ name: "a", displayName: "A", displayOption: "" });
+  assert.strictEqual(JSON.parse(r.files["definition/pages/a/page.json"]).displayOption, "FitToPage");
+  assert.ok(!(r.warnings || []).some((x) => /displayOption/.test(x)), JSON.stringify(r.warnings));
+  assert.strictEqual(pageJson({ name: "t", type: "Tooltip", displayOption: "" }).displayOption, "ActualSize");
+});
+
 check("a displayOption the page schema does not declare is written with a warning naming the values", () => {
   const bad = w.writePage({ name: "a", displayName: "A", displayOption: "Zoom" });
   assert.ok(bad.warnings.some((x) => /Zoom.*FitToPage, FitToWidth, ActualSize/.test(x)), JSON.stringify(bad.warnings));
@@ -1056,16 +1063,38 @@ check("CROSS-CHECK: a fully generated report produces ZERO validator findings", 
   assert.ok(out.rulesRun > 20, `only ${out.rulesRun} rules ran, so the pass means little`);
 });
 
-const sizeFinding = (pages) => srv.validateReport({ projectPath: projectFrom(w.writeReport({ pages }).files) })
-  .findings.filter((f) => f.code === "pages-differ-in-size");
+const validateOf = (pages) => srv.validateReport({ projectPath: projectFrom(w.writeReport({ pages }).files) });
+const sizeFinding = (pages) => {
+  const out = validateOf(pages);
+  // The page-size fact is a note, never a finding: it must not reach `findings`, `counts` or `clean`.
+  assert.ok(!out.findings.some((f) => f.code === "pages-differ-in-size"), JSON.stringify(out.findings));
+  return out.notes.filter((f) => f.code === "pages-differ-in-size");
+};
 
-check("validate_report names the sizes when the pages of one report differ, and is silent when they match", () => {
+check("validate_report notes the sizes when two visible fit-to-page pages differ, without affecting clean", () => {
   const same = sizeFinding([{ name: "a", displayName: "A" }, { name: "b", displayName: "B" }]);
   assert.deepStrictEqual(same, []);
-  const mixed = sizeFinding([{ name: "a", displayName: "A" }, { name: "b", displayName: "B", width: 1920, height: 1080 }]);
+  const pages = [{ name: "a", displayName: "A" }, { name: "b", displayName: "B", width: 1920, height: 1080 }];
+  const mixed = sizeFinding(pages);
   assert.strictEqual(mixed.length, 1);
-  assert.strictEqual(mixed[0].severity, "looks-fine");
+  assert.ok(!("severity" in mixed[0]), "a note carries no severity");
   assert.ok(/1280x720 on 1 page\(s\) \(A\)/.test(mixed[0].message) && /1920x1080 on 1 page\(s\) \(B\)/.test(mixed[0].message), mixed[0].message);
+  const out = validateOf(pages);
+  assert.strictEqual(out.clean, true, JSON.stringify(out.findings));
+  assert.strictEqual(out.counts.total, 0);
+});
+
+check("a scroll page, a drillthrough page and a hidden page of other sizes give clean: true and no note", () => {
+  const overview = { name: "a", displayName: "Overview" };
+  const scroll = { name: "s", displayName: "Detail", displayOption: "FitToWidth", width: 1280, height: 2400 };
+  const drill = { name: "d", displayName: "Drill", width: 1600, height: 900,
+    pageBinding: { name: "d", type: "Drillthrough", referenceScope: "Default" } };
+  const hidden = { name: "h", displayName: "Hidden", visibility: "HiddenInViewMode", width: 1920, height: 1080 };
+  for (const pages of [[overview, scroll], [overview, scroll, drill], [overview, scroll, drill, hidden]]) {
+    const out = validateOf(pages);
+    assert.strictEqual(out.clean, true, JSON.stringify(out.findings));
+    assert.deepStrictEqual(out.notes, [], JSON.stringify(out.notes));
+  }
 });
 
 check("a tooltip page of another size does not make the pages differ, however it is declared", () => {

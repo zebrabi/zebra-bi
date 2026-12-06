@@ -2865,17 +2865,25 @@ const checkers = {
 };
 
 /**
- * Pages of one report that are not all the same size. Not a catalogue rule: it is a fact about the
- * report's shape (like the multiple-projects finding), so it carries its own message. Page size
- * is per page in PBIR, and a report whose pages differ opens at a different scale from one page to
- * the next. The grid in the skill assumes one canvas, 1280 x 720.
+ * Pages of one report that are not all the same size. Not a catalogue rule and not a finding: a
+ * report may mix sizes on purpose, so this is an informational note that validate_report returns
+ * under `notes`, where it does not affect `clean`. Page size is per page in PBIR, and two pages
+ * that both fit the window but differ in size open at a different scale from one to the next. The
+ * grid in the skill assumes one canvas, 1280 x 720.
  *
- * Tooltip pages are left out, however they are declared: a page that says `type: "Tooltip"` or
- * `pageBinding.type: "Tooltip"`, or that a visual points at with `visualTooltip.section`. They are
- * small by design (320 x 240 and up). A page with no numeric width and height (DeprecatedDynamic)
- * has no size to compare. Returns [] unless two or more different sizes remain.
+ * Only visible pages that scale to the window are compared. Left out:
+ * - tooltip pages, however they are declared: `type: "Tooltip"`, `pageBinding.type: "Tooltip"`,
+ *   or a page a visual points at with `visualTooltip.section`. They are small by design.
+ * - any page with a `pageBinding`, such as a drillthrough page, which is opened from another page
+ *   and is often sized for its own content.
+ * - hidden pages (`visibility` other than AlwaysVisible).
+ * - pages whose `displayOption` is not FitToPage: a FitToWidth page is a scrolling page and is
+ *   taller on purpose, and an ActualSize page is shown at its own size. An absent displayOption is
+ *   read as FitToPage, the default.
+ * - pages with no numeric width and height (DeprecatedDynamic), which have no size to compare.
+ * Returns [] unless two or more different sizes remain.
  */
-function pageSizeFindings(p) {
+function pageSizeNotes(p) {
   const targeted = new Set();
   for (const v of p.visuals ?? []) {
     const vt = v.parsed?.visual?.visualContainerObjects?.visualTooltip;
@@ -2890,7 +2898,9 @@ function pageSizeFindings(p) {
     if (page.parseError) continue;
     const d = page.parsed ?? {};
     const name = d.name ?? page.pageName;
-    if (d.type === "Tooltip" || d.pageBinding?.type === "Tooltip" || targeted.has(name)) continue;
+    if (d.type === "Tooltip" || d.pageBinding || targeted.has(name)) continue;
+    if (d.visibility !== undefined && d.visibility !== "AlwaysVisible") continue;
+    if ((d.displayOption ?? "FitToPage") !== "FitToPage") continue;
     if (typeof d.width !== "number" || typeof d.height !== "number") continue;
     const size = `${d.width}x${d.height}`;
     if (!bySize.has(size)) bySize.set(size, []);
@@ -2901,13 +2911,12 @@ function pageSizeFindings(p) {
   const found = sizes.map(([size, names]) => `${size} on ${names.length} page(s) (${names.join(", ")})`).join("; ");
   return [{
     code: "pages-differ-in-size",
-    severity: "looks-fine",
     location: "definition/pages/*/page.json:width,height",
-    message: `The pages of this report are not all the same size: ${found}. Power BI scales each page to `
-      + `the window separately, so the report opens at a different scale from one page to the next. `
-      + `Give every page the same width and height (1280 x 720 is what the layout grid assumes), `
-      + `unless the difference is deliberate.`,
+    message: `The visible fit-to-page pages of this report are not all the same size: ${found}. Power BI `
+      + `scales each page to the window separately, so the report opens at a different scale from one `
+      + `page to the next. Give these pages the same width and height (1280 x 720 is what the layout `
+      + `grid assumes), unless the difference is deliberate.`,
   }];
 }
 
-module.exports = { checkers, pageSizeFindings, ZEBRA, isZebra, isTable, isCards, obj, lit, blob, projections };
+module.exports = { checkers, pageSizeNotes, ZEBRA, isZebra, isTable, isCards, obj, lit, blob, projections };

@@ -871,7 +871,10 @@ const defaultDisplayOption = (spec) => (isTooltipPage(spec) ? "ActualSize" : "Fi
 /**
  * tabOrder for the visuals of one page, in reading order: top to bottom, then left to right. Visuals
  * whose tops lie within ROW_BAND_PX of the first visual of a row share that row, so a slicer a few
- * pixels lower than its neighbour is still read in its row. Steps of 1000 are what Desktop writes.
+ * pixels lower than its neighbour is still read in its row. Only the top edge is used, and the band
+ * runs from the row's first visual, not from its neighbour: three visuals at y 0, 6 and 12 split
+ * into two rows (0 and 6, then 12), so the one at y 12 is read last even if it is leftmost.
+ * Steps of 1000 are what Desktop writes.
  * Returns null when any visual has no usable position (writeVisual then reports it).
  */
 const ROW_BAND_PX = 8;
@@ -916,7 +919,8 @@ function writePage(spec = {}) {
     $schema: SCHEMA.page(spec.schemaVersion ?? DEFAULT_PAGE_SCHEMA),
     name: spec.name,
     displayName: spec.displayName,
-    displayOption: spec.displayOption ?? defaultDisplayOption(spec),
+    // `||`, not `??`: an empty string is no view mode, so it takes the default too.
+    displayOption: spec.displayOption || defaultDisplayOption(spec),
     height: typeof spec.height === "number" ? spec.height : 720,
     width: typeof spec.width === "number" ? spec.width : 1280,
   };
