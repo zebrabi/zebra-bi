@@ -1,6 +1,6 @@
 ---
 name: chart-from-data
-description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. KPI cards, targets, ageing, maps, funnels and spread of items come from render_next_visual when it is listed. A page or link to share is story-artifact, never the Dashboard artifact type."
+description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. KPI cards, attainment against a target, aged receivables or payables and a driver tree come from render_next_visual when it is listed. A page or link to share is story-artifact, never the Dashboard artifact type."
 license: Apache-2.0
 ---
 
@@ -36,26 +36,22 @@ Give the visual a short `title` that names the measure, and a `subtitle` with th
 
 ## Other forms: render_next_visual
 
-A third tool, `render_next_visual`, covers jobs `render_visual` does not. Use it only when it is in your tool list. When it is not, draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
+A third tool, `render_next_visual`, draws forms `render_visual` does not. Use it only when it is in your tool list. When it is not, draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
 
-Keep `render_visual` for time series, variance charts, bridges, tables and hierarchies, and for any job below whose form the tool does not list or rejects: a form that is not in the tool's list is not available, and the table below names forms the tool may add later. Otherwise find the user's question in the table, set `form` to the name in it, and send the columns the tool's schema names for that form. The tool's own descriptions win over this table where they differ.
+Keep `render_visual` for time series, variance charts, bridges, tables and hierarchies. For the questions below, set `form` to the name in the table and send the columns the tool's schema names for that form. A form that is not in the tool's `form` list is not available: draw the finding with `render_visual`. Where the tool's own descriptions differ from this table, the tool wins.
 
 | The user wants to know | Form | One row is | Data it needs |
 | --- | --- | --- | --- |
-| The headline figures for the period against plan and last year | `kpi_card` | One measure (up to 12 cards) | Measure name, actual, plan and last year |
-| Who reached their target, and by how much each missed or beat it | `bullet` | One member | Member, actual, target; last year optional |
-| How the regions did on a map | `map` | One country or state | Region name or code, actual, comparison; `regions` (world, europe, dach, us_states) and `layout` (bars, tiles) when the names do not say |
+| The headline figures for the period, against plan and last year where there are any | `kpi_card` | One measure, up to 12 | Measure name and actual; plan and last year optional. One unit for all cards of a call, so cards in another unit go in a second call |
+| Who reached a target or quota the user names, and by how much each missed or beat it | `bullet` | One member | Member, actual, target; last year optional |
 | Which receivables or payables are overdue, by how long and with whom | `ageing` | One open item | Customer or supplier, open amount, due date with `as_of` (or days overdue); credits are negative |
-| Which tasks of a close or project slipped | `gantt` | One task | Task, planned start and end; actual, forecast and `today` optional |
-| Where deals or users drop out between stages | `funnel` | One stage, in process order (up to 20) | Stage, count or amount |
-| Which branch carries a variance, level by level | `decomposition` | One leaf of the hierarchy | The level columns, actual, comparison. Only when the user asks for a tree or driver breakdown; a variance hierarchy in `render_visual` answers the plain question |
-| How deal sizes, invoices or lead times spread, and what stands apart | `histogram` (value bands), `box_plot` (median, quartiles, outliers per group), `swarm` (every item as a point per group) | One item | Group, item name, value; the histogram needs only the value |
-| Which items sit off the pattern on two measures, or on two measures and a size | `scatter`, `bubbles` | One item | Item, x, y; bubbles adds a size |
+| Which branch carries a variance, level by level | `decomposition` | One leaf of the hierarchy | Up to three level columns, outermost first, and the actual; a comparison is optional. Only when the user asks for a tree or driver breakdown; a variance hierarchy in `render_visual` answers the plain question |
 
-- Send the finding's own figures, aggregated as the form's row says: one row per item for the spread, ageing and scatter jobs, one per category for the rest. Send ratios as fractions (32% as 0.32) with unit `%`.
-- Forms marked "(not IBCS)" in the tool, such as `treemap`, `sunburst` and `radial_bars`, only when the user names them. For any other question, bars from `render_visual` compare members more exactly.
-- Read the text result as for `render_visual`. When the call returns an error, fix the input it names and call again; if the form still does not fit, draw the finding with `render_visual`.
-- `render_dashboard` cannot hold these forms. Draw each with its own call, one at a time, waiting for each, and any `render_visual` charts of the same answer the same way.
+- Send one row per open item for `ageing`, and one aggregated row per measure, member or leaf for the others. Send ratios as fractions (32% as 0.32) with unit `%`.
+- `ageing` sends the open items themselves. Before the first one in a conversation, say in one line that each item's customer or supplier name, amount and date go to Zebra BI to be drawn.
+- Use a form the tool marks "(not IBCS)" only when the user names that form. For any other question, bars from `render_visual` compare members more exactly.
+- Read the text result as for `render_visual`. When the call returns an error, fix the input it names and call again. If the form still does not fit, draw the finding with `render_visual`.
+- `render_dashboard` cannot hold these forms. Call `render_next_visual` once per visual, one at a time, waiting for each before the next.
 
 ## After the call
 
