@@ -56,7 +56,7 @@ def app_key():
         path = os.path.join(os.path.dirname(S.CACHE), "report-builder.key")
         key = read_key(path)
         if not KEY.fullmatch(key or ""):
-            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            S.private_dir(os.path.dirname(path))
             tmp = "%s.%s.tmp" % (path, secrets.token_hex(4))
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
@@ -517,7 +517,7 @@ def record(refusal):
     entry = kept_entry()
     if entry is None:
         return
-    os.makedirs(os.path.dirname(S.AUTH), mode=0o700, exist_ok=True)
+    S.private_dir(os.path.dirname(S.AUTH))
     S.write_atomic(refusal_path(), json.dumps(dict(refusal, endpoint=S.ENDPOINT, sign_in=token_id(entry), at=int(time.time()))),
                    mode=0o600)
 

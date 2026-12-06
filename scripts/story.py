@@ -115,6 +115,62 @@ def replace_file(src, dst):
             time.sleep(0.02)
 
 
+_private_dirs = set()
+
+
+def private_dir(path):
+    """os.makedirs(path, exist_ok=True) for a folder the scripts keep secrets in (auth.json, sign-in.json,
+    refusal.json, the report builder's key, the renderer cache). Mode 0700 on POSIX. Windows has no mode bits, and
+    since CPython's fix for CVE-2024-4030 only a folder that makedirs creates gets a private list, and only on the
+    Pythons that have the fix; a data folder the host made (CLAUDE_PLUGIN_DATA) keeps the list it inherited, which
+    can name Users or more. So on Windows this sets, once per process for each folder, a protected list (nothing
+    inherited from the parent) that holds SYSTEM, Administrators and OWNER RIGHTS, full control, passed down to
+    what the folder holds, files already there included.
+
+    SYSTEM and Administrators keep access because they can take it anyway, an administrator by taking ownership and
+    SYSTEM through its privileges, which is the position of root on a 0600 file; leaving them out would not keep them
+    out, and it would stop backup and antivirus services. OWNER RIGHTS is the user who made the file, so a
+    non-elevated administrator, whose token holds Administrators as deny-only, still reads it."""
+    made = not os.path.isdir(path)
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    if os.name == "nt" and (made or path not in _private_dirs):
+        _windows_private_dir(path)
+        _private_dirs.add(path)
+
+
+def _windows_private_dir(path):
+    """SetNamedSecurityInfoW with the protected list described at private_dir. Raises OSError when Windows refuses,
+    except on a volume that has no access lists (FAT, some network shares), where nothing can be done."""
+    import ctypes
+    from ctypes import wintypes
+    adv = ctypes.WinDLL("advapi32", use_last_error=True)
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    ptr = ctypes.c_void_p
+    k32.LocalFree.argtypes = (ptr,)
+    k32.LocalFree.restype = ptr
+    adv.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = (
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ptr), ctypes.POINTER(wintypes.DWORD))
+    adv.GetSecurityDescriptorDacl.argtypes = (
+        ptr, ctypes.POINTER(wintypes.BOOL), ctypes.POINTER(ptr), ctypes.POINTER(wintypes.BOOL))
+    adv.SetNamedSecurityInfoW.argtypes = (wintypes.LPWSTR, ctypes.c_int, wintypes.DWORD, ptr, ptr, ptr, ptr)
+    adv.SetNamedSecurityInfoW.restype = wintypes.DWORD
+    sd = ptr()
+    # D:P = protected list; each entry is allow, inherit to files and folders, full access, to SYSTEM, Administrators, OWNER RIGHTS
+    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)", 1, ctypes.byref(sd), None):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        present, defaulted, dacl = wintypes.BOOL(), wintypes.BOOL(), ptr()
+        if not adv.GetSecurityDescriptorDacl(sd, ctypes.byref(present), ctypes.byref(dacl), ctypes.byref(defaulted)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        # SE_FILE_OBJECT; DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION
+        code = adv.SetNamedSecurityInfoW(path, 1, 0x4 | 0x80000000, None, None, dacl, None)
+    finally:
+        k32.LocalFree(sd)
+    if code and code not in (1, 50):  # invalid function, not supported: a volume without access lists
+        raise ctypes.WinError(code)
+
+
 def write_atomic(path, data, mode=0o666):
     """Write to a temp file in the same folder, then rename over path, so a crash never leaves half a file."""
     if isinstance(data, str):
@@ -361,7 +417,7 @@ def load_auth():
 
 
 def save_auth(data):
-    os.makedirs(os.path.dirname(AUTH), mode=0o700, exist_ok=True)
+    private_dir(os.path.dirname(AUTH))
     write_atomic(AUTH, json.dumps(data, indent=2), mode=0o600)
     os.chmod(AUTH, 0o600)
 
@@ -633,7 +689,7 @@ def sign_in_state():
 
 
 def write_sign_in(data):
-    os.makedirs(os.path.dirname(AUTH), mode=0o700, exist_ok=True)
+    private_dir(os.path.dirname(AUTH))
     write_atomic(sign_in_path(), json.dumps(data), mode=0o600)
     os.chmod(sign_in_path(), 0o600)
 
@@ -654,7 +710,7 @@ def clear_sign_in():
 @contextlib.contextmanager
 def sign_in_lock():
     """Hold sign-in.lock while a process reads and changes sign-in.json, so two never start a sign-in at once."""
-    os.makedirs(os.path.dirname(AUTH), mode=0o700, exist_ok=True)
+    private_dir(os.path.dirname(AUTH))
     fd = os.open(os.path.join(os.path.dirname(AUTH), "sign-in.lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
         try:
@@ -770,7 +826,7 @@ def renderer(refresh=False, raises=False):
     """Return (path, meta) of the cached renderer, fetching it when stale, changed or missing. A copy fetched from
     another endpoint (a test server, an older address) counts as missing, even when the fetch fails. With nothing
     to fall back on it stops with the build's one line, or with raises=True raises SignIn or Unavailable."""
-    os.makedirs(os.path.dirname(CACHE), mode=0o700, exist_ok=True)
+    private_dir(os.path.dirname(CACHE))
     os.makedirs(CACHE, exist_ok=True)
     path, meta_path = os.path.join(CACHE, "visual.html"), os.path.join(CACHE, "visual.json")
     meta = cached_renderer(path, meta_path)
