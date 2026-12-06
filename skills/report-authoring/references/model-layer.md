@@ -219,9 +219,11 @@ clear, zero clicks):
 ```powershell
 # 1. Find the right Desktop instance. msmdsrv is a CHILD process of its PBIDesktop,
 #    so the mapping is exact even with several Desktops open.
-$pbi  = Get-Process PBIDesktop | Where-Object { $_.MainWindowTitle -match '<your project>' }
+#    Match on the .pbip path in the command line: window titles repeat when two projects share a name.
+$pbi  = Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'" |
+        Where-Object { $_.CommandLine -like '*<full path to your .pbip>*' }
 $msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe'" |
-        Where-Object { $_.ParentProcessId -eq $pbi.Id }
+        Where-Object { $_.ParentProcessId -eq $pbi.ProcessId }
 $srv  = Get-Process -Id $msm.ProcessId
 $port = (Get-NetTCPConnection -OwningProcess $msm.ProcessId -State Listen |
          Where-Object { $_.LocalAddress -eq '127.0.0.1' } | Select-Object -First 1).LocalPort
@@ -298,7 +300,9 @@ your edits, and budget a cold restart (your own first open's time, plus the refr
 **That holds on Desktop 2.156; later builds can differ.** On Desktop 2.159 a report-only reload
 (`reloadModelDefinition: false`) on a PQ-backed model with a `cultures/` file can succeed in about 2.5 s
 with no modal. On 2.159 and later, try a report-only reload first, look for a modal either way, and keep
-the cold-restart budget for model changes.
+the cold-restart budget for model changes: on Desktop 2.160 a model reload after a TMDL change on a
+Power Query-backed model raised the same PackageSession modal (seen once), and only a cold restart
+recovered.
 
 **And screenshot the screen after any state-changing bridge call**, not only when something already
 looks wrong. A modal wedges the bridge, and the CLI can neither see nor dismiss it; a return code is not evidence that it didn't happen.
