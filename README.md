@@ -25,13 +25,13 @@ The table covers what the plugin adds. Your assistant itself reads the data you 
 
 ## How it works
 
-The plugin bundles the Zebra BI MCP connector with the skills that put it to work. The connector has two tools: `render_visual` draws one chart or table, and `render_dashboard` draws up to six of them side by side. Your assistant sends them aggregated figures and Zebra BI draws the variances. Hosts that support MCP Apps show the interactive visual or dashboard; the others show a text summary of what was drawn. The skills tell your assistant when to use the tool and how. The plugin comes in Claude's format and in Agent Plugins, the format VS Code, Copilot CLI, ChatGPT and Codex read. Any other MCP client can connect to the Zebra BI MCP on its own.
+The plugin bundles the Zebra BI MCP connector with the skills that put it to work. The connector has two tools: `render_visual` draws one chart or table, and `render_dashboard` draws up to six of them side by side. Some accounts also have `render_next_visual`, which draws forms such as funnel, box plot and filled map; the skills use it only when it is listed. Your assistant sends them aggregated figures and Zebra BI draws the variances. Hosts that support MCP Apps show the interactive visual or dashboard; the others show a text summary of what was drawn. The skills tell your assistant when to use the tool and how. The plugin comes in Claude's format and in Agent Plugins, the format VS Code, Copilot CLI, ChatGPT and Codex read. Any other MCP client can connect to the Zebra BI MCP on its own.
 
 ## Skills
 
 | Skill | What it does |
 |---|---|
-| `chart-from-data` | When to show findings as a visual, how to shape the data for `render_visual`, and when to draw several charts as one dashboard with `render_dashboard`. |
+| `chart-from-data` | When to show findings as a visual, how to shape the data for `render_visual`, when to draw several charts as one dashboard with `render_dashboard`, and which question each form of `render_next_visual` answers on the accounts that have that tool. |
 | `variance-analysis` | How to explain actuals against previous year, previous month, plan or forecast, and show the variances. |
 | `data-source` | Finds a dataset (local CSV or Excel, Excel in SharePoint or OneDrive, a Power BI semantic model) and remembers it in `.zebra/sources/`, so the file, sheet, date format or query is never asked twice. |
 | `data-story` | Analyses the data and tells an IBCS story in the conversation, with one Zebra BI dashboard holding a chart for every supporting message. In Claude Code it also saves the story in `.zebra/stories/`. |

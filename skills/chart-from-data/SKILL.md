@@ -1,6 +1,6 @@
 ---
 name: chart-from-data
-description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. A page or link to share is story-artifact, never the Dashboard artifact type."
+description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. Forms such as funnel, box plot, filled map and win/loss come from render_next_visual when it is listed. A page or link to share is story-artifact, never the Dashboard artifact type."
 license: Apache-2.0
 ---
 
@@ -33,6 +33,28 @@ Before the first chart in a conversation, say in one line that its labels and ag
 A category with `time_axis` is drawn as a chart, and so are `line` and `area`. Any other category is drawn as a table with inline charts, rows for the categories and columns for the scenarios.
 
 Give the visual a short `title` that names the measure, and a `subtitle` with the unit and period, such as `EUR, FY2025`. Use `sort_by` with `sort_order` to rank categories, for example by `variance_abs_pl` descending to put the biggest amount above plan first. Variance sorts keep the sign, so `ascending` puts the biggest shortfall first.
+
+## Other forms: render_next_visual
+
+Some accounts have a third tool, `render_next_visual`, which draws forms `render_visual` does not. Use it only when it is among your tools. It is offered to some accounts first, so a missing tool is normal: draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
+
+Reach for it when the question matches a form below, and keep `render_visual` for everything else, above all a comparison over time, which `variance` answers. Every form takes `columns`, `rows`, `category_column`, `value_column` (actuals), `measure_name` and `form`, plus what the last column of the table names.
+
+| Form | Question it answers | Rows to send | Also needs |
+| --- | --- | --- | --- |
+| `funnel` | How much is left at each stage, and where is the drop? | One row per stage, in order, values not negative | |
+| `box_plot` | How do items spread within each category: median, quartiles, outliers? | One row per item, with its category | `item_column` |
+| `swarm` | What does every single item look like inside each category? | One row per item, with its category | `item_column` |
+| `dumbbell` | How far apart are actual and comparison for each member? | One row per member | `comparison_column` |
+| `slope` | How did each member move from the comparison to the actual? | One row per member | `comparison_column` |
+| `win_loss` | In which periods did we beat the comparison, and in which not? | One row per period, in time order | `comparison_column` |
+| `filled_map` | Which regions are above or below the comparison? | One row per country or US state, by name | `comparison_column` |
+| `packed_bubbles` | How big is each member relative to the rest? Not an IBCS form: only when the user asks for it | One row per member, values not negative | |
+
+- Aggregate first, as in "Shape the data", except `box_plot` and `swarm`, which need the single items (up to 2,000 rows). The other forms take up to 60 rows, one per category, and a name that appears twice is rejected.
+- `comparison` says what `comparison_column` holds: `PY` (default), `PL` or `FC`. `unit` is named once, in the title, as in `EUR`, `USD`, `%` or `#`. `period` is optional.
+- Read the text result as for `render_visual`. When the call returns an error, fix the input it names and call again; if the form still does not fit, draw the finding with `render_visual`.
+- `render_next_visual` draws one visual per call, outside `render_dashboard`. Several charts in one answer with a mix of tools: call them one at a time, waiting for each.
 
 ## After the call
 
