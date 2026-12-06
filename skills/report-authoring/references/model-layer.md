@@ -305,8 +305,8 @@ your edits, and budget a cold restart (your own first open's time, plus the refr
 (`reloadModelDefinition: false`) on a PQ-backed model with a `cultures/` file can succeed in about 2.5 s
 with no modal. On 2.159 and later, try a report-only reload first, look for a modal either way, and keep
 the cold-restart budget for model changes: on Desktop 2.160 a model reload after a TMDL change on a
-Power Query-backed model raised the same PackageSession modal (seen once), and only a cold restart
-recovered.
+Power Query-backed model can raise the same PackageSession modal, and then only a cold restart
+recovers.
 
 **And screenshot the screen after any state-changing bridge call**, not only when something already
 looks wrong. A modal wedges the bridge, and the CLI can neither see nor dismiss it; a return code is not evidence that it didn't happen.

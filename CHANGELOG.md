@@ -14,7 +14,6 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
-- The verify loop now names what a warm `file.reload/v1` cannot show (Zebra visuals missing after a successful reload, reset expansion state, stale comment text and title tokens) and asks for a cold open before believing them; ends the model-change sequence with a report-only reload; finds Desktop by the project path on its command line; finds hidden page tabs by their `Hidden ` prefix; reads the exit prompts through their HTML document and never confirms the Auto recovery default.
 - The report-authoring skill is now edited in this repository by pull request; `.bundle-sha256` is gone and the `bundle` job checks the skill's structure instead. The skill gains one text size and row rhythm per report, Charts+ header tokens that print literally, and the no-licence render claim limited to the certified Table it was tested on; the sentence on a refused reload keeping the last good model is withdrawn.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
@@ -141,6 +140,7 @@ though they shipped would misrepresent what anyone could have installed.
   names the nearest existing names, single-quotes bare table references, and refuses a write that
   would add a validator finding. It changes one table file, keeps every other byte of it, and
   returns the exact text added and removed.
+- The verify loop now names what a warm `file.reload/v1` cannot show (Zebra visuals missing after a successful reload, reset expansion state, stale comment text and title tokens) and asks for a cold open before believing them; ends the model-change sequence with a report-only reload; finds Desktop by the project path on its command line; finds hidden page tabs by their `Hidden ` prefix; reads the exit prompts through their HTML document and never confirms the Auto recovery default.
 - `write_project` from a folder loads a file as a table only when it reads as data (a fact, a date
   or amount column, or a join to another file); the rest are listed under `skipped` with the reason,
   a file named in `tables` always loads, and the assumptions name every file loaded.

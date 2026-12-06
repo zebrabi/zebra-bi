@@ -235,8 +235,8 @@ Desktop through secure local APIs", **on by default** since the June 2026 releas
   showing the old numbers, and a UIA page switch does **not** refresh it either. A measure changed
   to `* 1.4` read `212.3M` over ADOMD and `106.1M` on the page at the same moment. So a DAX oracle
   is trustworthy straight after a reload; the *screen* is not. **The same holds for comment text
-  and `[Measure]` title tokens:** ADOMD returned the corrected comment text while the canvas still
-  showed the old bubbles, so a comment-layer fix cannot be judged on the frame after a model reload.
+  and `[Measure]` title tokens:** ADOMD can return the corrected comment text while the canvas still
+  shows the old bubbles, so a comment-layer fix cannot be judged on the frame after a model reload.
   The report-only reload at the end of the sequence below is what repaints them.
 
   ☠️ **It does not materialise a calculated (DATATABLE) partition. Run a TMSL refresh.** Until you
@@ -254,8 +254,7 @@ Desktop through secure local APIs", **on by default** since the June 2026 releas
   the end of the loop: bolting it on afterwards is what makes a working path look like a dead end.
 
   The same three steps clear Desktop 2.159's *"This project's files were changed externally. Apply
-  to view the latest changes."* banner, which it shows when files change under an open project; they
-  cleared it every time they were tried. Run them before anything saves from that instance:
+  to view the latest changes."* banner, which it shows when files change under an open project. Run them before anything saves from that instance:
   a save from a stale instance can write its old model and pages back over your edits. If the
   reload is refused or raises a modal, close Desktop answering Don't save and cold-open; never save
   from that instance.
@@ -293,11 +292,9 @@ for applying edits; for these three it shows a state the file does not hold:
 
 - ☠️ **Zebra visuals missing after a "successful" reload.** A reload can return `success`, raise no
   modal and let the ink plateau settle while every Zebra visual on a page is absent: not grey boxes,
-  not errors, just gone. Seen in three sessions — once after `visual.json` files were rewritten in
-  place, twice after a model reload plus TMSL refresh — and a second capture seconds later stays
-  blank. Run one report-only reload, and if the page is still missing its visuals, cold-open the identical
-  bytes before you record anything: in those sessions a plain reload or a cold open rendered every
-  visual. A blank after a reload is not evidence that a property or a binding failed. The cause is
+  not errors, just gone. It can follow `visual.json` files rewritten in place or a model reload plus
+  TMSL refresh, and a second capture seconds later stays blank. Run one report-only reload, and if the page is still missing its visuals, cold-open the identical
+  bytes before you record anything: a further reload or a cold open usually renders every visual. A blank after a reload is not evidence that a property or a binding failed. The cause is
   not known.
 - **Expansion, drill and collapse.** A reload resets hierarchy expansion state: the same file
   renders fully expanded on a cold open and collapsed after reload plus refresh. Judge
@@ -306,10 +303,9 @@ for applying edits; for these three it shows a state the file does not hold:
 - **Comment text and title tokens after a model reload** — run the full sequence above, ending in
   the report-only reload, before you capture.
 
-One more symptom has been seen once and not reproduced: after a model reload on a Power Query
-model (Desktop 2.160) the Data pane read *"You haven't loaded any data yet"* while a DAX query
-returned rows and the page's Zebra visual stayed blank; a cold restart plus TMSL refresh recovered
-it.
+One more symptom may occur: after a model reload on a Power Query model (Desktop 2.160) the Data
+pane can read *"You haven't loaded any data yet"* while a DAX query returns rows and the page's Zebra
+visual stays blank; a cold restart plus TMSL refresh recovers it.
 
 **What still needs a cold restart: `definition/report.json`, and a model reload that Desktop
 refused.** A registration change is only read at open. A model change is **not** a restart case:
