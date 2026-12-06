@@ -33,8 +33,6 @@ reads its gaps as defects.
 
 ## The checks
 
-Cheap, decisive ones first.
-
 ### 1. Power BI Desktop present — *capability*
 
 Windows only. Look for the exe or the Store build:
@@ -49,18 +47,19 @@ report-publishing's `references/service-verify.md` covers that route and what it
 Point at AppSource or the Microsoft Store. On macOS or Linux, report a capability and name the
 service route.
 
-**Both builds present (give each version) is a warning**: the build older than the model's
-`compatibilityLevel` opens it as a blank white window (no title, no `msmdsrv`, no dialog) that
-reads as a broken model. Say the launch recipe starts the Store build, and that a double-clicked
-`.pbip` may open the other.
+**Both builds present: give each version on this line** (`Get-AppxPackage
+Microsoft.MicrosoftPowerBIDesktop` for the Store build, whose alias exe carries none). Seen once:
+a 2024 build opened a `compatibilityLevel` 1606 model as a blank white window (no title, no
+`msmdsrv`, no dialog), which reads as a broken model. Say the launch recipe starts the Store
+build, and that a double-clicked `.pbip` may open the other.
 
 ### 2. The `.pbip` project shape — *fail*
 
 Check the named project holds a `.pbip` file, one `*.Report` and one `*.SemanticModel` directory.
 If `validate_report` is available, let it answer this along with everything else it checks. If no
 project is named, list the candidate `.pbip` files and the project open in Desktop (its window
-title) and **say which you checked**. A scaffold with no model yet is reported as such, checks 5
-and 6 not run, never as fails.
+title), check the open one, and **say which you checked**. A model with no tables yet is a
+scaffold: report it as such, checks 5 and 6 not run, never as fails.
 
 More than one `*.Report` or `*.SemanticModel` in a directory is worth saying out loud: tooling
 tends to inspect only the first.
@@ -130,9 +129,12 @@ server. Report a capability and what is unavailable. **Do not install anything a
 **Not on PATH is not absent.** If `validate_report` is in your tool list, Node is running. A
 shell started before a winget install has a stale PATH, so before reporting absent search with no
 depth limit under `%LOCALAPPDATA%\Microsoft\WinGet\Packages\OpenJS.NodeJS*` and
-`%ProgramFiles%\nodejs`; a hit is *installed, not on this shell's PATH*. Do the same for `git
---version` and `%ProgramFiles%\Git\cmd\git.exe`: *git installed, not on PATH; plugin and marketplace
-updates will fail*, fix in INSTALL.md. No git anywhere: INSTALL.md's release zip.
+`%ProgramFiles%\nodejs`; a hit is *installed, not on this shell's PATH*.
+
+Git: `git --version` passes in Git Bash even when the host's own PATH has no git, so check that a
+folder on the Machine or User `Path` holds `git.exe`. If none does and
+`%ProgramFiles%\Git\cmd\git.exe` exists: *git installed, not on PATH; marketplace add fails*, fix
+in INSTALL.md. No git anywhere: INSTALL.md's release zip.
 
 ### 8. The Zebra validator — *capability*
 
@@ -153,7 +155,7 @@ rather than "not available"**: a tired Desktop can look absent when it is not.
 
 If it is missing, do not just report it. It is an official Microsoft preview feature, *"Enable
 external tool access to Power BI Desktop through secure local APIs"*, on by default since June
-2026. Show where the setting is, ask the user to restart Desktop, then **check again**. A check that names a fixable state and does not offer the fix is worse than none.
+2026. Show where the setting is, ask the user to restart Desktop, then **check again**.
 
 ### 10. Instruction-file conflicts — *fail, and the one that can do harm*
 
@@ -161,8 +163,7 @@ Read the user's instruction files, global and project, for anything that contrad
 such as a rule never to write files, or a different report convention.
 
 **Never write to those files without explicit approval.** Show the exact change and wait: this is
-the only check that can modify work that is not ours, and silently editing a user's instructions is
-how a tool gets uninstalled.
+the only check that can modify work that is not ours.
 
 ## The verification tier
 
@@ -209,8 +210,7 @@ validator ran. **No report content and no file paths outside the project.**
 ## Two rules for the whole run
 
 **Do not claim what you did not check.** If a check could not run, say it could not run. "Pass"
-and "not looked at" are different answers, and conflating them is how a doctor becomes something
-people skip. A probe the host's permission mode refused is *not run: blocked by permission*, with
+and "not looked at" are different answers. A probe the host's permission mode refused is *not run: blocked by permission*, with
 the command to approve; it is neither a fail nor "did not answer".
 
 **Re-run after any change.** The answer moves when the user installs Node or enables the preview
