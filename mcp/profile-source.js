@@ -526,12 +526,25 @@ function isBlankCell(v) {
   return s === "" || s.toUpperCase() === "NULL" || s === "NaN";
 }
 
+/**
+ * An actual that a variance could misdraw: neither blank nor a numeric zero. Against a blank
+ * comparison a zero actual draws a zero variance, which is right. Text that is not a number counts.
+ */
+function hasActualValue(v) {
+  if (isBlankCell(v)) return false;
+  const s = String(v).trim();
+  return !(/^[-+]?[\d.]+$/.test(s) && Number(s) === 0);
+}
+
 // Columns whose name says they hold free text, not a category a visual would put on an axis.
 const FREE_TEXT_HINT = /comment|note|remark/i;
 // A category is only worth warning about while a visual could still show its members.
 const MAX_CATEGORY_MEMBERS = 500;
 const MAX_BLANK_WARNINGS_PER_SCENARIO = 3;
-const BLANK_FIX_NOUN = { plan: "plan", forecast: "forecast", previousYear: "previous-year" };
+// Previous year is left out: a new product, customer or cost centre has no previous year, and a
+// variance equal to the actual is the right number for it.
+const BLANK_FIX_NOUN = { plan: "plan", forecast: "forecast" };
+const BLANK_FIX_NONE = { plan: "they are unplanned", forecast: "they are not forecast" };
 
 /**
  * One warning line for a comparison scenario that is blank on some, but not all, of the members
@@ -543,7 +556,8 @@ function blankComparisonNote(scenario, column, category, blank, total, where) {
   const sample = blank.slice(0, 3).join(", ") + (blank.length > 3 ? ", ..." : "");
   return `${scenarioLabel} is blank for ${blank.length} of ${total} ${category} members${where ? ` in ${where}` : ""} (${sample}): `
     + "Tables+ draws the variance for those rows as the full actual. "
-    + `Filter those members out of the visual, or give them a ${BLANK_FIX_NOUN[scenario]} value.`;
+    + `Show those members in a second visual without the comparison, or give them a ${BLANK_FIX_NOUN[scenario]} value; `
+    + `if ${BLANK_FIX_NONE[scenario]}, the variance is right.`;
 }
 
 /** Scenario coverage: declared members, rows per scenario, first/last period, entity coverage. */
@@ -604,7 +618,12 @@ function scenarioSignal(tables, joins) {
     const empty = declared ? declared.filter((d) => !per.has(d)) : [];
     const notes = [];
     for (const e of empty) notes.push(`${e} is declared and has ZERO rows — bind nothing to it; a bound-but-empty scenario renders as a blank column that reads like a miss.`);
-    for (const s of withRows) for (const c of s.coverage) notes.push(`${s.name} covers ${c.members} of ${c.of} ${c.column} members — a comparison against it exists only for those.`);
+    const coverageNote = new Map(); // "scenario|column" -> its coverage note, which a blank-comparison line replaces
+    for (const s of withRows) for (const c of s.coverage) {
+      const n = `${s.name} covers ${c.members} of ${c.of} ${c.column} members — a comparison against it exists only for those.`;
+      coverageNote.set(`${s.name}|${c.column}`, n);
+      notes.push(n);
+    }
     if (withRows.length >= 2) {
       const a = withRows[0], b = withRows[1];
       if (a.first && b.first && (a.last < b.first || b.last < a.first)) notes.push(`${a.name} (${a.first} to ${a.last}) and ${b.name} (${b.first} to ${b.last}) never overlap in time — they cannot be compared on one page.`);
@@ -620,6 +639,14 @@ function scenarioSignal(tables, joins) {
       const categories = f.columns.filter((c) => c.name !== col.name && c.type !== "date" && c.type !== "dateKey"
         && (c.type === "text" || otherKeys.includes(c)) && !c.unique && c.distinct !== null && c.distinct >= 2
         && c.distinct <= MAX_CATEGORY_MEMBERS && !FREE_TEXT_HINT.test(c.name));
+      // The three-line cap keeps the first columns: put those that join to a dimension first.
+      const joined = (c) => joins.some((x) => x.fromTable === f.table && x.fromColumn === c.name);
+      categories.sort((a, b) => joined(b) - joined(a));
+      // An actual row counts only when one of the fact's amounts is neither blank nor zero. With no
+      // amount column to read, every actual row counts.
+      const amountIdx = f.columns.filter((c) => c.name !== col.name && (c.type === "number" || c.type === "integer")
+        && !/(key|id)$/i.test(c.name) && AMOUNT_HINT.test(c.name) && !FLAG_HINT.test(c.name)).map((c) => f.header.indexOf(c.name));
+      const actualHasValue = (r) => !amountIdx.length || amountIdx.some((i) => hasActualValue(r[i]));
       const monthOf = (r) => {
         if (di < 0) return null;
         const v = (r[di] || "").trim();
@@ -629,26 +656,31 @@ function scenarioSignal(tables, joins) {
       const reported = new Map();
       for (const cat of categories) {
         const ki = f.header.indexOf(cat.name);
-        const members = new Map(); // member -> { scenarios, actualMonths (null = an actual row with no readable date) }
+        // Keyed case-insensitively, as Power BI groups text; the first spelling seen is the one named.
+        const members = new Map(); // member -> { name, scenarios, actualMonths (null = an actual row with no readable date) }
         for (const r of f.rows) {
-          const member = String(r[ki] === undefined ? "" : r[ki]).trim();
+          const name = String(r[ki] === undefined ? "" : r[ki]).trim();
+          const member = name.toLowerCase();
           const sn = labelOf(String(r[ci] || "").trim());
           if (!member || !sn) continue;
-          if (!members.has(member)) members.set(member, { scenarios: new Set(), actualMonths: new Set(), undated: false });
+          if (!members.has(member)) members.set(member, { name, scenarios: new Set(), actualMonths: new Set(), undated: false });
           const e = members.get(member);
           e.scenarios.add(sn);
-          if (actualNames.has(sn)) { const mo = monthOf(r); if (mo) e.actualMonths.add(mo); else e.undated = true; }
+          if (actualNames.has(sn) && actualHasValue(r)) { const mo = monthOf(r); if (mo) e.actualMonths.add(mo); else e.undated = true; }
         }
         for (const sc of withRows) {
           const m = wideScenarioOf(sc.name);
-          if (!m || m.scenario === "actual" || (reported.get(sc.name) || 0) >= MAX_BLANK_WARNINGS_PER_SCENARIO) continue;
+          if (!m || m.scenario === "actual" || m.scenario === "previousYear" || (reported.get(sc.name) || 0) >= MAX_BLANK_WARNINGS_PER_SCENARIO) continue;
           const lo = sc.first ? sc.first.slice(0, 7) : null, hi = sc.last ? sc.last.slice(0, 7) : null;
           const inWindow = (e) => e.undated || (e.actualMonths.size && (!lo || [...e.actualMonths].some((mo) => mo >= lo && mo <= hi)));
           const withActual = [...members.entries()].filter(([, e]) => inWindow(e)).map(([name]) => name);
           const blank = withActual.filter((name) => !members.get(name).scenarios.has(sc.name));
           if (blank.length && blank.length < withActual.length) {
-            blankComparison.push(blankComparisonNote(m.scenario, sc.name, cat.name, blank, withActual.length, f.table));
+            blankComparison.push(blankComparisonNote(m.scenario, sc.name, cat.name, blank.map((k) => members.get(k).name), withActual.length, f.table));
             reported.set(sc.name, (reported.get(sc.name) || 0) + 1);
+            // One line per scenario and column: this replaces the coverage note for the same pair.
+            const covered = coverageNote.get(`${sc.name}|${cat.name}`);
+            if (covered && notes.includes(covered)) notes.splice(notes.indexOf(covered), 1);
           }
         }
       }
@@ -731,7 +763,7 @@ function wideScenarioSignal(tables) {
 
 /**
  * Wide form: a comparison column that is blank on every row of some members of a category but filled
- * for others, where the actual is filled. The member's comparison then sums to blank, not to zero.
+ * for others, where the actual is neither blank nor zero. The member's comparison then sums to blank, not to zero.
  */
 function wideBlankComparisons(t, pairs) {
   const out = [];
@@ -740,22 +772,28 @@ function wideBlankComparisons(t, pairs) {
   for (const pair of pairs) {
     const ai = t.header.indexOf(pair.actual);
     for (const against of pair.against) {
+      if (!BLANK_FIX_NOUN[against.scenario]) continue; // previous year: a blank is usually right
       const bi = t.header.indexOf(against.column);
       let reported = 0;
       for (const cat of categories) {
         if (reported >= MAX_BLANK_WARNINGS_PER_SCENARIO) break;
         const ki = t.header.indexOf(cat.name);
+        // Per member, keyed case-insensitively as Power BI groups text: an actual that is neither blank
+        // nor zero on any row, and a comparison filled on any row (the two need not share a row).
         const seen = new Map();
         for (const r of t.rows) {
-          const member = String(r[ki] === undefined ? "" : r[ki]).trim();
-          if (!member || isBlankCell(r[ai])) continue;
-          const e = seen.get(member) || { filled: false };
+          const name = String(r[ki] === undefined ? "" : r[ki]).trim();
+          if (!name) continue;
+          const key = name.toLowerCase();
+          const e = seen.get(key) || { name, hasActual: false, filled: false };
+          if (hasActualValue(r[ai])) e.hasActual = true;
           if (!isBlankCell(r[bi])) e.filled = true;
-          seen.set(member, e);
+          seen.set(key, e);
         }
-        const blank = [...seen.entries()].filter(([, e]) => !e.filled).map(([m]) => m);
-        if (blank.length && blank.length < seen.size) {
-          out.push(blankComparisonNote(against.scenario, against.column, cat.name, blank, seen.size, t.table));
+        const withActual = [...seen.values()].filter((e) => e.hasActual);
+        const blank = withActual.filter((e) => !e.filled).map((e) => e.name);
+        if (blank.length && blank.length < withActual.length) {
+          out.push(blankComparisonNote(against.scenario, against.column, cat.name, blank, withActual.length, t.table));
           reported++;
         }
       }
