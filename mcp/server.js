@@ -449,8 +449,8 @@ const ENCODERS = {
               "How the column draws, written as its format code: value 0, absolute 1 (signed "
               + "absolute variance, red negatives), relative 2 (signed percent). Typing a measure "
               + "as a variance needs a second measure bound to Values. Unset leaves the visual's own." },
-            conditionalVariance: { type: "object", description: "Tables and Tables+ only, refused "
-              + "for any other visualType. A per-column band: values inside the signed range "
+            conditionalVariance: { type: "object", description: "Tables and Tables+ only; on any "
+              + "other visualType it is written with a warning. A per-column band: values inside the signed range "
               + "[lower, upper] draw in the neutral colour, which comes from the visual-level "
               + "designSettings.neutralVarianceColor. Needs varianceType absolute or relative and "
               + "mode 'chart'.",
@@ -474,8 +474,8 @@ const ENCODERS = {
           description: "Optional. The keys of the numeric Values columns (scenario roles or measure "
             + "names), for the same warning when roles do not name them." },
         visualType: { type: "string", description: "Optional. The visual this blob is for, as a "
-            + "GUID or an alias ('tables', 'tables+', 'charts'). conditionalVariance is refused "
-            + "when it is not a Table." },
+            + "GUID or an alias ('tables', 'tables+', 'charts'). conditionalVariance on "
+            + "a visual that is not a Table gets a warning." },
       },
       required: ["columns", "mode"],
     },

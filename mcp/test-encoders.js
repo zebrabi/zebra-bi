@@ -955,17 +955,21 @@ check("conditionalVariance writes the Desktop block with the caller's band, on T
     abs.conditionalVariance.cvUpperThreshold, abs.conditionalVariance.unit], [1, -10000, 10000, "None"]);
 });
 
-check("conditionalVariance on a Chart or a Card is refused and nothing is returned", () => {
+check("conditionalVariance on a Chart or a Card is written as asked, with a warning naming the fix", () => {
   for (const visualType of ["charts", "charts+", "waterfall6C9ED82ABD1F44C4A0D590CE01EB5EE7",
     "ZebraBIChartsPlusC3F2FD9F79054F76BD1B722E7666AC33", "cards"]) {
-    refuses(e.encodeTableColumns, { mode: "chart", visualType,
-      columns: [{ key: "actual-plan-percent", varianceType: "relative", conditionalVariance: BAND }] },
-      "Tables and Tables\\+ only, and nothing was written");
+    const r = e.encodeTableColumns({ mode: "chart", visualType,
+      columns: [{ key: "actual-plan-percent", varianceType: "relative", conditionalVariance: BAND }] });
+    assert.strictEqual(decode(r)["actual-plan-percent"].conditionalVariance.cvUpperThreshold, BAND.upper,
+      `the caller's band was not written for ${visualType}`);
+    assert.ok((r.warnings ?? []).some((x) => /Tables and Tables\+ only, so it draws nothing here/.test(x)
+      && /conditionalVarianceSettings/.test(x)), `no advisory warning for ${visualType}`);
   }
-  // Silent control: the same visual type without a band is not refused.
+  // Silent control: the same visual type without a band gets no band warning.
   const r = e.encodeTableColumns({ mode: "chart", visualType: "charts",
     columns: [{ key: "actual", varianceType: "absolute" }] });
   assert.strictEqual(decode(r).actual.format, 1);
+  assert.ok(!(r.warnings ?? []).some((x) => /conditionalVariance/.test(x)));
 });
 
 check("a malformed band is refused", () => {

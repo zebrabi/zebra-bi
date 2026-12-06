@@ -337,8 +337,8 @@ list a `-percent` entry. A repeated pair draws the same variance twice. Style a 
 If the checker tools are available, `encode_table_columns` emits this key set for you and warns on an
 illegal key — prefer it. But the key set is here so the blob is writable without it. Its per-column
 `varianceType` (`value`, `absolute`, `relative`) writes `format` 0, 1 or 2, and `conditionalVariance`
-(`lower`, `upper`, `unit`) writes the band block above; pass `visualType`, because the band is refused
-on anything but Tables and Tables+.
+(`lower`, `upper`, `unit`) writes the band block above; pass `visualType`, so a band on anything but
+Tables and Tables+, where it draws nothing, comes back with a warning.
 
 ## Density properties that accept a value and do nothing
 

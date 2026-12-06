@@ -524,7 +524,7 @@ check("tableColumns delegates to encode_table_columns byte for byte", () => {
   assert.strictEqual(raw.slice(1, -1), e.encodeTableColumns(args).value);
 });
 
-check("tableColumns: a band on a Tables visual is written; on a Chart the visual is refused", () => {
+check("tableColumns: a band on a Tables visual is written; on a Chart it is written with a warning", () => {
   const cols = { mode: "chart", columns: [{ key: "actual-plan-percent", varianceType: "relative",
     conditionalVariance: { lower: 0, upper: 3, unit: "P" } }] };
   for (const visualType of ["tables", "tables+"]) {
@@ -534,10 +534,9 @@ check("tableColumns: a band on a Tables visual is written; on a Chart the visual
     assert.strictEqual(col.conditionalVariance.cvUpperThreshold, 3);
   }
   for (const visualType of ["charts", "charts+"]) {
-    let out;
-    assert.throws(() => { out = w.writeVisual({ ...MIN, visualType, tableColumns: cols }); },
-      /Tables and Tables\+ only, and nothing was written/);
-    assert.strictEqual(out, undefined, "content was returned for a refused visual");
+    const out = w.writeVisual({ ...MIN, visualType, tableColumns: cols });
+    assert.ok(out.warnings.some((x) => /Tables and Tables\+ only, so it draws nothing here/.test(x)),
+      `no advisory warning for ${visualType}`);
   }
   // Silent control: a variance type alone on a Chart is not refused.
   emit({ visualType: "charts", tableColumns: { mode: "chart", columns: [{ key: "actual", varianceType: "absolute" }] } });

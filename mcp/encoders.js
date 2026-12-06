@@ -122,7 +122,7 @@ function conditionalVarianceBlock({ lower, upper, unit }) {
   };
 }
 
-// Tables and Tables+ carry per-column bands; every other visual type is refused. Aliases count too.
+// Tables and Tables+ carry per-column bands; on any other visual type a band is written with a warning. Aliases count too.
 const isTablesType = (t) => /^(zebrabitables|tables)/i.test(String(t));
 
 // Table-view keys a caller may set; the rest of the set keeps its default.
@@ -156,8 +156,8 @@ const TABLE_VIEW_PASSTHROUGH = ["decimalPlaces", "displayUnits", "border", "valu
  *
  * `varianceType` ("value", "absolute", "relative") types a column through the column-level
  * `format` integer (0, 1, 2). `conditionalVariance` ({lower, upper, unit}) writes the per-column
- * band block. It exists on Tables and Tables+ only, so with a `visualType` that is not a Table the
- * call is refused: Charts take the visual-wide `conditionalVarianceSettings` instead. A band on a
+ * band block. It exists on Tables and Tables+ only, so with a `visualType` that is not a Table it is
+ * written with a warning: Charts take the visual-wide `conditionalVarianceSettings` instead. A band on a
  * column typed as a plain value draws no colour, and the band is read in the chart view only, so
  * both cases are written with a warning naming the fix. Neither key is written unless asked for.
  */
@@ -171,13 +171,14 @@ function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys, visual
   const out = {};
   const warnings = [];
 
+  // A band on a visual that has none draws nothing and changes no number, so it is written as asked
+  // with an advisory warning; the caller may know something the encoder cannot see.
   const banded = columns.filter((c) => c && c.conditionalVariance !== undefined);
-  if (banded.length && visualType !== undefined) {
-    need(isTablesType(visualType),
-      `conditionalVariance was set on ${banded.map((c) => `'${c.key}'`).join(", ")} for visual type `
-      + `'${visualType}'. The per-column band exists on Tables and Tables+ only, and nothing was `
-      + `written. On a Chart, set the visual-wide conditionalVarianceSettings together with `
-      + `designSettings.style 4D instead.`);
+  if (banded.length && visualType !== undefined && !isTablesType(visualType)) {
+    warnings.push(`conditionalVariance was set on ${banded.map((c) => `'${c.key}'`).join(", ")} for `
+      + `visual type '${visualType}'. The per-column band exists on Tables and Tables+ only, so it `
+      + `draws nothing here. On a Chart, set the visual-wide conditionalVarianceSettings together `
+      + `with designSettings.style 4D instead.`);
   }
 
   for (const c of columns) {

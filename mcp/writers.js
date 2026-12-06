@@ -423,7 +423,7 @@ function applyEncoders(spec, objects, seen, warnings, companions, visualType = "
     // The bindings go along as `roles` too, as for tableCalculations, so the encoder can tell when
     // the hidden columns cover every numeric Values column. Roles or valueKeys the caller passes win.
     const roles = visualType.startsWith("ZebraBITables") && spec.bindings ? spec.bindings : undefined;
-    // The visual type goes last so the encoder refuses a per-column band on a visual that has none.
+    // The visual type goes last so the encoder warns about a per-column band on a visual that has none.
     put(enc.encodeTableColumns({ legalKeys: legalColumnKeys, ...(roles ? { roles } : {}),
       ...spec.tableColumns, ...(visualType ? { visualType } : {}) }), "tableColumns");
   }
