@@ -26,11 +26,6 @@ overwrite each other.
 """
 import contextlib, datetime as dt, json, os, re, shutil, stat, sys, time
 
-try:
-    import fcntl
-except ImportError:  # Windows: no flock; a single writer is the norm there
-    fcntl = None
-
 import numbercheck as N
 import story as S
 
@@ -231,17 +226,16 @@ def load(path):
 
 @contextlib.contextmanager
 def locked(path):
-    """Hold the report's lock (an flock on .lock in its folder) while it is read, changed and written. The chat and
+    """Hold the report's lock (an flock, on Windows a byte lock, on .lock in its folder) while it is read, changed and written. The chat and
     the builder run separate servers; under the lock neither writes over a change the other made in between."""
-    if fcntl is None:
-        yield
-        return
     fd = os.open(os.path.join(os.path.dirname(path), ".lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        S.lock_file(fd)
+        try:
+            yield
+        finally:
+            S.unlock_file(fd)
     finally:
-        fcntl.flock(fd, fcntl.LOCK_UN)
         os.close(fd)
 
 

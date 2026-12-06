@@ -22,11 +22,16 @@ def _target(rels_path, target):
 
 def check(path):
     """Returns (errors, warnings, summary)."""
-    errors, warnings = [], []
     try:
         z = zipfile.ZipFile(path)
     except zipfile.BadZipFile as e:
         return ["not a zip package: %s" % e], [], {}
+    with z:  # closed on every way out, so the file can be moved or deleted at once on Windows
+        return _check(z)
+
+
+def _check(z):
+    errors, warnings = [], []
     names = set(z.namelist())
     if "[Content_Types].xml" not in names:
         return ["[Content_Types].xml is missing"], [], {}

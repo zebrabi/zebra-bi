@@ -46,7 +46,8 @@ def sha256(path):
 
 
 def read_csv(path):
-    raw = open(path, "rb").read()
+    with open(path, "rb") as f:
+        raw = f.read()
     enc = None
     for e in ENCODINGS:
         try:
@@ -191,9 +192,13 @@ def _pick_sheet(names, sheet, index):
 
 
 def read_xlsx(path, sheet=None, index=None):
+    with zipfile.ZipFile(path) as z:  # closed on every way out, so the file can be moved or deleted at once on Windows
+        return _read_xlsx(z, path, sheet, index)
+
+
+def _read_xlsx(z, path, sheet, index):
     ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
           "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
-    z = zipfile.ZipFile(path)
     wb = _xml(z, "xl/workbook.xml")
     rels = _xml(z, "xl/_rels/workbook.xml.rels")
     target = {r.get("Id"): r.get("Target") for r in rels}
@@ -367,6 +372,7 @@ def main(argv):
         "measures": [c["name"] for c in cols if c["role"] == "measure"],
         "profiled_at": dt.datetime.now().isoformat(timespec="seconds"),
     }
+    sys.stdout.reconfigure(encoding="utf-8")  # column names come from the file; the Windows code page fails on a Greek capital delta
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
 
 

@@ -35,6 +35,9 @@ import contextlib, hashlib, hmac, io, json, os, re, secrets, sys, time, tracebac
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+# JSON-RPC over stdio is UTF-8, one message per line. Windows would use the code page and write CRLF.
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+sys.stdin.reconfigure(encoding="utf-8", errors="replace")  # a bad byte reaches the parse-error reply, not the end of the server
 OUT = sys.stdout
 sys.stdout = sys.stderr  # story.py prints progress; it must never reach the JSON-RPC stream
 
@@ -53,17 +56,20 @@ def app_key():
         path = os.path.join(os.path.dirname(S.CACHE), "report-builder.key")
         key = read_key(path)
         if not KEY.fullmatch(key or ""):
-            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+            S.secret_dir(os.path.dirname(path))
             tmp = "%s.%s.tmp" % (path, secrets.token_hex(4))
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
                 with os.fdopen(fd, "w") as f:
+                    S.private_file(tmp)  # before the key is in it; the link and the rename keep it
                     f.write(secrets.token_hex(32))
                 if key is None:
                     with contextlib.suppress(FileExistsError):
                         os.link(tmp, path)  # only if no other process made one meanwhile
                 else:
-                    os.replace(tmp, path)  # a broken one
+                    S.replace_file(tmp, path)  # a broken one
+            except PermissionError as e:
+                raise S.cannot_keep(os.path.dirname(path), e) from None
             finally:
                 if os.path.exists(tmp):
                     os.remove(tmp)
@@ -97,7 +103,7 @@ def app_page(name="builder"):
         try:
             with open(path, encoding="utf-8") as f:
                 page = f.read().replace(KEY_SLOT, app_key())
-        except OSError as e:  # the chat's tools still work; this page cannot
+        except (OSError, S.Failed) as e:  # the chat's tools still work; this page cannot
             log("the %s page is unavailable:" % name, e)
             state[slot] = (None, "ui://zebra-bi/%s.html" % base)
         else:
@@ -514,9 +520,7 @@ def record(refusal):
     entry = kept_entry()
     if entry is None:
         return
-    os.makedirs(os.path.dirname(S.AUTH), mode=0o700, exist_ok=True)
-    S.write_atomic(refusal_path(), json.dumps(dict(refusal, endpoint=S.ENDPOINT, sign_in=token_id(entry), at=int(time.time()))),
-                   mode=0o600)
+    S.write_private(refusal_path(), json.dumps(dict(refusal, endpoint=S.ENDPOINT, sign_in=token_id(entry), at=int(time.time()))))
 
 
 def recorded(entry):

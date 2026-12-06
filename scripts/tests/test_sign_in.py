@@ -8,7 +8,7 @@ app/server/mcp/licence.py in the ZAI repository) or a refusal for the chart's ow
 stand-in that opens the authorization page, which redirects to the loopback callback as the real one does. Nothing
 reads or writes the real token store or report folder.
 """
-import contextlib, io, json, os, re, shutil, stat, subprocess, sys, tempfile, threading, time, unittest, urllib.parse, urllib.request
+import contextlib, io, json, os, re, shutil, subprocess, sys, tempfile, threading, time, unittest, urllib.parse, urllib.request
 import http.server
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 import report as R  # noqa: E402
+from hostcaps import private_mode  # noqa: E402
 
 R._legacy_checked = True  # a test never moves the real ~/Documents reports
 import story as S  # noqa: E402
@@ -187,13 +188,13 @@ class Flow(Base):
         self.assertEqual((st["state"], st["url"], st["pid"]), ("waiting", url, os.getpid()))
         self.assertLessEqual(abs(st["started_at"] - time.time()), 5)
         path = os.path.join(self.tmp, "data", "sign-in.json")
-        self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
+        private_mode(self, path)
         self.assertTrue(url.startswith(BASE + "/oauth/authorize?"))
         visit(url)
         self.assertTrue(until(lambda: S.token() == "good"))
         self.assertTrue(until(lambda: not os.path.exists(path)))
         self.assertEqual(S.sign_in_state(), {"state": "idle"})
-        self.assertEqual(stat.S_IMODE(os.stat(S.AUTH).st_mode), 0o600)
+        private_mode(self, S.AUTH)
 
     def test_a_second_start_while_waiting_gives_the_same_page(self):
         url = S.begin_sign_in()
@@ -437,14 +438,23 @@ class Stdio(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
-        browser = os.path.join(self.tmp, "browser")
-        with open(browser, "w") as f:
-            f.write("#!%s -I\nimport sys, urllib.request\n"
-                    "urllib.request.build_opener(urllib.request.ProxyHandler({})).open(sys.argv[1], timeout=10).read()\n" % sys.executable)
-        os.chmod(browser, 0o700)
+        body = ("import sys, urllib.request\n"
+                "urllib.request.build_opener(urllib.request.ProxyHandler({})).open(sys.argv[1], timeout=10).read()\n")
+        if os.name == "nt":  # a script with a #! line does not run on Windows: a batch file starts it
+            with open(os.path.join(self.tmp, "visit.py"), "w") as f:
+                f.write(body)
+            browser = os.path.join(self.tmp, "browser.cmd")
+            with open(browser, "w", newline="") as f:
+                f.write('@"%s" -I "%s" %%1\r\n' % (sys.executable, os.path.join(self.tmp, "visit.py")))
+        else:
+            browser = os.path.join(self.tmp, "browser")
+            with open(browser, "w") as f:
+                f.write("#!%s -I\n%s" % (sys.executable, body))
+            os.chmod(browser, 0o700)
         FAKE.clear()
         SEEN.clear()
-        self.server = Proc(self.tmp, env_extra={"ZEBRA_BI_MCP_URL": BASE + "/mcp", "BROWSER": browser, "HOME": self.tmp})
+        self.server = Proc(self.tmp, env_extra={"ZEBRA_BI_MCP_URL": BASE + "/mcp", "BROWSER": browser, "HOME": self.tmp,
+                                                "USERPROFILE": self.tmp})
 
     def tearDown(self):
         self.server.close()
