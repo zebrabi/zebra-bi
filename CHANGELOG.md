@@ -193,6 +193,16 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- Tables+ titles draw. From Tables+ 8.4.2 the visual draws its title from `titleSettings.delta`, a
+  Quill delta held as a JSON string, and converts `titleSettings.text` into it only on a visual that
+  carries a `version`, which written files do not. `write_visual`, `write_page` and `write_report`
+  now write `titleSettings.delta` beside the text on Tables+, built the way the visual converts it
+  (font, size, colour, weight, style, alignment and wrapping from the other title properties). A delta
+  the caller passes is kept. `show` is written as asked. This replaces the Tables+ title warning and
+  the `propose_pages` note above: the warning now fires only on a Tables+ title that still has text
+  and no delta (a title in `rawObjects`, or one with a [Measure] token, which gets no delta) and
+  names the fix. Charts+ and the certified visuals are unchanged. `title-token-broken-after-save` no
+  longer fires on a Tables+ title that has a delta, since that title is not drawn from `text`.
 
 ## 0.3.2 — 2026-11-04
 

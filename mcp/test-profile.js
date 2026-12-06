@@ -296,12 +296,18 @@ check("with AC + PY present it DOES bind the comparison", () => {
   assert.ok(v.bindings.PreviousYear, "PreviousYear well left empty");
 });
 
-check("Tables+ pages carry a note about the automatic title; certified Tables pages do not", () => {
+check("Tables+ pages author a title the writer turns into the delta Tables+ draws; no workaround note", () => {
   const plus = proposed({ fact: SIGNAL_FACT, measures: MEASURES });
-  assert.ok(plus.notes && plus.notes.some((n) => /automatic title/.test(n)), JSON.stringify(plus.notes));
-  assert.ok(plus.spec.pages[0].visuals[0].properties["titleSettings.text"], "the authored title went missing");
+  assert.ok(!(plus.notes || []).some((n) => /automatic title/.test(n)), JSON.stringify(plus.notes));
+  const v = plus.spec.pages[0].visuals[0];
+  assert.ok(v.properties["titleSettings.text"], "the authored title went missing");
+  const written = require("./writers.js").writeVisual(v);
+  const t = JSON.parse(written.content).visual.objects.titleSettings[0].properties;
+  const delta = JSON.parse(t.delta.expr.Literal.Value.slice(1, -1));
+  assert.strictEqual(delta.ops[0].insert, v.properties["titleSettings.text"]);
+  assert.ok(!(written.warnings || []).some((x) => /automatic title/.test(x)), JSON.stringify(written.warnings));
   const certified = proposed({ fact: SIGNAL_FACT, measures: MEASURES }, { usePlus: false });
-  assert.ok(!certified.notes, "a certified Tables proposal carries the Tables+ note");
+  assert.ok(!certified.notes, "a certified Tables proposal carries a note");
 });
 
 // Actual and plan as two numeric columns (the wide form), with one measure over each column.
