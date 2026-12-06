@@ -1,6 +1,6 @@
 ---
 name: chart-from-data
-description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. Forms such as funnel, box plot, filled map and win/loss come from render_next_visual when it is listed. A page or link to share is story-artifact, never the Dashboard artifact type."
+description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. KPI cards, targets, ageing, maps, funnels and spread of items come from render_next_visual when it is listed. A page or link to share is story-artifact, never the Dashboard artifact type."
 license: Apache-2.0
 ---
 
@@ -36,25 +36,26 @@ Give the visual a short `title` that names the measure, and a `subtitle` with th
 
 ## Other forms: render_next_visual
 
-Some accounts have a third tool, `render_next_visual`, which draws forms `render_visual` does not. Use it only when it is among your tools. It is offered to some accounts first, so a missing tool is normal: draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
+Some accounts have a third tool, `render_next_visual`, for jobs `render_visual` does not cover. Use it only when it is among your tools. It is offered to some accounts first, so a missing tool is normal: draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
 
-Reach for it when the question matches a form below, and keep `render_visual` for everything else, above all a comparison over time, which `variance` answers. Every form takes `columns`, `rows`, `category_column`, `value_column` (actuals), `measure_name` and `form`, plus what the last column of the table names.
+Keep `render_visual` for time series, variance charts, bridges, tables and hierarchies, and for any job below whose form the tool does not list or rejects. Otherwise find the user's question in the table, set `form` to the name in it, and send the columns the tool's schema names for that form. The tool's own descriptions win over this table where they differ.
 
-| Form | Question it answers | Rows to send | Also needs |
+| The user wants to know | Form | One row is | Data it needs |
 | --- | --- | --- | --- |
-| `funnel` | How much is left at each stage, and where is the drop? | One row per stage, in order, values not negative | |
-| `box_plot` | How do items spread within each category: median, quartiles, outliers? | One row per item, with its category | `item_column` |
-| `swarm` | What does every single item look like inside each category? | One row per item, with its category | `item_column` |
-| `dumbbell` | How far apart are actual and comparison for each member? | One row per member | `comparison_column` |
-| `slope` | How did each member move from the comparison to the actual? | One row per member | `comparison_column` |
-| `win_loss` | In which periods did we beat the comparison, and in which not? | One row per period, in time order | `comparison_column` |
-| `filled_map` | Which regions are above or below the comparison? | One row per country or US state, by name | `comparison_column` |
-| `packed_bubbles` | How big is each member relative to the rest? Not an IBCS form: only when the user asks for it | One row per member, values not negative | |
+| The headline figures for the period against plan and last year | `kpi_card` | One measure (up to 12 cards) | Measure name, actual, plan and last year |
+| Who reached their target, and by how much each missed or beat it | `bullet` | One member | Member, actual, target; last year optional |
+| How the regions did on a map | `map` | One country or state | Region name or code, actual, comparison; `regions` (world, europe, dach, us_states) and `layout` (bars, tiles) when the names do not say |
+| Which receivables or payables are overdue, by how long and with whom | `ageing` | One open item | Customer or supplier, open amount, due date with `as_of` (or days overdue); credits are negative |
+| Which tasks of a close or project slipped | `gantt` | One task | Task, planned start and end; actual, forecast and `today` optional |
+| Where deals or users drop out between stages | `funnel` | One stage, in process order (up to 20) | Stage, count or amount |
+| Which branch carries a variance, level by level | `decomposition` | One leaf of the hierarchy | The level columns, actual, comparison. Only when the user asks for a tree or driver breakdown; a variance hierarchy in `render_visual` answers the plain question |
+| How deal sizes, invoices or lead times spread, and what stands apart | `histogram` (value bands), `box_plot` (median, quartiles, outliers per group), `swarm` (every item as a point per group) | One item | Group, item name, value; the histogram needs only the value |
+| Which items sit off the pattern on two measures, or on two measures and a size | `scatter`, `bubbles` | One item | Item, x, y; bubbles adds a size |
 
-- Aggregate first, as in "Shape the data", except `box_plot` and `swarm`, which need the single items (up to 2,000 rows). The other forms take up to 60 rows, one per category, and a name that appears twice is rejected.
-- `comparison` says what `comparison_column` holds: `PY` (default), `PL` or `FC`. `unit` is named once, in the title, as in `EUR`, `USD`, `%` or `#`. `period` is optional.
+- Send the finding's own figures, aggregated as the form's row says: one row per item for the spread, ageing and scatter jobs, one per category for the rest. Send ratios as fractions (32% as 0.32) with unit `%`.
+- Forms marked "(not IBCS)" in the tool, such as `treemap`, `sunburst` and `radial_bars`, only when the user names them. For any other question, bars from `render_visual` compare members more exactly.
 - Read the text result as for `render_visual`. When the call returns an error, fix the input it names and call again; if the form still does not fit, draw the finding with `render_visual`.
-- `render_next_visual` draws one visual per call, outside `render_dashboard`. Several charts in one answer with a mix of tools: call them one at a time, waiting for each.
+- `render_dashboard` cannot hold these forms. Draw each with its own call, one at a time, waiting for each, and any `render_visual` charts of the same answer the same way.
 
 ## After the call
 
