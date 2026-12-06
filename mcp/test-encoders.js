@@ -896,6 +896,115 @@ check("the companion says the Forecast role must stay empty", () => {
   assert.ok(r.warnings.some((w) => /data value/.test(w)));
 });
 
+// --- per-column variance type and conditional variance ------------------------------------------
+
+check("each varianceType writes its format code at column level", () => {
+  for (const [type, code] of [["value", 0], ["absolute", 1], ["relative", 2]]) {
+    for (const mode of ["chart", "table"]) {
+      const col = decode(e.encodeTableColumns({ mode, columns: [{ key: "Spend", varianceType: type }] })).Spend;
+      assert.strictEqual(col.format, code, `${type} in ${mode} mode wrote ${col.format}`);
+    }
+  }
+});
+
+check("a column with neither input writes no format and no conditionalVariance", () => {
+  for (const mode of ["chart", "table"]) {
+    const r = e.encodeTableColumns({ mode, columns: [{ key: "actual" }, { key: "actual-plan-percent" }] });
+    for (const col of Object.values(decode(r))) {
+      assert.ok(!("format" in col), `format written in ${mode} mode`);
+      assert.ok(!("conditionalVariance" in col), `conditionalVariance written in ${mode} mode`);
+    }
+    assert.strictEqual(r.warnings, undefined, `warnings in ${mode} mode: ${r.warnings}`);
+    assert.ok(!/neutralVarianceColor/.test(r.companion), "band companion without a band");
+  }
+});
+
+check("an existing format passthrough is unchanged", () => {
+  const col = decode(e.encodeTableColumns({ mode: "chart", columns: [{ key: "Spend", format: 3 }] })).Spend;
+  assert.strictEqual(col.format, 3);
+});
+
+check("an unknown varianceType, or one that contradicts format, is refused", () => {
+  refuses(e.encodeTableColumns, { mode: "chart", columns: [{ key: "a", varianceType: "ratio" }] },
+    "varianceType must be one of value, absolute, relative");
+  refuses(e.encodeTableColumns, { mode: "chart", columns: [{ key: "a", varianceType: "absolute", format: 2 }] },
+    "Pass one of the two");
+  const same = decode(e.encodeTableColumns({ mode: "chart",
+    columns: [{ key: "a", varianceType: "relative", format: 2 }] })).a;
+  assert.strictEqual(same.format, 2);
+});
+
+const BAND = { lower: 0, upper: 3, unit: "P" };
+check("conditionalVariance writes the Desktop block with the caller's band, on Tables and Tables+", () => {
+  for (const visualType of [undefined, "tables", "tables+", "ZebraBITablesPlus3E6085701D7B426980C3859B16327993",
+    "ZebraBITablesBAE31B370F254F808553548EFB35BFA5"]) {
+    const r = e.encodeTableColumns({ mode: "chart", ...(visualType ? { visualType } : {}),
+      columns: [{ key: "actual-plan-percent", varianceType: "relative", conditionalVariance: BAND }] });
+    const col = decode(r)["actual-plan-percent"];
+    assert.strictEqual(col.format, 2);
+    assert.strictEqual(JSON.stringify(col.conditionalVariance),
+      '{"cvLowerThreshold":0,"cvUpperThreshold":3,"unit":"P","style":0,"positiveColor":"#7aca00",'
+      + '"negativeColor":"#ff0000","neutralVarianceColor":"#dcdcdc","neutralColor":"#404040",'
+      + '"markerColor":"#000","lineColor":"#404040","gridlineColor":"#ccc"}', `block differs for ${visualType}`);
+    assert.strictEqual(r.warnings, undefined, `a correct band warned: ${r.warnings}`);
+    assert.ok(/designSettings\.neutralVarianceColor/.test(r.companion), r.companion);
+  }
+  const abs = decode(e.encodeTableColumns({ mode: "chart", columns: [{ key: "actual-plan",
+    varianceType: "absolute", conditionalVariance: { lower: -10000, upper: 10000, unit: "None" } }] }))["actual-plan"];
+  assert.deepStrictEqual([abs.format, abs.conditionalVariance.cvLowerThreshold,
+    abs.conditionalVariance.cvUpperThreshold, abs.conditionalVariance.unit], [1, -10000, 10000, "None"]);
+});
+
+check("conditionalVariance on a Chart or a Card is refused and nothing is returned", () => {
+  for (const visualType of ["charts", "charts+", "waterfall6C9ED82ABD1F44C4A0D590CE01EB5EE7",
+    "ZebraBIChartsPlusC3F2FD9F79054F76BD1B722E7666AC33", "cards"]) {
+    refuses(e.encodeTableColumns, { mode: "chart", visualType,
+      columns: [{ key: "actual-plan-percent", varianceType: "relative", conditionalVariance: BAND }] },
+      "Tables and Tables\\+ only, and nothing was written");
+  }
+  // Silent control: the same visual type without a band is not refused.
+  const r = e.encodeTableColumns({ mode: "chart", visualType: "charts",
+    columns: [{ key: "actual", varianceType: "absolute" }] });
+  assert.strictEqual(decode(r).actual.format, 1);
+});
+
+check("a malformed band is refused", () => {
+  const bad = (b) => ({ mode: "chart", columns: [{ key: "a", varianceType: "relative", conditionalVariance: b }] });
+  refuses(e.encodeTableColumns, bad({ lower: 0, unit: "P" }), "numeric lower and upper");
+  refuses(e.encodeTableColumns, bad({ lower: "0", upper: 3, unit: "P" }), "numeric lower and upper");
+  refuses(e.encodeTableColumns, bad({ lower: 5, upper: 3, unit: "P" }), "is above upper");
+  refuses(e.encodeTableColumns, bad({ lower: 0, upper: 3, unit: "M" }), "unit must be one of P, None, K");
+});
+
+check("a band on a column typed as a plain value warns, and still writes", () => {
+  const r = e.encodeTableColumns({ mode: "chart",
+    columns: [{ key: "Spend", varianceType: "value", conditionalVariance: BAND }] });
+  assert.ok(r.warnings && r.warnings.some((w) => /typed as a plain value draws no colour/.test(w)), r.warnings);
+  assert.ok(decode(r).Spend.conditionalVariance, "the block was not written");
+  // Silent controls: a variance type, or no type at all, does not fire.
+  for (const col of [{ varianceType: "absolute" }, {}]) {
+    const ok = e.encodeTableColumns({ mode: "chart", columns: [{ key: "Spend", ...col, conditionalVariance: BAND }] });
+    assert.strictEqual(ok.warnings, undefined, `fired for ${JSON.stringify(col)}: ${ok.warnings}`);
+  }
+});
+
+check("a band in table mode warns that it is read in the chart view only, and still writes", () => {
+  const r = e.encodeTableColumns({ mode: "table",
+    columns: [{ key: "actual-plan-percent", varianceType: "relative", conditionalVariance: BAND }] });
+  assert.ok(r.warnings && r.warnings.some((w) => /read in the chart view only/.test(w)), r.warnings);
+  assert.ok(decode(r)["actual-plan-percent"].conditionalVariance, "the block was not written");
+});
+
+check("the encode_table_columns schema declares varianceType, conditionalVariance and visualType", () => {
+  const schema = srv.ENCODERS.encode_table_columns.schema;
+  const col = schema.properties.columns.items.properties;
+  assert.deepStrictEqual(col.varianceType.enum, ["value", "absolute", "relative"]);
+  assert.deepStrictEqual(col.conditionalVariance.properties.unit.enum, ["P", "None", "K"]);
+  assert.deepStrictEqual(col.conditionalVariance.required, ["lower", "upper", "unit"]);
+  assert.strictEqual(schema.properties.visualType.type, "string");
+  assert.ok(!schema.required.includes("visualType"), "visualType must stay optional");
+});
+
 for (const [s, n, d] of results) console.log(`  ${s}  ${n}${d ? "  <- " + d : ""}`);
 const failed = results.filter((r) => r[0] === "FAIL").length;
 console.log(`\n${results.length - failed}/${results.length} passed`);

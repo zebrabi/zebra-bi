@@ -212,6 +212,13 @@ though they shipped would misrepresent what anyone could have installed.
   inside the view object: the column-level copy is dropped, because it did not hide the column.
   `columnFixedWidth` is written at its default and is not a width control; the column width is the
   `categorySettings` width. Chart mode is otherwise unchanged.
+- Added: `encode_table_columns` takes a per-column `varianceType` (`value`, `absolute`, `relative`), written
+  as the column's `format` code 0, 1 or 2, and a per-column `conditionalVariance` band (`lower`, `upper`,
+  `unit` P, None or K), written as the block Desktop saves. Both are in the tool schema and in
+  `write_visual`'s `tableColumns`. With a `visualType` that is not Tables or Tables+, a band is refused and
+  nothing is written; Charts use `conditionalVarianceSettings`. A band on a column typed as a plain value,
+  or in table mode, is written with a warning, because it draws no colour there. A column that sets
+  neither writes nothing new.
 
 ## 0.3.2 — 2026-11-04
 
