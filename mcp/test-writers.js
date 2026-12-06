@@ -187,7 +187,10 @@ check("per-row invert from the skill is writable through properties, gate includ
   assert.strictEqual(at(f, "categoriesMetadata.invertCalculationCategoriesValues").expr.Literal.Value, invert);
   assert.strictEqual(at(f, "previewSettings.migrationsLog").expr.Literal.Value, gate);
   assert.deepStrictEqual(Object.keys(f.visual.objects.previewSettings[0].properties), ["migrationsLog"]);
-  assert.ok(r.warnings.some((x) => /preview feature/.test(x)), "writing the gate was not announced");
+  assert.ok((r.companions ?? []).some((x) => /preview feature/.test(x) && /hierarchical calculations/.test(x)),
+    "writing the gate was not announced in companions");
+  assert.ok(!(r.warnings ?? []).some((x) => /preview feature|migrationsLog/.test(x)),
+    "the disclosure is in warnings, which a correct report should leave free of it");
 });
 
 check("per-row invert from the skill is writable through rawObjects, gate included", () => {
@@ -205,7 +208,77 @@ check("per-row invert from the skill is writable through rawObjects, gate includ
 
 check("without the gate nothing announces a preview feature", () => {
   const r = w.writeVisual({ ...MIN, properties: { "chartSettings.invert": true } });
-  assert.ok(!r.warnings.some((x) => /preview feature/.test(x)));
+  assert.ok(!(r.companions ?? []).some((x) => /preview feature/.test(x)));
+  assert.ok(!(r.warnings ?? []).some((x) => /preview feature|migrationsLog/.test(x)));
+});
+
+check("a correct gated per-row invert on a bound Tables returns no warnings at all", () => {
+  const taught = taughtPerRowInvert();
+  const r = w.writeVisual({ ...MIN, bindings: { Values: ["M.AC"] }, properties: {
+    "categoriesMetadata.invertCalculationCategoriesValues":
+      taught.categoriesMetadata[0].properties.invertCalculationCategoriesValues.slice(1, -1),
+    "previewSettings.migrationsLog": GATE } });
+  assert.strictEqual(r.warnings, undefined, `warned: ${JSON.stringify(r.warnings)}`);
+  assert.ok(r.companions.some((x) => /preview feature/.test(x)));
+});
+
+check("a per-row invert without the gate warns and names the gate to add", () => {
+  const taught = taughtPerRowInvert();
+  const invert = taught.categoriesMetadata[0].properties.invertCalculationCategoriesValues;
+  const lit = (v) => ({ expr: { Literal: { Value: v } } });
+  const viaProps = w.writeVisual({ ...MIN, bindings: { Values: ["M.AC"] },
+    properties: { "categoriesMetadata.invertCalculationCategoriesValues": invert.slice(1, -1) } });
+  assert.ok(viaProps.warnings.some((x) => /without the previewSettings\.migrationsLog gate/.test(x)
+    && x.includes(JSON.stringify(GATE))), "the missing gate was not warned about");
+  assert.ok(viaProps.content.includes("invertCalculationCategoriesValues"), "the invert was not written");
+  assert.ok(!viaProps.content.includes("previewSettings"), "the gate was written without being asked for");
+  const viaRaw = w.writeVisual({ ...MIN, visualType: "tables+", bindings: { Values: ["M.AC"] },
+    rawObjects: { categoriesMetadata: [{ properties: {} },
+      { properties: { invertCalculationCategoriesValues: lit(invert) } }] } });
+  assert.ok(viaRaw.warnings.some((x) => /without the previewSettings\.migrationsLog gate/.test(x)));
+  // controls: an empty invert list, and an invert on Charts+ (not taught there), stay silent
+  const empty = w.writeVisual({ ...MIN, bindings: { Values: ["M.AC"] },
+    properties: { "categoriesMetadata.invertCalculationCategoriesValues": "[]" } });
+  assert.strictEqual(empty.warnings, undefined, `warned: ${JSON.stringify(empty.warnings)}`);
+  const charts = w.writeVisual({ ...MIN, visualType: "charts+", bindings: { Values: ["M.AC"] },
+    properties: { "categoriesMetadata.invertCalculationCategoriesValues": invert.slice(1, -1) } });
+  assert.ok(!(charts.warnings ?? []).some((x) => /migrationsLog/.test(x)));
+});
+
+check("the gate is refused outside a visual's own objects", () => {
+  refuses(w.writePage, { name: "P", displayName: "P",
+    properties: { "previewSettings.migrationsLog": GATE } }, "previewSettings");
+  refuses(w.writeVisual, { ...MIN, visualContainerObjects: { "previewSettings.migrationsLog": GATE } },
+    "previewSettings");
+});
+
+check("the gate is refused on visuals that do not read it, admitted on Tables and Charts", () => {
+  for (const visualType of ["cards", "cards-appsource", "slicer"]) {
+    refuses(w.writeVisual, { ...MIN, visualType, properties: { "previewSettings.migrationsLog": GATE } },
+      "previewSettings is preview-feature activation state");
+  }
+  for (const visualType of ["tables", "tables+", "tables-appsource", "charts", "charts+", "charts-appsource"]) {
+    const f = emit({ visualType, properties: { "previewSettings.migrationsLog": GATE } });
+    assert.strictEqual(at(f, "previewSettings.migrationsLog").expr.Literal.Value, `'${GATE}'`, visualType);
+  }
+});
+
+check("the gate literal carries nothing beside its value", () => {
+  const gateLit = { expr: { Literal: { Value: `'${GATE}'` } } };
+  const withJunk = [
+    { ...gateLit, junk: { version: "8.3" } },
+    { expr: { ...gateLit.expr, junk: 1 } },
+    { expr: { Literal: { ...gateLit.expr.Literal, junk: 1 } } },
+  ];
+  for (const v of withJunk) {
+    refuses(w.writeVisual, { ...MIN, properties: { "previewSettings.migrationsLog": { __raw: v } } },
+      "previewSettings");
+    refuses(w.writeVisual, { ...MIN, rawObjects: { previewSettings: [{ properties: { migrationsLog: v } }] } },
+      "previewSettings");
+  }
+  // controls: the exact literal passes on both routes
+  emit({ properties: { "previewSettings.migrationsLog": { __raw: gateLit } } });
+  emit({ rawObjects: { previewSettings: [{ properties: { migrationsLog: gateLit } }] } });
 });
 
 check("the rest of previewSettings stays refused, on both routes", () => {
