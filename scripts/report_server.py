@@ -35,6 +35,9 @@ import contextlib, hashlib, hmac, io, json, os, re, secrets, sys, time, tracebac
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+# JSON-RPC over stdio is UTF-8, one message per line. Windows would use the code page and write CRLF.
+sys.stdout.reconfigure(encoding="utf-8", newline="\n")
+sys.stdin.reconfigure(encoding="utf-8")
 OUT = sys.stdout
 sys.stdout = sys.stderr  # story.py prints progress; it must never reach the JSON-RPC stream
 

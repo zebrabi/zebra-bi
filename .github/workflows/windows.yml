@@ -1,0 +1,72 @@
+name: Windows
+
+# Power BI Desktop runs only on Windows, so the people who author reports with the plugin are on
+# Windows, and the other workflows run on ubuntu only. This one runs the same suites on a Windows
+# runner: the checker's Node suites and the story scripts' Python suite. It does not replace those
+# workflows and does not touch the gates, which read files and compare numbers.
+#
+# Separate from checker.yml and stories.yml on purpose: the jobs here are named for the platform,
+# so a failure that is only Windows reads as one.
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checker:
+    name: windows checker (node 22)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      # Globbed, as in checker.yml, so a new test-*.js runs; the floor keeps a broken glob from
+      # passing as "no tests to run".
+      - name: Run every suite
+        working-directory: mcp
+        run: |
+          set -u
+          shopt -s nullglob
+          suites=(test-*.js)
+          if [ "${#suites[@]}" -lt 8 ]; then
+            echo "::error::only ${#suites[@]} suite(s) matched test-*.js, expected at least 8"
+            exit 1
+          fi
+          failed=0
+          for t in "${suites[@]}"; do
+            echo "──────── $t"
+            node "$t" || failed=1
+          done
+          exit $failed
+
+  stories:
+    name: windows stories (python 3.13)
+    runs-on: windows-latest
+    # The Chrome tests start a browser each and a slow runner can stall one; each CDP call already gives up
+    # after 45 seconds, and this bounds the whole job.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      # Standard library only. The runner has Chrome and Edge, so the PDF build tests run.
+      - name: Story scripts
+        run: python -I -m unittest discover -s scripts/tests

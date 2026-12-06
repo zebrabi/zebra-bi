@@ -5,7 +5,7 @@ commands and read their results. Events are skipped. On macOS and Linux the prot
 pipe (--remote-debugging-pipe), so no other process or user on the machine can reach the browser;
 on Windows it runs over a WebSocket on a loopback port.
 """
-import base64, json, os, select, signal, socket, struct, subprocess, sys, time, urllib.request
+import base64, contextlib, json, os, select, shutil, signal, socket, struct, subprocess, sys, tempfile, time, urllib.request
 
 POSIX = os.name == "posix"
 if POSIX:
@@ -18,9 +18,29 @@ QUIET = ["--disable-background-networking", "--disable-component-update", "--dis
 FLAGS = ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check"] + QUIET
 
 
+@contextlib.contextmanager
+def temp_dir(prefix):
+    """A temporary folder for a browser profile. On Windows a file of the profile stays locked for a few seconds after
+    the browser has been stopped, so deleting it is tried for up to ten seconds and a failure never fails the build
+    (tempfile.TemporaryDirectory raises on a locked file). A profile left behind is only a folder in the temp folder."""
+    path = tempfile.mkdtemp(prefix=prefix)
+    try:
+        yield path
+    finally:
+        for _ in range(20):
+            shutil.rmtree(path, ignore_errors=True)
+            if not os.path.exists(path):
+                break
+            time.sleep(0.5)
+
+
 def _read(path):
-    with open(path) as f:
-        return f.read()
+    """The file's text, or "" while it cannot be read yet: on Windows Chrome still has DevToolsActivePort open for writing."""
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return ""
 
 
 class Chrome:
@@ -36,11 +56,14 @@ class Chrome:
                 else:
                     self._start_port(binary, prof)
                 break
-            except RuntimeError:
+            except (RuntimeError, TimeoutError):  # a browser too slow to answer is a start that failed
                 self.close()
                 self.buf, self.session = b"", None
                 if attempt:
                     raise RuntimeError("headless Chrome did not start")
+            except BaseException:  # never leave a browser running behind an error
+                self.close()
+                raise
 
     def _start_pipe(self, binary, prof):
         cmd_r, cmd_w = os.pipe()  # commands: Chrome reads them on fd 3
@@ -199,8 +222,9 @@ class Chrome:
         try:
             if POSIX:
                 os.killpg(self.proc.pid, signal.SIGTERM)
-            else:
-                self.proc.terminate()
+            else:  # the browser and every helper it started; terminate() would leave the helpers holding the profile
+                subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, creationflags=0x08000000, timeout=10)  # CREATE_NO_WINDOW
             self.proc.wait(timeout=5)
         except Exception:
             self.proc.kill()

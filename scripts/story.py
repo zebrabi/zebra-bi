@@ -42,8 +42,12 @@ import base64, contextlib, datetime as dt, hashlib, html, http.client, http.serv
 
 try:
     import fcntl
-except ImportError:  # Windows: no flock; two sign-ins started at the same moment are unlikely there
+except ImportError:  # Windows: locked with msvcrt instead (see lock_file)
     fcntl = None
+try:
+    import msvcrt
+except ImportError:
+    msvcrt = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "..", "assets", "story-template.html")
@@ -97,6 +101,20 @@ def clean(text, cap=2000):
     return text[:cap] + "..." if len(text) > cap else text
 
 
+def replace_file(src, dst):
+    """os.replace, retried for about a second on Windows: it answers "access denied" while another thread or process
+    has dst open for reading (Python opens files without delete sharing there), which the sign-in poll does every
+    few hundred milliseconds. Nothing is lost by waiting; the reader closes the file at once."""
+    for attempt in range(50):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == 49:
+                raise
+            time.sleep(0.02)
+
+
 def write_atomic(path, data, mode=0o666):
     """Write to a temp file in the same folder, then rename over path, so a crash never leaves half a file."""
     if isinstance(data, str):
@@ -106,7 +124,7 @@ def write_atomic(path, data, mode=0o666):
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)
-        os.replace(tmp, path)
+        replace_file(tmp, path)
     except BaseException:
         if os.path.exists(tmp):
             os.remove(tmp)
@@ -525,10 +543,38 @@ def sign_in_path():
     return os.path.join(os.path.dirname(AUTH), "sign-in.json")
 
 
+def lock_file(fd, wait=30):
+    """Wait for an exclusive lock on the open file fd: flock, or on Windows a lock on its first byte (msvcrt.locking
+    gives up after ten seconds; this waits up to `wait` and raises TimeoutError after that). unlock_file lets go."""
+    if fcntl:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+    elif msvcrt:
+        deadline = time.time() + wait
+        while True:
+            os.lseek(fd, 0, os.SEEK_SET)
+            try:
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+                return
+            except OSError:
+                if time.time() > deadline:
+                    raise TimeoutError("another process has held the lock for %d seconds" % wait)
+                time.sleep(0.02)
+
+
+def unlock_file(fd):
+    if fcntl:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+    elif msvcrt:
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+
 def alive(pid):
     """Whether a process with this id runs."""
     if not isinstance(pid, int) or pid <= 0:
         return False
+    if os.name == "nt":
+        return _alive_windows(pid)
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -538,6 +584,25 @@ def alive(pid):
     except OSError:
         return False
     return True
+
+
+def _alive_windows(pid):
+    """os.kill(pid, 0) answers "yes" for a process that has exited on Windows, so ask for its exit code instead."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    k32.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
+    k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+    handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not handle:
+        return ctypes.get_last_error() == 5  # access denied: it runs, as another user
+    try:
+        code = wintypes.DWORD()
+        return bool(k32.GetExitCodeProcess(handle, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+    finally:
+        k32.CloseHandle(handle)
 
 
 def read_sign_in():
@@ -572,25 +637,30 @@ def write_sign_in(data):
 
 
 def clear_sign_in():
-    try:
-        os.remove(sign_in_path())
-    except FileNotFoundError:
-        pass
+    for attempt in range(50):
+        try:
+            os.remove(sign_in_path())
+            return
+        except FileNotFoundError:
+            return
+        except PermissionError:  # a reader has it open (Windows)
+            if os.name != "nt" or attempt == 49:
+                raise
+            time.sleep(0.02)
 
 
 @contextlib.contextmanager
 def sign_in_lock():
     """Hold sign-in.lock while a process reads and changes sign-in.json, so two never start a sign-in at once."""
     os.makedirs(os.path.dirname(AUTH), mode=0o700, exist_ok=True)
-    if fcntl is None:
-        yield
-        return
     fd = os.open(os.path.join(os.path.dirname(AUTH), "sign-in.lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX)
-        yield
+        lock_file(fd)
+        try:
+            yield
+        finally:
+            unlock_file(fd)
     finally:
-        fcntl.flock(fd, fcntl.LOCK_UN)
         os.close(fd)
 
 

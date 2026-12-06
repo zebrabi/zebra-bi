@@ -7,11 +7,13 @@ import importlib.util, os, shutil, sys, tempfile, unittest, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 
 import artifact as A  # noqa: E402
 import brand as B  # noqa: E402
 import story as S  # noqa: E402
 from zoffice import ooxml as X, snapshot as SN  # noqa: E402
+from hostcaps import symlink  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("zs_profile_h", os.path.join(os.path.dirname(HERE), "profile.py"))
 PR = importlib.util.module_from_spec(_spec)
@@ -41,7 +43,7 @@ class Writes(unittest.TestCase):
 
     def test_write_atomic_replaces_a_planted_link(self):
         link = os.path.join(self.tmp, "out.png")
-        os.symlink(self.victim, link)
+        symlink(self.victim, link)
         X.write_atomic(link, b"new")
         self.assertTrue(self.kept())
         self.assertFalse(os.path.islink(link))
@@ -54,7 +56,7 @@ class Writes(unittest.TestCase):
                 for p in (out, out + ".tmp"):
                     if os.path.lexists(p):
                         os.remove(p)
-                os.symlink(self.victim, os.path.join(self.tmp, planted))
+                symlink(self.victim, os.path.join(self.tmp, planted))
                 pkg = X.Package()
                 pkg.add("a.xml", "<a/>", "application/xml")
                 pkg.write(out)
@@ -65,7 +67,7 @@ class Writes(unittest.TestCase):
         os.environ["ZEBRA_BI_CHROME"] = os.path.join(self.tmp, "no-such-browser")
         out_dir = os.path.join(self.tmp, "snapshots")
         os.makedirs(out_dir)
-        os.symlink(self.victim, os.path.join(out_dir, "v1.png"))
+        symlink(self.victim, os.path.join(out_dir, "v1.png"))
         snaps, chrome = SN.snapshot_all({"v1": {}}, None, out_dir)
         self.assertIsNone(chrome)
         self.assertTrue(self.kept())
@@ -75,7 +77,7 @@ class Writes(unittest.TestCase):
         os.environ["ZEBRA_BI_CHROME"] = os.path.join(self.tmp, "no-such-browser")
         elsewhere = os.path.join(self.tmp, "elsewhere")
         os.makedirs(elsewhere)
-        os.symlink(elsewhere, os.path.join(self.tmp, "snapshots"))
+        symlink(elsewhere, os.path.join(self.tmp, "snapshots"))
         with self.assertRaisesRegex(ValueError, "symbolic link"):
             SN.snapshot_all({"v1": {}}, None, os.path.join(self.tmp, "snapshots"))
         self.assertEqual(os.listdir(elsewhere), [])
@@ -83,7 +85,7 @@ class Writes(unittest.TestCase):
     def test_a_logo_never_lands_on_a_planted_link(self):
         bdir = os.path.join(self.tmp, "brand")
         os.makedirs(bdir)
-        os.symlink(self.victim, os.path.join(bdir, "logo.png"))
+        symlink(self.victim, os.path.join(bdir, "logo.png"))
         self.assertEqual(B.store_logo(PNG, bdir), {"file": "logo.png", "svg": None})
         self.assertTrue(self.kept())
         X.png_size(os.path.join(bdir, "logo.png"))

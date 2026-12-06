@@ -193,6 +193,20 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- Changed on Windows: the story scripts and the report builder's server, run on Windows for the first time
+  under test (a new `windows.yml` workflow runs the Node and Python suites on a Windows runner), behave as
+  they do on macOS and Linux in six places where they did not. The server wrote its replies in the console
+  code page, so a reply holding a character outside it (the tool list holds a Greek delta) failed with an encoding
+  error instead of returning; it now speaks UTF-8 with LF line ends. Saving a report took no lock, so the
+  chat's server and the builder's could overwrite each other's change; it now takes a byte lock on `.lock`
+  as the other platforms take a flock, and so does the start of a sign-in. A sign-in whose process had
+  exited read as still waiting for up to five minutes; the check now asks Windows for the process's exit
+  code. Writing `auth.json`, `sign-in.json` or a report could fail with "access denied" when another
+  process was reading the file at that moment; the replace is retried for about a second. A PDF or
+  picture build left Chrome's helper processes holding the temporary profile, and could fail on reading
+  `DevToolsActivePort` while Chrome was still writing it; the browser's whole process tree is now stopped
+  and a leftover temporary folder no longer fails the build. `profile.py` and the Office file check
+  closed no file handle, which kept a workbook locked until the process ended.
 
 ## 0.3.2 — 2026-11-04
 

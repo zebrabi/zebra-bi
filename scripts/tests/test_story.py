@@ -5,13 +5,15 @@ The fake server listens on 127.0.0.1 only and picks its behaviour from the URL p
 HTTP errors, a redirect and an oversize body. Mode "authed" wants a Bearer token and the
 server also plays the authorization server (metadata, registration, token, revocation).
 """
-import base64, contextlib, hashlib, http.server, io, json, os, re, shutil, socket, stat, sys, tempfile, threading, time, unittest, urllib.parse, urllib.request
+import base64, contextlib, hashlib, http.server, io, json, os, re, shutil, socket, sys, tempfile, threading, time, unittest, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 
 import brand as B  # noqa: E402
 import story as S  # noqa: E402
+from hostcaps import private_mode, symlink  # noqa: E402
 
 RENDERER = "<!doctype html><html><body>fake renderer<script>/* answers ui/initialize */</script></body></html>"
 ADVERTISED = "ui://zebra-bi/visual-v9.html"  # what the fake server's tools/list names; not the built-in fallback
@@ -378,7 +380,7 @@ class Renderer(Base):  # item 12
         other = os.path.join(self.tmp, "elsewhere.html")
         shutil.copy(path, other)
         os.remove(path)
-        os.symlink(other, path)
+        symlink(other, path)
         del HITS[:]
         path, _ = self.fetch()
         self.assertEqual([h for h in HITS if h[1] == "resources/read"], [("ok", "resources/read")])
@@ -518,7 +520,7 @@ class SignIn(Base):  # sign-in: the MCP authorization flow against the fake serv
         q = OAUTH["authorize"]
         self.assertEqual((q["code_challenge_method"], q["resource"], q["client_id"]), ("S256", BASE + "authed", "cid-1"))
         self.assertTrue(q["redirect_uri"].startswith("http://127.0.0.1:"))
-        self.assertEqual(stat.S_IMODE(os.stat(S.AUTH).st_mode), 0o600)
+        private_mode(self, S.AUTH)
         entry = json.loads(read(S.AUTH))[BASE + "authed"]
         self.assertEqual((entry["access_token"], entry["refresh_token"]), ("good", "refresh-1"))
         out, res = self.render()
@@ -633,7 +635,7 @@ class SignIn(Base):  # sign-in: the MCP authorization flow against the fake serv
         with open(other, "w") as f:
             json.dump({BASE + "authed": {"access_token": "good"}}, f)
         os.makedirs(os.path.dirname(S.AUTH), exist_ok=True)
-        os.symlink(other, S.AUTH)
+        symlink(other, S.AUTH)
         self.mode("authed")
         self.assertIsNone(S.token())
 
@@ -681,7 +683,7 @@ class EndpointCache(Base):  # a renderer or chart fetched from another endpoint 
     def test_a_linked_visuals_folder_is_refused(self):
         elsewhere = os.path.join(self.tmp, "elsewhere")
         os.makedirs(elsewhere)
-        os.symlink(elsewhere, os.path.join(self.story_dir, "visuals"))
+        symlink(elsewhere, os.path.join(self.story_dir, "visuals"))
         self.mode("ok")
         msg = self.exit_message(self.render)
         self.assertIn("symbolic link", msg)

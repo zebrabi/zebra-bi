@@ -7,8 +7,10 @@ import datetime as dt, hashlib, json, os, re, shutil, subprocess, sys, tempfile,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
 
 import report as R  # noqa: E402
+from hostcaps import private_mode, requires_fifo, requires_poppler, requires_posix_modes, symlink  # noqa: E402
 
 R._legacy_checked = True  # a test never moves the real ~/Documents reports
 import story as S  # noqa: E402
@@ -517,7 +519,7 @@ class SharedFolders(unittest.TestCase):
 
     def test_deleting_never_writes_through_a_link(self):
         slug = R.create("Q3 review")
-        os.symlink(self.outside, os.path.join(R.root(), slug, "deleted.json"))
+        symlink(self.outside, os.path.join(R.root(), slug, "deleted.json"))
         entry = R.trash(slug)
         with open(self.outside) as f:
             self.assertEqual(f.read(), "keep me")
@@ -534,14 +536,15 @@ class SharedFolders(unittest.TestCase):
         os.makedirs(vdir, exist_ok=True)
         with open(os.path.join(vdir, vid + ".json"), "w") as f:
             f.write("{}")
-        os.symlink(self.outside, os.path.join(vdir, "stolen.json"))
-        os.symlink(self.tmp, os.path.join(vdir, "home"))
-        os.symlink("..", os.path.join(vdir, "up"))  # a loop: copying through it would never end
+        symlink(self.outside, os.path.join(vdir, "stolen.json"))
+        symlink(self.tmp, os.path.join(vdir, "home"))
+        symlink("..", os.path.join(vdir, "up"))  # a loop: copying through it would never end
         with open(os.path.join(vdir, "extra.txt"), "w") as f:
             f.write("not a chart")
         copy = R.duplicate(slug, "Q4 review")
         self.assertEqual(sorted(os.listdir(os.path.join(R.root(), copy, "visuals"))), [vid + ".json"])
 
+    @requires_fifo
     def test_a_pipe_where_a_chart_should_be_does_not_hang_duplicating(self):
         slug = R.create("Q3 review")
         path = R.path_for(slug)
@@ -675,8 +678,9 @@ class DefaultFolder(unittest.TestCase):
 
     def setUp(self):
         self.home = tempfile.mkdtemp()
-        self.saved = {k: os.environ.get(k) for k in ("HOME", "ZEBRA_BI_REPORTS")}
+        self.saved = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE", "ZEBRA_BI_REPORTS")}
         os.environ["HOME"] = self.home
+        os.environ["USERPROFILE"] = self.home  # what ~ means on Windows
         os.environ.pop("ZEBRA_BI_REPORTS", None)
         self.platform, R.PLATFORM = R.PLATFORM, "darwin"
         R._legacy_checked = False
@@ -742,7 +746,7 @@ class Proc:
                    CLAUDE_PLUGIN_DATA=os.path.join(tmp, "data"), ZEBRA_BI_MCP_URL=FAKE_MCP)
         env.update(env_extra or {})
         self.p = subprocess.Popen([sys.executable, "-I", SERVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                  stderr=subprocess.PIPE, text=True, env=env)
+                                  stderr=subprocess.PIPE, text=True, encoding="utf-8", env=env)
         self.n = 0
         self.rpc("initialize", {"protocolVersion": "2025-06-18"})
 
@@ -916,7 +920,7 @@ class Server(unittest.TestCase):
     def test_every_process_shares_one_private_key(self):
         uri = self.server.page()[0]
         path = os.path.join(self.tmp, "data", "report-builder.key")
-        self.assertEqual(os.stat(path).st_mode & 0o777, 0o600)
+        private_mode(self, path)
         other = Proc(self.tmp)  # a host starts a process per surface; the page from one must work with another
         try:
             self.assertEqual(other.page()[0], uri)
@@ -947,6 +951,7 @@ class Server(unittest.TestCase):
             finally:
                 fresh.close()
 
+    @requires_posix_modes
     def test_without_a_key_the_chat_tools_still_work(self):
         data = os.path.join(self.tmp, "data")
         os.makedirs(data, exist_ok=True)
@@ -1148,6 +1153,7 @@ class Server(unittest.TestCase):
         self.assertIn("No PDF was saved: The PDF needs Google Chrome", out["content"][0]["text"])
 
     @unittest.skipUnless(shutil.which("pdftotext"), "needs pdftotext")
+    @requires_poppler
     def test_save_pdf_prints_the_rows_side_by_side(self):
         sys.path.insert(0, HERE)
         from test_pdf import FAKE_RENDERER
