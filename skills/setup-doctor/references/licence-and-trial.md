@@ -9,7 +9,7 @@ expired key, they do not apply titles, display units, font sizes, totals or hidd
 settings change will not show on the next render. Licence or paywall text on a render ends the
 formatting loop until the licence is fixed.
 
-Two more differences change what a Free render can prove:
+These differences change what a Free render can prove:
 
 - **In Free renders of Tables+, `chartSettings.invert` was not applied.** On a lower-is-better
   measure a rise drew green and a fall red. Once licensed, the same file drew them the right way
@@ -19,10 +19,26 @@ Two more differences change what a Free render can prove:
   measures by upgrading your plan, or reduce the number of measures in use."* in place of the table.
   Two measures and nothing in `Filters` rendered. Where the cap falls between those two shapes is
   not isolated, so on a Free render keep to two measures and nothing in `Filters`.
+- **Comment bodies are replaced.** On a Free Tables+ and a Free certified Charts visual in the
+  service, the numbered bubbles, their headings, the KPIs and the numbers render, and every comment
+  body reads *"Upgrade to Paid plan to display your comments here"*. A licensed Tables+ in the
+  service shows its comment bodies as text. A Free Charts+ with comments is not confirmed; check it
+  in the render. A report whose narrative lives in comments loses all of it on a Free render.
 
 So a Free render is evidence about the numbers and where each visual sits, and nothing more. Check
 the numbers against a DAX query on the model, never against another visual. Report polarity,
-titles, units, totals and hidden columns as not verified until a licensed render shows them.
+titles, units, totals, hidden columns and comment text as not verified until a licensed render
+shows them.
+
+## In the Power BI service
+
+A Zebra visual in the service takes its licence from its own `visual.json`: a Desktop save writes
+the key into the visuals it has rendered, and a `.pbix` saved from that project and published
+carries it. A visual with none renders Free: a Free footer, *Feature Limit Reached* on a larger
+Tables+, and the upgrade prompt in place of each comment body, while the numbers stay correct. A
+Desktop save may leave the visuals of a page never shown without a key, so such a page may publish
+Free: count the licensed visuals as the last section describes, and before handing over a link
+open each published page in view mode and look for the Free footer. How another viewer's own licence resolves is not confirmed; check it as that viewer.
 
 ## Offer the trial
 
@@ -113,9 +129,15 @@ machine whose local storage does not hold the entitlement.
 
 The one exception is a project you hand to someone your licence does not cover. Remove the key
 from every Zebra visual before you send it: `licenseSettings`, with its `appliedTimestamp`, on all
-of them, and `license` on Cards as well, because Cards keep a second copy there. Then search the
-project for the key itself; no file should still contain it. The recipient's visuals use their own
-licence, or render Free until they enter a key.
+of them, and `license` on Cards as well, because Cards keep a second copy there. Remove each whole
+object by parsing the JSON, never with a regex over the encoded key, which can take the tail of a
+neighbouring escaped quote with it and leave the file unparseable.
+
+Then search the whole project, every page, for the JSON property names `licenseKey`, `licensedTo`,
+`validUntil` and `appliedTimestamp`, not for one key value. A save can write a different key into
+Tables+ and Charts+ visuals, and the key is stored encoded, so one value or one fragment of it
+misses another. Desktop may write a key only into visuals it has rendered, so a page never opened
+may carry none; scan it anyway. No file should still match. The recipient's visuals use their own licence, or render Free until they enter a key.
 
 ## Count licensed visuals after a rebuild
 
