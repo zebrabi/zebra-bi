@@ -315,8 +315,7 @@ Under the default `units: 'Auto'`, Tables and Charts choose their own unit scali
 values. **`'PowerBI'`** (pane label *Power BI*, under Data labels > Units; Zebra's help calls it
 *Format from model*) makes the visual use the measure's format from the model instead, including
 dynamic format strings and calculation-group format strings (Zebra's *Reading format from the model
-in Zebra BI visuals*; Tables 6.7, Charts 7.1). The value is a quoted string literal, `"'PowerBI'"`,
-and Zebra's own templates write it.
+in Zebra BI visuals*; Tables 6.7, Charts 7.1). The value is a quoted string literal, `"'PowerBI'"`.
 
 ```js
 dataLabelSettings: { units: word('PowerBI') }   // Tables and Charts: the model's formatString decides
@@ -326,9 +325,8 @@ Use it when the format already lives in the model: a currency or unit that chang
 through a dynamic format string, a calculation group that switches between amount and percent, or a
 house format the whole model shares. Keep the explicit units (`'K'`, `'M'`, `'P'`) when the page has
 to state one scale for every visual. Which labels it reaches (variance and percent labels, the axis)
-is not documented and not rendered here: read the render. **Cards** gained it in 7.5.1 (Sep 2026),
-later than the builds the property catalog was read from, whose `dataLabels.numberFormat` values carry
-no Power BI option; the property name is not known here, so set it in Desktop and author nothing.
+is not documented: check it in the render. **Cards** gained it in 7.5.1 (Sep 2026); its property
+name is not documented, so set it in Desktop and author nothing.
 
 ## The `columnSettings` key set — write every key, always
 
@@ -481,7 +479,7 @@ Zebra BI Tables*, *Dynamic legend names in Zebra BI Charts*):
   a single value is selected; build the label as a measure (`references/dax.md` section 9).
 - **Charts legends conflict with the Charts+ render above.** Zebra documents measure-driven legend
   names on Charts from 7.8, picked from a dropdown in the legend editor; what that picker stores in
-  `legendHeaderSettings` has not been captured, and a hand-typed `[Measure]` token printed literally.
+  `legendHeaderSettings` is not known, and a hand-typed `[Measure]` token may print literally.
   Check the visual version and the render before relying on a dynamic legend; the fallback above
   still holds.
 - Cards takes legend names from a field parameter (Cards 7.2), not from a token.

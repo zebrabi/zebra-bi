@@ -213,8 +213,8 @@ carries the sign. The `=` rows' values are the model's job: compute them with th
 **Zebra's help page adds Skip and combinations** (*Apply calculations from data model in Zebra BI
 Tables*, Tables 7.5, Apr 2025): `/` skips the row from its parent totals, and the characters combine
 in any order, `-=` (invert and result) and `/=` (skip and result). Return the plain hyphen-minus `-`
-that Zebra's own DAX examples use, not a typographic dash copied from the page's table. `/` and the
-combinations are documented, not rendered here: confirm them in the render. The help page calls the
+that Zebra's own DAX examples use, not a typographic dash copied from the page's table. Confirm `/`
+and the combinations in the render before relying on them. The help page calls the
 feature a preview behind *Hierarchical calculations* (`previewSettings.calculationCorrectionFeature`),
 which the section on calculation marks below records as on by default since 7.6; recipe 1 in
 `recipes.md` binds the class with no `previewSettings` written.
@@ -239,8 +239,8 @@ row. **Tables and Tables+ only**: Charts declares no `CategoryClass` role (capab
 
 ⚠️ **Result rows depend on row order.** Zebra's *Calculations in Zebra BI Tables* page describes a
 result row as adding up the rows above it at its level. That differs from "the visual only styles
-them" above and from the calculation-marks table below, and no render here has settled which holds;
-until one does, sort a scheme in calculation order (a sort
+them" above and from the calculation-marks table below, and which holds is not confirmed, so sort
+a scheme in calculation order (a sort
 column, as in `model-layer.md`) and lock viewer sorting on it (the interaction settings section below).
 
 ### `Filters`
@@ -376,20 +376,19 @@ view and do not change the report for anyone else (Zebra's *Interaction settings
 one off is not about protecting other readers: it stops a reader from looking at a different number
 from the one the page was built to show. Cards renames the object again: **`interactions.*` on Cards,
 `interactionSettings.*` on Charts and Tables.** `show` is the section's master switch. Every property
-below is a declared bool unless marked. None is render-tested here except `viewModeGrouping`, which
-changed nothing in the authored render (`design.md`, Cards); the template corpus barely sets them (`lockedChartTypes` in 6 templates, the rest in 1 or none), so read the render.
+below is a declared bool unless marked. Their effect is not confirmed for every build (`viewModeGrouping`
+may change nothing visible; `design.md`, Cards), so check the render before relying on one.
 
 | product | properties (pane label) |
 |---|---|
 | Tables, Tables+ | `allowChartChange` (Change chart) · `allowSliderChange` (Chart slider) · `allowVarianceCalculationChange` (Toggle variance display) · `allowSortChange` (Sorting) · `allowExpandCollapseChange`, `allowExpandCollapseRowsChange`, `allowExpandCollapseColumnsChange` · `allowColumnOrderChange` · `allowColumnRenamingAndDesign` · `allowHidingAndAddingColumns` · `allowTextMeasureColumnResize` (Columns resize) · `allowInteractiveCommentBox` · `allowExcelExport` · `enableMeasureDrillThrough` · `focusModeFontZoomPercentage` (integer) · `hoverHighlightType` (`'highlighting'`, `'bold'`, `'none'`) with `hoverRowColor`, `hoverRowColorOpacity` |
-| Charts, Charts+ | `showChartSlider` · `allowVarianceCalculationChange` · `allowDifferenceHighlightChange` · `allowAxisBreakChange` · `enableStackedChartIconInViewMode` · `allowInteractiveCommentBox` · `enableMeasureDrillThrough` · `focusModeFontZoomPercentage` (integer) · `lockedChartTypes` (a JSON-list string; the templates only ever write `'[]'`, so author nothing else) |
+| Charts, Charts+ | `showChartSlider` · `allowVarianceCalculationChange` · `allowDifferenceHighlightChange` · `allowAxisBreakChange` · `enableStackedChartIconInViewMode` · `allowInteractiveCommentBox` · `enableMeasureDrillThrough` · `focusModeFontZoomPercentage` (integer) · `lockedChartTypes` (a JSON-list string; write only `'[]'`) |
 | Cards | `viewModeToolbar` (global toolbar) · `viewModeCardToolbar`, `viewModeCardToolbarFocusMode`, `viewModeCardToolbarDrillThrough` · `viewModeFocusModeToolbar` · `viewModeValueToggle` · `viewModeVarianceCalculation` · `viewModeChartSlider` · `viewModeResize` · `viewModeMoveCards` · `viewModeGrouping` (Scale groups) |
 
-There is **no viewer invert or highlight permission** in these declared lists (the builds the
-catalog was read from); do not write one.
+There is **no viewer invert or highlight permission** in these declared lists; do not write one.
 
-**By report type.** Zebra's page lists the switches without saying when to use them, so this is
-reasoning, not a measured rule:
+**By report type.** Zebra's page lists the switches without saying when to use them; start from
+these:
 
 - **A calculation scheme (P&L, cash flow) on Tables:** `allowSortChange: false`, because result rows
   add up the rows above them and a re-sorted scheme shows wrong subtotals. Keep expand and collapse on.

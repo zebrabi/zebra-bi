@@ -213,7 +213,7 @@ Charts as `references/visuals.md` describes.
 
 **A Category class measure (Tables).** It returns the row's calculation mark per row: `-` invert,
 `=` result, `/` skip, combined in any order (`-=`, `/=`), and `""` for a plain row. The patterns
-follow Zebra's *Apply calculations from data model in Zebra BI Tables*; names are synthetic.
+follow Zebra's *Apply calculations from data model in Zebra BI Tables*.
 
 ```dax
 // One level: the class lives on the scheme dimension. SELECTEDVALUE keeps it an explicit
