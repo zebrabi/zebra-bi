@@ -94,6 +94,37 @@ const TABLE_VIEW_DEFAULTS = Object.freeze({
   hiddenFromGroups: [], columnFixedWidth: 200,
 });
 
+/**
+ * The per-column variance type, written as the column-level `format` integer. Only the three codes a
+ * render has confirmed are offered: 0 plain value, 1 absolute variance (signed, red negatives), 2
+ * relative variance (signed percent). `format` is not view-scoped, so it applies in either mode.
+ */
+const VARIANCE_TYPES = Object.freeze({ value: 0, absolute: 1, relative: 2 });
+
+/**
+ * Units a `conditionalVariance` band has rendered with: P (percent points), None (value units, for
+ * an absolute column) and K (thousands, for a value column typed as a variance).
+ */
+const CONDITIONAL_VARIANCE_UNITS = ["P", "None", "K"];
+
+/**
+ * The per-column `conditionalVariance` block in the key order and with the defaults a Desktop save
+ * writes. Only the thresholds and `unit` have a confirmed effect; the colour keys are written as
+ * Desktop writes them and are not exposed, because the band's neutral colour is read from the
+ * visual-level `designSettings.neutralVarianceColor`, not from the block.
+ */
+function conditionalVarianceBlock({ lower, upper, unit }) {
+  return {
+    cvLowerThreshold: lower, cvUpperThreshold: upper, unit, style: 0,
+    positiveColor: "#7aca00", negativeColor: "#ff0000",
+    neutralVarianceColor: "#dcdcdc", neutralColor: "#404040",
+    markerColor: "#000", lineColor: "#404040", gridlineColor: "#ccc",
+  };
+}
+
+// Tables and Tables+ carry per-column bands; every other visual type is refused. Aliases count too.
+const isTablesType = (t) => /^(zebrabitables|tables)/i.test(String(t));
+
 // Table-view keys a caller may set; the rest of the set keeps its default.
 const TABLE_VIEW_PASSTHROUGH = ["decimalPlaces", "displayUnits", "border", "valueChart", "absoluteChart"];
 
@@ -122,8 +153,15 @@ const TABLE_VIEW_PASSTHROUGH = ["decimalPlaces", "displayUnits", "border", "valu
  * column level (see the comment where they are written). `valueKeys` (or `roles`, from which the
  * scenario columns and the value column's header names are derived) lets the encoder warn when the hidden columns cover every numeric
  * Values column, which leaves Tables+ with nothing to draw.
+ *
+ * `varianceType` ("value", "absolute", "relative") types a column through the column-level
+ * `format` integer (0, 1, 2). `conditionalVariance` ({lower, upper, unit}) writes the per-column
+ * band block. It exists on Tables and Tables+ only, so with a `visualType` that is not a Table the
+ * call is refused: Charts take the visual-wide `conditionalVarianceSettings` instead. A band on a
+ * column typed as a plain value draws no colour, and the band is read in the chart view only, so
+ * both cases are written with a warning naming the fix. Neither key is written unless asked for.
  */
-function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {}) {
+function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys, visualType } = {}) {
   need(Array.isArray(columns) && columns.length, "columns is required and needs at least one entry");
   need(mode === "table" || mode === "chart",
     "mode must be 'table' or 'chart'. tableView is read only when chartSettings.showAsTable is "
@@ -132,6 +170,15 @@ function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {})
   const view = mode === "table" ? "tableView" : "chartView";
   const out = {};
   const warnings = [];
+
+  const banded = columns.filter((c) => c && c.conditionalVariance !== undefined);
+  if (banded.length && visualType !== undefined) {
+    need(isTablesType(visualType),
+      `conditionalVariance was set on ${banded.map((c) => `'${c.key}'`).join(", ")} for visual type `
+      + `'${visualType}'. The per-column band exists on Tables and Tables+ only, and nothing was `
+      + `written. On a Chart, set the visual-wide conditionalVarianceSettings together with `
+      + `designSettings.style 4D instead.`);
+  }
 
   for (const c of columns) {
     need(c && c.key, "every column needs a key: a scenario role or a measure name");
@@ -155,6 +202,35 @@ function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {})
     for (const k of ["invert", "scaleGroup", "format", "useMeasureName", "suppressOthers",
                      "pbiFormatString"]) {
       if (k in c) col[k] = c[k];
+    }
+    if (c.varianceType !== undefined) {
+      need(Object.hasOwn(VARIANCE_TYPES, c.varianceType),
+        `Column '${c.key}': varianceType must be one of ${Object.keys(VARIANCE_TYPES).join(", ")}.`);
+      const code = VARIANCE_TYPES[c.varianceType];
+      need(!("format" in c) || c.format === code,
+        `Column '${c.key}': varianceType '${c.varianceType}' writes format ${code}, but format `
+        + `${c.format} was also given. Pass one of the two.`);
+      col.format = code;
+    }
+    if (c.conditionalVariance !== undefined) {
+      const b = c.conditionalVariance;
+      need(b && typeof b === "object" && Number.isFinite(b.lower) && Number.isFinite(b.upper),
+        `Column '${c.key}': conditionalVariance needs numeric lower and upper thresholds. The band `
+        + `is the signed range [lower, upper]: write a negative lower bound for a symmetric tolerance.`);
+      need(b.lower <= b.upper,
+        `Column '${c.key}': conditionalVariance lower (${b.lower}) is above upper (${b.upper}).`);
+      need(CONDITIONAL_VARIANCE_UNITS.includes(b.unit),
+        `Column '${c.key}': conditionalVariance unit must be one of ${CONDITIONAL_VARIANCE_UNITS.join(", ")}: `
+        + `P for a percent column, None for an absolute one in value units, K for thousands.`);
+      col.conditionalVariance = conditionalVarianceBlock(b);
+      if (col.format === 0) {
+        warnings.push(`Column '${c.key}': conditionalVariance on a column typed as a plain value `
+          + `draws no colour. Set varianceType 'absolute' or 'relative' on it.`);
+      }
+      if (mode === "table") {
+        warnings.push(`Column '${c.key}': conditionalVariance is read in the chart view only, so `
+          + `in table mode it draws no colour. Use mode 'chart' with chartSettings.showAsTable false.`);
+      }
     }
     // `hidden` is written inside the view object only (`<view>.hidden`): a column-level `hidden`
     // does not hide the column, including under a licence. `hiddenFromGroups` is also kept at
@@ -226,7 +302,9 @@ function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {})
   }
 
   return emit("chartSettings.columnSettings", out, {
-    companion: `chartSettings.showAsTable must be ${mode === "table"} for ${view} to be read.`,
+    companion: `chartSettings.showAsTable must be ${mode === "table"} for ${view} to be read.`
+      + (banded.length ? " A conditionalVariance band takes its neutral colour from the visual-level "
+        + "designSettings.neutralVarianceColor, not from the block." : ""),
     ...(warnings.length ? { warnings } : {}),
   });
 }
@@ -1001,6 +1079,7 @@ const COMPUTED_ROWS_SORT_FIX = "Sort by the category's own order instead: set so
 
 module.exports = {
   computedRowsSortedByValue, COMPUTED_ROWS_SORT_FIX,
+  VARIANCE_TYPES, CONDITIONAL_VARIANCE_UNITS,
   encodeTableColumns, encodeTableCalculations, encodeAddedFormulas, encodeAnnotations,
   planCardInvert, encodeCardInvert, encodeDataValueList, encodeStorageConfig, siteIdFromDriveId,
   encodeHighlights, encodeCagrArrows, encodeCategoryScenarios,

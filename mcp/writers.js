@@ -423,8 +423,9 @@ function applyEncoders(spec, objects, seen, warnings, companions, visualType = "
     // The bindings go along as `roles` too, as for tableCalculations, so the encoder can tell when
     // the hidden columns cover every numeric Values column. Roles or valueKeys the caller passes win.
     const roles = visualType.startsWith("ZebraBITables") && spec.bindings ? spec.bindings : undefined;
+    // The visual type goes last so the encoder refuses a per-column band on a visual that has none.
     put(enc.encodeTableColumns({ legalKeys: legalColumnKeys, ...(roles ? { roles } : {}),
-      ...spec.tableColumns }), "tableColumns");
+      ...spec.tableColumns, ...(visualType ? { visualType } : {}) }), "tableColumns");
   }
   if (spec.addedFormulas) put(enc.encodeAddedFormulas(spec.addedFormulas), "addedFormulas");
   // Highlights go BEFORE annotations so a comment can hang on one by the caller's own key: the

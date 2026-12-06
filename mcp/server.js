@@ -416,7 +416,8 @@ const ENCODERS = {
   encode_table_columns: {
     fn: enc.encodeTableColumns,
     description: "Encode per-column settings for a Zebra Table: order, formatting, in-cell "
-      + "charts, visibility. Emits the complete key set, because omitting one renders the cells "
+      + "charts, visibility, the variance type (value, absolute or relative variance) and a "
+      + "conditional-variance band. Emits the complete key set, because omitting one renders the cells "
       + "solid black rather than falling back to a default. In table mode that is the full Desktop "
       + "tableView key set, without which Tables+ draws an empty table. A column's width is not set "
       + "here: use the category width setting.",
@@ -444,6 +445,19 @@ const ENCODERS = {
               + "reads it. Hiding every numeric Values column blanks the visual." },
             hideFromGroups: { type: "array", items: {}, description: "Written as hiddenFromGroups "
               + "at column level and inside the view object. Keep the group values' own types." },
+            varianceType: { type: "string", enum: Object.keys(enc.VARIANCE_TYPES), description:
+              "How the column draws, written as its format code: value 0, absolute 1 (signed "
+              + "absolute variance, red negatives), relative 2 (signed percent). Typing a measure "
+              + "as a variance needs a second measure bound to Values. Unset leaves the visual's own." },
+            conditionalVariance: { type: "object", description: "Tables and Tables+ only, refused "
+              + "for any other visualType. A per-column band: values inside the signed range "
+              + "[lower, upper] draw in the neutral colour, which comes from the visual-level "
+              + "designSettings.neutralVarianceColor. Needs varianceType absolute or relative and "
+              + "mode 'chart'.",
+              properties: { lower: { type: "number" }, upper: { type: "number" },
+                unit: { type: "string", enum: enc.CONDITIONAL_VARIANCE_UNITS,
+                  description: "P for a percent column, None for value units, K for thousands." } },
+              required: ["lower", "upper", "unit"] },
           },
           required: ["key"],
         } },
@@ -459,6 +473,9 @@ const ENCODERS = {
         valueKeys: { type: "array", items: { type: "string" },
           description: "Optional. The keys of the numeric Values columns (scenario roles or measure "
             + "names), for the same warning when roles do not name them." },
+        visualType: { type: "string", description: "Optional. The visual this blob is for, as a "
+            + "GUID or an alias ('tables', 'tables+', 'charts'). conditionalVariance is refused "
+            + "when it is not a Table." },
       },
       required: ["columns", "mode"],
     },
@@ -719,8 +736,8 @@ const VISUAL_SPEC_SCHEMA = {
       + "automatically when both are in one spec. Omit it to draw the defaults of the bound roles.",
       properties: { comparisons: { type: "array", items: { type: "string" } } } },
     tableColumns: { type: "object", description: "Routes to encode_table_columns: per-column "
-      + "order, formatting, in-cell charts and visibility. Needs mode ('table' or 'chart') and "
-      + "columns[]. This blob is 45.0% of all author-chosen bytes in real files." },
+      + "order, formatting, in-cell charts, visibility, varianceType and conditionalVariance. Needs "
+      + "mode ('table' or 'chart') and columns[]. This blob is 45.0% of all author-chosen bytes in real files." },
     addedFormulas: { type: "object", description: "Routes to encode_added_formulas: computed rows "
       + "in the report layer, no DAX. Returns its grand-total exclusion blob alongside." },
     annotations: { type: "object", description: "Routes to encode_annotations: the comment layer, "
