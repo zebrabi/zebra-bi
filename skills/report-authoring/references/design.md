@@ -565,10 +565,9 @@ bars — the rows are all there and the visual is unreadable. Zebra BI's own tem
 exists — never for making unbounded content fit.
 
 **One rhythm per report.** The ladder picks a height for one table. A report needs one answer for
-all of them, or tables on neighbouring pages look as if they use different fonts. On an 11-page
-report built with this ladder, Stretch and Font sized x1.5 gave every table a different row pitch,
-and the pages read as mixed font sizes although the font setting was the same. What fixed it
-(render, every page on a cold open):
+all of them, or tables on neighbouring pages look as if they use different fonts. Across a report
+built with this ladder, Stretch and Font sized x1.5 can give every table a different row pitch, and
+the pages then read as mixed font sizes although the font setting is the same. To keep one rhythm:
 - Zebra `fontSize` values render as pixels, while textboxes and Power BI's own visuals use points.
   Pick one Zebra text size for the report, 15 px (about 11 pt) or more, and write it on every
   Tables+ and Charts+ text role: `dataLabelSettings.fontSize`, `groupTitleSettings.fontSize`,

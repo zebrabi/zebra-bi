@@ -394,7 +394,7 @@ certified Table authored against the mechanism-2 GUID and one against the mechan
 live and unlocked**, with no "Feature Limit Reached" and no grey box. With `CustomVisuals/` deleted,
 every `CustomVisual` resource package stripped and `publicCustomVisuals` set to the three AppSource
 GUIDs, that Table authored with no licence key **renders a complete IBCS variance table** — PY
-column, AC bars, ΔPY, ΔPY%. The result covers that Table only. Tables+ and Charts+ with no licence
+column, AC bars, ΔPY, ΔPY%. That holds for the certified Table only. Tables+ and Charts+ with no licence
 render in Free mode, which is limited: a Tables+ with three scenario measures and a measure in
 `Filters` shows "Feature Limit Reached" instead of the table, and `chartSettings.invert` applies
 only when licensed. Read a Free render as evidence about numbers and layout, not about every setting.
