@@ -419,9 +419,8 @@ collapses the year axis to a single bar.
 *Built end to end from a flat spreadsheet with no human Desktop step.
 Use when someone hands you one flat table and asks for "an executive report".*
 
-**Canvas 1280×720, on the design.md §8 grid: everything from x=0 to 1280, 8 px gutters** — Cards
-need at least w=1272 for 5 across. (The page was rendered at x=4, w=1272 with a 24 px gutter between
-the tables; these numbers move it onto the grid and have not been rendered since.)
+**Canvas 1280×720, on the design.md §8 grid: everything from x=0 to 1280, 8 px gutters.** Cards
+need at least w=1272 for 5 across.
 (The title moved from `y=16 h=40` to `y=8 h=56` when the textbox-height rule was established — 40px
 clipped a 22pt title, and the taller box has to start higher to clear the Cards row at y=68.)
 

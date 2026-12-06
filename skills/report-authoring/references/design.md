@@ -346,7 +346,7 @@ the visual:
 | Visual title (`titleSettings.fontSize`) | 16, what Zebra BI's own templates write | |
 | Data labels, group titles, comments | 15, one size on every Tables+ and Charts+ (§15.1) | |
 | Slicer text | | 10 |
-| Card values | 21 to 27 (16 to 20 pt) | |
+| Card values | | 16 to 20, as Zebra BI's own pages show them |
 
 Nothing a reader has to read goes below 13 px or 10 pt; that floor comes from Zebra BI's own pages.
 Microsoft gives no desktop minimum, only no font under 9 pt in the phone layout (Best practices for
