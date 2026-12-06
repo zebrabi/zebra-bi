@@ -38,7 +38,7 @@ Add the Zebra BI visuals you use to `publicCustomVisuals`. When wrong, Desktop s
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/report/3.0.0/schema.json",
   "themeCollection": {
     "baseTheme": {
-      "name": "CY24SU08",
+      "name": "CY23SU08",
       "reportVersionAtImport": { "visual": "2.11.0", "page": "2.1.0", "report": "3.0.0" },
       "type": "SharedResources"
     }

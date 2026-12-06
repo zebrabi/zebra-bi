@@ -93,7 +93,8 @@ silently when the deepest path passes about 260 characters, and embedded custom 
    ```dax
    AC = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "AC")
    PL = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "PL")
-   PY = CALCULATE([AC], DATEADD('Calendar'[Date], -1, YEAR))
+   PY = CALCULATE([AC], DATEADD('Calendar'[Date], -1, YEAR))   // data ends mid-period? model-layer.md: PY over-reaches
+   // PY a Scenario value instead? PY = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "PY"), never CALCULATE([AC], …)
    ```
    **On an existing model you may write these yourself** (`references/model-layer.md`: measures, a
    calendar and relationships are agent-authorable). Run **`references/preflight.md`** before you launch — it covers
@@ -330,10 +331,8 @@ on *All* it bridges every year at once, so the two ends are multi-year totals no
 - **Deviation from plan** → keep the plan, and put it on a **structural** axis — department, product,
   channel — where a bridge from plan to actual is exactly the right picture.
 
-☠️ **`chartType` will not rescue the wrong choice.** All six values the shipped templates use —
-`0D 1D 2D 3D 4D 7D` — rendered the *identical* bridge when a comparison was bound: six arms, same
-bindings, pixel-identical. Whatever selects the chart form with `Plan` bound, this property is not
-it. Choose the binding, not the chart type.
+☠️ **`chartType` will not rescue the wrong choice.** With `Plan` bound, all six values
+(`0D 1D 2D 3D 4D 7D`) rendered the identical bridge. Choose the binding, not the chart type.
 
 **Every card scales its own chart, so the charts across a KPI row are NOT comparable** — a card at
 36K and a card at 1M render the same bar height, while a row of tiles *reads* as a comparison. Cards'
@@ -358,14 +357,13 @@ it only where each tile is read on its own; the scale rules are in `references/d
 
 **A series per tile is small multiples, not Cards.** Cards answer *one number and its variance per
 member*. The moment you want a **series** inside each tile you are asking for Charts small multiples
-(`Group` = the dimension, `Category` = the time axis, `multipleLayout.layoutType` = `Auto`/`Rows`/
+(`Group` = the dimension, `Category` = the time axis, `multipleLayout.layoutType` = `Rows`/
 `LargestFirst`). Binding `Category` on a **Cards** visual is legal and does draw a per-point chart in
 every card — but it is a different, much taller animal, and the KPI-row geometry does not cover it.
 
-**And do not assume the fix is height.** The ≈264px figure is for `Values` + `PreviousYear` with
-**no** `Category`; for the Category-bound shape, read the height off the render — Zebra BI's own
-templates ship Category-bound Cards as short as **118px** with no scrollbar. So if one of yours
-scrolls, reach for the shape first, not the container.
+**And do not assume the fix is height.** With no `Category`, a card on the default grid is square,
+width / `cardsInRow`; Zebra BI's own templates ship Category-bound Cards at **118px** with no scrollbar.
+So if one of yours scrolls, reach for the shape first, not the container.
 
 **Top N is a first-class choice, not a formatting afterthought.** **17 of the 20 shipped templates
 use it, across 123 visuals.** Any category with more members than the box can show — a vessel list, a
@@ -1029,8 +1027,8 @@ Three things from it that change how you author:
 - **Text properties take measure tokens**, on the same `Filters`-role gate static text uses:
   `titleSettings.text = 'Revenue [Selected Year]'`, and `legendHeaderSettings.<scenario>` too —
   the answer to hand-written ΔPL labels.
-- **Card size comes from `grid.cardsInRow` and the container height** (≈264px with `Values` +
-  `PreviousYear`), not from `globalCardSize`. That blob is what Zebra BI writes into its own files,
+- **Card size comes from `grid.cardsInRow` and the container width** (square cards, ≈264px at
+  five across), not from `globalCardSize`. That blob is what Zebra BI writes into its own files,
   and it carries per-card entries keyed by content hashes an agent cannot compute; an authored one
   with an empty `cards{}` is accepted and changes nothing, so it is not an authoring lever.
 - **`legendHeaderSettings` is not an opaque bag.** It is the

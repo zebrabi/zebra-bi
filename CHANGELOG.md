@@ -133,6 +133,17 @@ though they shipped would misrepresent what anyone could have installed.
 - The authoring skill tells the agent to create a project from flat files with `write_project` and to write
   no project file, model or `DATATABLE` by hand. The hand-written forms in `project-files.md`,
   `model-layer.md` and `preflight.md` stay, for reading, repairing or extending an existing project.
+- The authoring skill's number guidance: a blank comparison on a Tables+ row still draws a variance equal
+  to AC; share-of-total, benchmark-grain, additive-bridge and one-time-basis rules; `dataLabelSettings.units`
+  values; a scenario-valued PY. `project-files.md` shows base theme `CY23SU08`; `showAsTable` reads 0/1/2.
+- Authoring skill corrections: a Tables+ row where every bound measure is 0 is not drawn; Cards on the
+  default grid are square, so a row's height follows its width and `cardsInRow`; Cards ignore the
+  measure's format string and `dataLabels.decimalPlaces` ('P' is the format lever); small-multiple
+  `layoutType` 'Auto' draws the same grid as 'Rows'; with `CategoryClass` bound the visual computes `=`
+  parent rows, and an `=` row with no children and no value is not drawn; the step-3 PY form points to
+  the mid-period over-reach note; the edge % with only `Values` bound is last point against previous
+  point; Tables+ units 'Auto' prints a total like 3.2K beside rows like 640.0, so set the unit; and
+  `columnFixedWidth` does not change a column's width (the category width does).
 - New tool `write_measures`: add measures to an existing TMDL model. The caller gives the DAX; the
   tool lays out the TMDL, requires a `formatString` (a date format for a measure that returns a
   date), refuses a name already used in the table or by a measure anywhere in the model, checks

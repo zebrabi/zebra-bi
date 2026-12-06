@@ -119,11 +119,22 @@ All measured. None of it is intuitive, and every one changes a rendered number.
 | `MAX('Calendar'[MONTH])` on month **names** | `"September"` | alphabetical, not latest — aggregate the month **number** |
 | keyword and identifier **casing** | case-insensitive | `evaluate row(… OPPORTUNITIES[value])` runs. Casing is style, not syntax |
 
-☠️ **Return `BLANK()`, not `0`, for a scenario with no data.** A zero draws a bar and a 0% variance;
-a blank is omitted. `CALCULATE(SUM(…), Status="NoSuch")` is already blank — adding `+ 0` or
-`COALESCE(…, 0)` is what breaks it.
+☠️ **Return `BLANK()`, not `0`, for a scenario with no data.** A zero is data to the visual: it enters
+every variance as a real reference. On Tables+ a row where every bound measure is 0 is not drawn at
+all; one zero beside a non-zero value may drop the row too, so check it in the render.
+`CALCULATE(SUM(…), Status="NoSuch")` is already blank — adding `+ 0` or `COALESCE(…, 0)` is what
+breaks it.
 
-## 6. The four measured wrong-number traps
+☠️ **A blank reference still gets a variance on Tables+.** On a row whose `FC` or `PL` is blank
+(check it with `EVALUATE`), Tables+ leaves the reference cell empty and draws ΔFC or ΔPL as AC − 0:
+the whole actual as the variance, a full-length bar in the actual's own sign (green on a positive
+row with no invert). This holds with Forecast or Plan bound, licensed or in Free mode.
+`chartSettings.suppressNulls: true` may not change it; do not rely on it. When a comparison exists for only some rows, give those rows a visual of
+their own (or filter the others out). If the missing reference exists in the source, load it; never
+fill it with 0 or with the actual. Then check each variance cell against its reference in the
+render.
+
+## 6. The six measured wrong-number traps
 
 Each proved with a control — a naive and a correct form computing the *same* quantity, so a
 difference is the trap and agreement refutes it.
@@ -149,6 +160,27 @@ difference is the trap and agreement refutes it.
    advantage summed to **2.16 against a real maximum of 1.05**, and the benchmark row counted the
    same value ten times to **4.11**. Top N on a rate needs the measure recomputed over the Others
    set, not aggregated across it. If you cannot do that, **do not put a rate behind Top N.**
+
+   The same fault on a chart: a **bridge adds its steps**, so a ratio bound to a Charts waterfall
+   makes both end totals sums of ratios — `references/design.md` §2.
+5. **A share-of-total denominator clears the axis, not the fact table.**
+   `DIVIDE([x], CALCULATE([x], REMOVEFILTERS(Fact)))` also clears every filter that reaches `Fact`
+   through a relationship, so a slicer on a dimension stops applying to the denominator, and the
+   shares no longer sum to 100%. Clear what the visual
+   groups by instead: the axis column **and the column it is sorted by**, because Zebra sends both
+   in its query, and the parent level on a hierarchy (`references/model-layer.md`):
+   `CALCULATE([x], REMOVEFILTERS(Fact[Band], Fact[Band order]))`. Clearing the axis column alone
+   leaves the sort column filtered, and every row then reads 100%. Check with a slicer set, querying
+   the shape Zebra sends (`references/verify-loop.md`): the shares sum to 100%, and no row reads
+   100% unless it is the only row.
+6. **A selection-wide benchmark must be computed at the member's grain.** The benchmark is the same
+   measure over the whole selection (the `ALLSELECTED` pattern in `SKILL.md` 4b), so its denominator
+   counts whatever the measure counts. On a fact at team-match grain, a rate divided by
+   `DISTINCTCOUNT(Fact[MatchID])` gives the league per **match** (about 4.2 cards, both teams' cards)
+   while each team sits near 2.1 per **team-match**, so every member draws green against a bar none of
+   them can reach (or, on points, every member red). Divide by the rows at member grain
+   (`COUNTROWS(Fact)` here) instead. **Check: for a rate
+   or an average, the benchmark must fall inside the range of the members' values.**
 
 ☠️ **A variance % against a NEGATIVE base flips sign.** Measured twice independently:
 

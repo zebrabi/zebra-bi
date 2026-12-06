@@ -115,8 +115,8 @@ V.zebraTables({
 });
 ```
 
-**Why it works:** `CategoryClass` gives `+/−/=` and subtotals free. `Group` gives the three period
-columns. `hiddenFromGroups` gives AC-here/FC-there. `addedFormulas` gives ratio rows with no model
+**Why it works:** `CategoryClass` gives `+/−/=`, and the visual computes each `=` parent row from
+the rows above it. `Group` gives the three period columns. `hiddenFromGroups` gives AC-here/FC-there. `addedFormulas` gives ratio rows with no model
 change. Exclude non-P&L rows with a page filter (`Cash BOP`/`Cash EOP` double-count otherwise).
 
 **A computed row is summed into the grand total unless you also exclude it.** The total renders in
@@ -220,7 +220,7 @@ constant** — see the slicer table in `SKILL.md`.
 
 ```js
 V.zebraCards({
-  name: 'Kpis', x: 0, y: 72, w: 1280, h: 264,   // HEIGHT IS THE SIZING LEVER - see below
+  name: 'Kpis', x: 0, y: 72, w: 1280, h: 264,   // must hold one square card: w / cardsInRow + 10 - see below
   category: [P.projCol('Accounts', 'Account')],
   group:    [P.projCol('Regions', 'Region')],   // WITHOUT Group -> exactly ONE card, full width
   // `display` sets displayName — on a Card the field name IS the card title. Without it a
@@ -237,18 +237,18 @@ V.zebraCards({
 });
 ```
 
-**Sizing.** `cardsInRow` sets cards-per-row and is the only reliable lever;
-everything else comes from the **container**, because the card auto-sizes to its content. With
-`Values` + `PreviousYear` bound a card needs **≈264px of height** — a shorter container gives the
-vertical scrollbar people keep trying to fix with `globalCardSize`, which does nothing. Width from
-those templates: **5 across wants w≈1272** (1232 wraps the fifth). And **give the visual no
+**Sizing.** `cardsInRow` sets cards-per-row and is the only reliable lever. With no `Category`,
+each card on the default grid is drawn **square**, the container width divided by `cardsInRow`, with or without a
+comparison bound (with none, the number sits centred in the square), so the row needs a height of
+about **width / `cardsInRow` + 10 px**, plus 44 px for the footer in Free mode: **≈264px** for five
+across at 1272. A shorter container gives the vertical scrollbar people keep trying to fix with
+`globalCardSize`, which does nothing. Width from those templates: **5 across wants w≈1272** (1232 wraps the fifth). And **give the visual no
 `titleSettings`** — a title steals the room the cards need; Zebra BI's own 5-across has none.
 
-> **≈264px is for THIS role set — `Group` + `Values` + `PreviousYear`, with no `Category`.** Add a
-> `Category` and every card gains a per-point chart. Read the height for that shape off the render,
-> and it is **not simply taller**: Zebra BI's own templates ship Category-bound Cards at **118px**
-> without a scrollbar. So do not read 264 as a floor that rises — if a Cards row scrolls, the
-> question is whether it should have been Cards at all. When what you want inside each tile is a
+> **≈264px is the five-across case of that rule, not a floor for a role set.** Add a
+> `Category` and every card gains a per-point chart. Read the height for that shape off the render:
+> Zebra BI's own templates ship Category-bound Cards at **118px** without a scrollbar. So if a Cards
+> row scrolls, the question is whether it should have been Cards at all. When what you want inside each tile is a
 > *series* rather than one number and its variance, the answer is **Charts small multiples** —
 > recipe 2 above.
 
@@ -307,7 +307,7 @@ returned a property name nobody would have guessed. Probing would not have found
 
 > **But do NOT respond to that by leaving it unset — that is what causes the scrollbar.** A
 > Cards row with **6** `Group` members, `Values`+`Plan`, 1248×264 and **no `cardsInRow`**
-> lays out **4 per row → 2 rows → ~528px of content in a 264px box → vertical scrollbar**, with two
+> lays out **4 per row → 2 rows of square cards in a 264px box → vertical scrollbar**, with two
 > members unreachable. Setting `cardsInRow: 6D` puts all six in one row and the scrollbar goes.
 > **Count the members and set it.** If you genuinely cannot know the count before the render, give the
 > container height for two rows and narrow it afterwards — do not leave the lever unset.

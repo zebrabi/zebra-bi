@@ -89,6 +89,13 @@ vertical (accounts top to bottom) because accounts are structure. Anything else 
 is wrong: a plain trend is not a waterfall, and Zebra's default chart type is the waterfall, so an
 unforced default on a monthly comparison must be checked against the message before it ships.
 
+☠️ **A bridge adds its steps, so bind only an additive measure** — a sum or a row count (a distinct
+count does not add across categories). An average, a rate or a ratio with a comparison bound makes
+both end totals sums of averages, and the chart still looks finished: five band averages of about
+49.5 bridge from a total near 247 to one near 249. `chartType` does not reliably fix it: with PY on a
+time axis, `chartType: 3D` (Variance) may draw AC columns instead, and with Plan bound the type does
+not help (below), so show a non-additive measure against plan in a table.
+
 **Stacked columns and bars** have two hard gates: every value must have the same sign, and more than
 about five parts only works when the parts barely vary. Put the part that matters most on the
 baseline, because only that segment sits on a common scale — the others float and cannot be
@@ -119,7 +126,8 @@ draws is decided first by the binding**, and one controlled render found six cha
 the same bridge with a plan bound — so choose the binding for the message, set the type, and read the
 render before you trust the type did anything. Orientation is `chartSettings.showVerticalCharts`, not
 the type. The difference highlight (`differenceHighlightSettings.show`) is on by default and draws
-the change between the first and last point as the biggest number on the chart — turn it off whenever
+the change between the first and last point as the biggest number on the chart (a small-multiple
+panel's edge figure is the last point's change, §5) — turn it off whenever
 the endpoints are not comparable, above all when the last period is partial.
 
 ## 3. When a table wins, and how to build it (Tables)
@@ -170,6 +178,11 @@ shows without scrolling, and never fewer than the members the message names.
 **Digits.** A table cell carries at most four digits; choose the unit (k, M) so that it does, keep
 the same decimals down a column, and put the unit in the title, not on every cell.
 
+**One time basis per table.** Every value column in one table reads the same window. An all-periods
+measure beside a like-for-like or period-pinned one leaves a blank wherever a member has no rows in
+the narrower window — it reads as a broken visual and quietly falsifies an *"every product"* title.
+Name the window in the title.
+
 ## 4. KPI rows (Cards)
 
 A KPI row answers *how big, and against what?* for a handful of headline measures — five or six
@@ -187,10 +200,11 @@ filters the rest of the page, so it goes at the top under the header band.
 - **The variance is the tile's job.** Bind the comparison; a bare number in a tile is decoration. Invert
   the colouring for costs and other measures where down is good (`card.cardDefaultInvert`, or per
   card).
-- **Height follows content.** A tile with a value and one comparison and no chart sits around 120–130
-  px; with an in-card chart around 200; with comments around 270 or more. Set `grid.cardsInRow` to the
-  member count so the row does not wrap, and read the render — a scrollbar on a Cards row is a
-  *shape* problem (a `Category` bound, a missing `cardsInRow`) before it is a height problem.
+- **Height follows width.** With no `Category`, each tile on the default grid is drawn square, about
+  the container width / `cardsInRow`, with or without a comparison, so the row needs that height plus about 10 px
+  (≈264 for five across at 1272). A shorter tile needs another `grid.layoutPreset`
+  (`references/recipes.md` §5). Set `grid.cardsInRow` to the member count so the row does not wrap,
+  and read the render — a scrollbar on a Cards row is a *shape* problem (a `Category` bound, a missing `cardsInRow`) before it is a height problem.
 - **No title on the Cards visual** — it steals card room; the field name is the card title and the
   page title carries the context.
 - **Twelve KPIs is a table.** Beyond six or seven headline measures the row stops being scannable
@@ -210,16 +224,17 @@ is *the shape per member*: the same trend for every region, every product's AC a
 - **Count.** Up to eight or nine panels read at a glance; beyond that use Top N on the panels
   (`multipleLayout.showTopNChartsOptions` with `topNChartsToKeep` and a named *Others* panel), and
   beyond about twenty-five panels always. Charts' Top N thins panels, not the category axis.
-- **Grid.** Zebra lays the grid out (`multipleLayout.layoutType` `Auto` or `Rows`); the vendor's own
-  containers are full width and about 2:1, with panels as wide strips and a floor of roughly 160–175
+- **Grid.** Zebra lays the grid out (`multipleLayout.layoutType` `Rows`; `Auto` draws the same grid
+  and does not even out uneven panel rows, which come from one member's range: split that member out
+  or give it the larger panel below); the vendor's own containers are full width and about 2:1, with panels as wide strips and a floor of roughly 160–175
   px per panel (`chartSettings.minChartHeight`). `LargestFirst` gives the dominant member a bigger
   panel — which is the right answer when one member dwarfs the others: **enlarge its panel, never give
   it its own scale.** Order the panels so the ones the reader should compare are neighbours — by
   size, or by the change the page is about — not alphabetically.
 - **Labels.** Gridlines are allowed here, because the panels are too small for every value to carry a
   label; label the last point and the extremes. The percentage floating at a panel's right edge is
-  the change at the **last point**, not the panel total — with a partial trailing month it is a
-  calendar artefact and the most prominent number on the page, so turn the difference highlight off.
+  the change at the **last point**, not the panel total (with only `Values` bound, the last point
+  against the one before it) — with a partial trailing month it is a calendar artefact and the most prominent number on the page, so turn the difference highlight off.
 - **Not a card.** A series per tile is small multiples. Cards are for one number and its variance.
 
 ## 6. Scale integrity
@@ -297,10 +312,10 @@ use; start from them and change them only for a reason you can name.
 | Page title (textbox) | x 0–10, y 0, w 330–800, **h 55** | one line; report name and entity only, never a value from the data |
 | Slicer | h 46 with the header **off**, **≥ 52** with it on (64 comfortable), w 90–190 | dropdown, 10 pt; two to four per page, never more than five. The header shows unless you turn it off |
 | First content visual | **y 64–74** | 106–124 only when there is a second header row |
-| KPI row (Cards) | x 0, y 64, w 1272–1280, h ~130 without charts / ~200 with | 5–6 tiles, `cardsInRow` = the count, no title |
+| KPI row (Cards) | x 0, y 64, w 1272–1280, h ≈ w / tiles + 10 (≈264 for 5) on the default grid | 5–6 tiles, `cardsInRow` = the count, no title |
 | One big visual (chart or table) | x 0–10, y 64–74, w 1270–1280, h to the bottom edge (≈650) | the vendor's modal page: one Zebra visual, title, slicers |
 | Table + chart side by side | table left ≈57% (w ~740), chart right ≈43% (w ~530), both to the bottom | zero or 8–11 px gutter; 50/50 when neither leads |
-| Visual under a KPI row | y ≈ 265–270, w 1280, h to the bottom (≈450) | |
+| Visual under a KPI row | y = the row's y + h (≈ 330 under five across), w 1280, h to the bottom (≈390) | |
 | Stand-alone half-page chart | ≈ 590 × 320 | aspect around 2:1; one series |
 | Small-multiples container | full width, ≈ 1270 × 590–650, aspect ≈ 2:1 | panels are wide strips, not squares; `minChartHeight` ≈ 160–175 |
 | KPI side column (Cards, rows layout) | x 0, w 212–353, full height | dense scorecards |
@@ -349,6 +364,14 @@ evidence — a highlighted value, a difference marker, a comment anchored to the
 with numbers and no highlighted element is a statistic, not a report; if you cannot write the
 sentence, the page has no message yet and is a lookup table — label it as one rather than dress it up.
 
+⚠️ **A total-level token in the title of a Category-bound Charts+ can resolve per category.** A
+key-message measure in a Charts+ title, `Category` = cost centre, can render one cost centre's figures
+(*"1 of 1 over plan"*) while `EVALUATE` at the page total returns the total (*"6 of 6"*). Wrap
+the measure's inputs in `CALCULATE(…, ALLSELECTED(<category column>))` to show the total;
+a category column that is sorted by another column needs that column cleared too
+(`references/model-layer.md`). It may not happen on every build. A period label hides it, because it is the same in every
+category, so check a total-level token in the render, not only with `EVALUATE`.
+
 **Comments** are numbered, anchored to the element they explain, few (two or three per page), and
 never restate a number the visual already shows. A caveat that matters — a partial month, a
 non-comparable set — belongs in the *encoding* (neutral colouring, a split visual, the difference
@@ -361,6 +384,9 @@ where the date comes from the data.
 
 - **Three digits in a chart label, four in a table cell.** Choose the unit — k, M, bn — so that
   holds, once per visual, and name it in the title. Never mix units on one axis or in one column.
+  Zebra's default units (`Auto`) pick a unit value by value, so on a table whose rows and totals
+  differ by an order of magnitude set one unit for the whole table with `dataLabelSettings.units`
+  (`references/formatting.md`), chosen so the four-digit rule still holds.
 - **Same decimals down a column and across a KPI row**; zero or one decimal for amounts, one for
   percentages unless the differences are in the second decimal. Two *effective* digits — the first two
   that vary across the numbers being compared — are what a reader can hold; 3.8M, never 3,848,306.

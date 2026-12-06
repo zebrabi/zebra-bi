@@ -526,7 +526,8 @@ Three rules that make it hold together:
 
 Bind the scheme rows to `Category` from a small `PnL` table (`Node`, `NodeKey`, `Category Class`,
 a `Sort` column) and the class to `CategoryClass` — `references/visuals.md` has the value domain —
-and the statement draws itself.
+and the statement draws itself. With `CategoryClass` bound the visual computes the `=` parent rows itself
+(`references/visuals.md`), so check its result rows against `Node AC`.
 
 ## Measure conventions — follow the house style
 

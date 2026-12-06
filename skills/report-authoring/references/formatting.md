@@ -173,7 +173,7 @@ the settings apply and falls back to the scenario name `AC` when they do not.
 
 ```js
 // Charts — small multiples
-multipleLayout:  { layoutType: word('Rows'),           // or 'Auto' — Zebra picks the grid
+multipleLayout:  { layoutType: word('Rows'),           // 'Auto' draws the same grid
                    showMultiplesGrid: bool(true),
                    gridlineStyle: num(1), multiplesAxisLabelsOptions: num(3), sort: num(0),
                    // Top N PANELS (needs a Group). 0 Off / 1 Items / 2 Percentage; the count is a
@@ -229,9 +229,30 @@ titleSettings:   { show: bool(true), text: word('Net sales by month · [Period l
                    fontSize: num(12), alignment: word('left'), wrapLongTitle: bool(false) }
 // labelDisplayUnits is a NATIVE Power BI property (native visuals, columnFormatting, totals), not a
 // Zebra one: 0 Auto · 1 None · 1000 Thousands · 1000000 Millions, D-suffixed. Zebra visuals take
-// their units from the model's formatString and from the units keys in their own blobs.
+// their display unit from their own units keys, below, not from the native property.
 
 // Tables
+// dataLabelSettings.units -- a WORD enum. Declared values: Auto · None · K (thousands) ·
+// M (millions) · G (billions) · P (percent) · PowerBI. The notes below are for Tables and
+// Tables+; on Charts, check them in the render; Cards take dataLabels.numberFormat instead.
+//   'Auto'    the default. Picks a unit VALUE BY VALUE, so one column reads 37M beside 517K and a
+//             total row reads 3K beside rows of 640 and 930: subtotals stop adding on screen.
+//             Set the unit explicitly.
+//   'None'    raw values (3,080 and 2,730 in that table). A ratio row whose percent format came
+//             from a dynamic format string can print 0.0 (Tables).
+//   'K' 'M' 'G'  one fixed scale for every cell ('G' prints 516.4bn on Tables+). On a Tables+
+//             whose Values[0] is a percent, 'G' can print every cell 0.0 where 'Auto' prints
+//             26.1%: do not put a scale unit on a visual whose first measure is a percent.
+//   'PowerBI' applies the measure's format string, dynamic formatStringDefinition included, so one
+//             column can carry % rows and number rows (-1.63% beside #,0.0) on Tables. On
+//             Tables+ it may not apply the format (7.0 from a +0;-0;0 format, neither sign nor
+//             decimals), and with a #,0.0 measure it can print the same as 'None': read the
+//             render before relying on it there.
+//   'P'       percent. On a measure already formatted as a percent it scales twice.
+// A locked Tables+ or a Free-mode Charts+ may ignore units: if a change does nothing, check
+// the licence first.
+dataLabelSettings: { units: word('K') }   // ONE unit per table, chosen so a cell carries at most four
+                                          // digits: 'None' when raw values already fit, else a scale
 chartSettings:   { valueChart: num(5), relativeChart: num(1), absoluteChart: num(2),
                    showAsTable: bool(false),
                    calculations: word('["actual-plan","forecast-plan"]'),
@@ -253,6 +274,7 @@ chartSettings:   { showGridlines: bool(true), showMajorGridlines: bool(true),
 // `height` is read by 5 ALONE. Choosing a value is design.md §15.1; 16 is the legible floor.
 categorySettings: { rowHeight: num(3), height: num(24),
                     displayOptions: num(2), width: num(120),   // 0 Auto · 1 Full · 2 Fixed
+                    // a Fixed category width that does not fit drops value columns, it does not shrink them
                     gapBetweenColumnsPercent: int(25) }        // in-cell bar thickness
 // SORTING A TABLE NEEDS TWO KEYS. columnName says WHICH column; categorySort says SORT AT ALL.
 // columnName ALONE does nothing visible -- the table renders in model/alphabetical order and looks
@@ -293,17 +315,19 @@ card:       { cardDefaultInvert: bool(true), cardDefaultAxisBreak: bool(true),
             //   cardDefaultInvert is ALL cards. For ONE card, write kpiInvert into the
             //   customData.uniformData blob
             //   suppressChart is Zebra BI's own dominant setting on KPI rows; it hides the chart
-            //   without reclaiming its height, so size the container for the number alone.
+            //   without reclaiming its height: the card stays square, so size for width / cardsInRow.
 legend:     { actual: word('2024'), previousYear: word('2023'), plan: word('Budget') }
             //   Cards' scenario headers: legend.show · actual · previousYear · plan · forecast ·
             //   actualPreviousYear(Percent) · actualPlan(Percent) · actualForecast(Percent) ·
             //   forecastPreviousYear(Percent) -- camelCase, where Charts/Tables write
             //   legendHeaderSettings.actual-plan-percent
 dataLabels: { numberFormat: word('P') }                 // raw fraction -> "32.6%"
+//   'P' is the only format lever on Cards: the measure's formatString and
+//   dataLabels.decimalPlaces do not change the printed digits.
 // cardSize DOES NOT SIZE CARDS. An authored
 //   customData.uniformData with an empty cards{} is accepted and silently ignored.
-//   Card height comes from the CONTAINER (the card auto-sizes to content: ~264px with
-//   Values + PreviousYear).
+//   Card height comes from the container WIDTH: on the default grid each card is square,
+//   about width / cardsInRow, with or without a comparison (no Category bound).
 ```
 
 `chartSettings.types` (Tables) is the clean control that proves enum encoding works: every one of
@@ -326,8 +350,9 @@ not a default, not blank. Write all of them, using `""` where you want nothing.
                              "markerStyle": "", "bold": false } } }
 ```
 
-`showAsTable` is an **integer enum**, not a boolean — `2` is the in-cell chart. Inside a blob colour
-is a plain hex string (`"#0078D4"`), never the nested `solid`/`expr` shape used outside one.
+`showAsTable` is an **integer enum**, not a boolean — `0` not set (the visual's default, which can
+still draw bars), `1` the number only, `2` the in-cell chart.
+Inside a blob colour is a plain hex string (`"#0078D4"`), never the nested `solid`/`expr` shape used outside one.
 
 **`chartSettings.calculations` is a list of comparison pairs only**, one per variance slot, in display
 order (`["actual-previousYear","actual-plan"]`). Each pair brings its absolute and percent column; never
@@ -345,6 +370,7 @@ errors and none of them looks wrong in the JSON — the visual simply keeps the 
 | Written | Read only when | Otherwise |
 |---|---|---|
 | `categorySettings.height` | `categorySettings.rowHeight` is **`5D`** (Fixed) | ignored, in both views. One vendor template ships it beside `rowHeight: 0D`, where it does nothing |
+| `columnWidthOption: 1` + `columnFixedWidth` in a column's `chartView` | never, with a licence too | ignored; the column keeps its width. The category column's width is `categorySettings.displayOptions: 2` + `width` |
 | `showGridlinesTable` · `gridlineDensityTable` | `chartSettings.showAsTable` is **`true`** | ignored |
 | `showGridlines` · `gridlineDensity` | `chartSettings.showAsTable` is **false or absent** | ignored. Three vendor templates ship them on table-view visuals, where they do nothing |
 | every `designSettings` colour, incl. `gridlineColor` · `majorGridlineColor` | `designSettings.style` is **`4D`** | ignored — the colour gate, in its own section |
