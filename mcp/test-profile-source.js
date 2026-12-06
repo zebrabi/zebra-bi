@@ -587,13 +587,14 @@ function xlsxBed(name, entries) {
   return root;
 }
 
-check("a workbook whose data sits in an embedded Power Pivot model is named as such, not profiled as scaffolding", () => {
+check("a workbook that keeps most of its data in an embedded Power Pivot model is named as such", () => {
   const root = xlsxBed("model.xlsx", { "[Content_Types].xml": Buffer.from("<Types/>"), "xl/worksheets/sheet1.xml": SHEET, "xl/model/item.data": Buffer.alloc(50000, 7) });
   const r = ps.profileSource({ path: root });
   assert.strictEqual(r.ok, false);
   assert.ok(/Power Pivot model/.test(r.error), r.error);
   assert.strictEqual(r.powerPivot.length, 1);
-  assert.ok(r.notProfiled.some((n) => /model\.xlsx/.test(n) && /embedded Power Pivot model/.test(n) && /scaffolding/.test(n)), r.notProfiled.join(" | "));
+  assert.ok(r.notProfiled.some((n) => /model\.xlsx/.test(n) && /most of the data .* embedded Power Pivot model/.test(n)
+    && /If a sheet holds the table you need, export that sheet/.test(n)), r.notProfiled.join(" | "));
   // Beside a readable file the workbook is a gap and the rest still profiles.
   const mixed = fs.mkdtempSync(path.join(os.tmpdir(), "zbi-src-"));
   fs.writeFileSync(path.join(mixed, "model.xlsx"), zipOf({ "xl/worksheets/sheet1.xml": SHEET, "xl/model/item.data": Buffer.alloc(50000, 7) }));
@@ -614,6 +615,106 @@ check("a workbook with its data in the sheets, with no model, or with a small on
     assert.ok(r.notProfiled.some((n) => /plain\.xlsx/.test(n) && /binary file/.test(n)), r.notProfiled.join(" | "));
     assert.ok(!r.notProfiled.some((n) => /Power Pivot/.test(n)));
   }
+});
+
+check("an .xlsm workbook is read the same way: a model larger than its sheets is named, a plain one keeps the binary line", () => {
+  const r = ps.profileSource({ path: xlsxBed("macro.xlsm", { "xl/worksheets/sheet1.xml": SHEET, "xl/model/item.data": Buffer.alloc(50000, 7) }) });
+  assert.strictEqual(r.powerPivot.length, 1, JSON.stringify(r));
+  assert.ok(r.notProfiled.some((n) => /macro\.xlsm/.test(n) && /embedded Power Pivot model/.test(n)), r.notProfiled.join(" | "));
+  const plain = ps.profileSource({ path: xlsxBed("macro.xlsm", { "xl/worksheets/sheet1.xml": Buffer.alloc(80000, 65) }) });
+  assert.deepStrictEqual(plain.powerPivot, []);
+  assert.ok(plain.notProfiled.some((n) => /macro\.xlsm/.test(n) && /binary file/.test(n)), plain.notProfiled.join(" | "));
+});
+
+const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Rows of a long-form ledger: `months` is [[year, month]], `share` maps a region to its amount. */
+function windowRows(scenario, months, share) {
+  const out = [];
+  for (const [y, m] of months) for (const [region, amount] of Object.entries(share)) {
+    out.push(`${y}-${pad(m)}-01,${scenario},${region},${MONTH_NAMES[m - 1]},Q${Math.ceil(m / 3)},FY${y},${y},${["Winter", "Spring", "Summer", "Autumn"][Math.floor((m % 12) / 3)]},${amount}`);
+  }
+  return out;
+}
+const WINDOW_HEADER = "Date,Scenario,Region,MonthName,Quarter,FiscalYear,YearKey,Season,Amount";
+const months = (y, from, to) => Array.from({ length: to - from + 1 }, (_, i) => [y, from + i]);
+const evenRegions = { North: 100, South: 120, West: 90 };
+
+check("plans and forecasts over other months than the actuals, with calendar columns, are attributed and raise nothing", () => {
+  const shapes = {
+    "full-year plan, actuals January to April": [...windowRows("Actual", months(2026, 1, 4), evenRegions), ...windowRows("Plan", months(2026, 1, 12), evenRegions)],
+    "actuals for 2025 and 2026, plan for 2026": [...windowRows("Actual", [...months(2025, 1, 12), ...months(2026, 1, 12)], evenRegions), ...windowRows("Plan", months(2026, 1, 12), evenRegions)],
+    "actuals January to June, forecast July to December": [...windowRows("Actual", months(2026, 1, 6), evenRegions), ...windowRows("Forecast", months(2026, 7, 12), evenRegions)],
+  };
+  const read = {};
+  for (const [shape, rows] of Object.entries(shapes)) {
+    const r = ps.profileSource({ path: bed({ "ledger.csv": [WINDOW_HEADER, ...rows].join("\n") + "\n" }) });
+    assert.ok(r.scenarios, `${shape}: no scenario column found`);
+    assert.ok(!r.gaps.some((g) => /NOT ATTRIBUTED/.test(g)), `${shape}: ${JSON.stringify(r.gaps.filter((g) => /ATTRIBUTED/.test(g)))}`);
+    read[shape] = r.scenarioAttribution;
+  }
+  // Both plans are still read on Region, inside the shared months, and on Region only: MonthName,
+  // Quarter, FiscalYear and YearKey by name, Season because the date decides it.
+  for (const shape of ["full-year plan, actuals January to April", "actuals for 2025 and 2026, plan for 2026"]) {
+    const a = read[shape].find((x) => x.scenario === "Plan");
+    assert.deepStrictEqual(a.dimensions.map((d) => d.column), ["Region"], shape);
+    assert.deepStrictEqual(a.attributedOn, ["Region"], shape);
+  }
+  // A forecast for the months after the actuals shares no month with them: nothing to compare.
+  assert.strictEqual(read["actuals January to June, forecast July to December"], null);
+});
+
+check("the shares are compared inside the shared months: a mix that changed before the plan starts is not a plan on one member", () => {
+  // 2025: actuals on Old and Legacy. 2026: actuals and plan both almost all on New. Over the whole file
+  // the plan's 95% on New would face 24% of the actuals; inside 2026 it faces 95%.
+  const rows = [
+    ...windowRows("Actual", months(2025, 1, 12), { Old: 100, Legacy: 100 }),
+    ...windowRows("Actual", months(2026, 1, 4), { New: 190, Old: 10 }),
+    ...windowRows("Plan", months(2026, 1, 4), { New: 190, Old: 10 }),
+  ];
+  const r = ps.profileSource({ path: bed({ "ledger.csv": [WINDOW_HEADER, ...rows].join("\n") + "\n" }) });
+  assert.ok(!r.gaps.some((g) => /NOT ATTRIBUTED/.test(g)), JSON.stringify(r.gaps));
+  assert.deepStrictEqual(r.scenarioAttribution.find((x) => x.scenario === "Plan").attributedOn, ["Region"], "the plan was not read at all");
+  // The same plan on one member against actuals spread over three, in the same months, still fires.
+  const off = [
+    ...windowRows("Actual", months(2026, 1, 12), { New: 100, Old: 100, Mid: 100 }),
+    ...windowRows("Plan", months(2026, 1, 12), { New: 190, Old: 5, Mid: 5 }),
+  ];
+  const f = ps.profileSource({ path: bed({ "ledger.csv": [WINDOW_HEADER, ...off].join("\n") + "\n" }) });
+  assert.ok(f.gaps.some((g) => /SCENARIO NOT ATTRIBUTED: Plan.*\[Region\].*one member \(New\)/.test(g)), JSON.stringify(f.gaps));
+});
+
+check("a plan held only on Total is not attributed even where the file's own Total rows carry half the actuals; a real Other on both sides is", () => {
+  const lines = ["Date,Scenario,Segment,Amount"];
+  for (let m = 1; m <= 12; m++) {
+    lines.push(`2025-${pad(m)}-01,Actual,Consumer,100`, `2025-${pad(m)}-01,Actual,Business,200`, `2025-${pad(m)}-01,Actual,Total,300`);
+    lines.push(`2025-${pad(m)}-01,Plan,Total,310`);
+  }
+  const r = ps.profileSource({ path: bed({ "ledger.csv": lines.join("\n") + "\n" }) });
+  const a = r.scenarioAttribution.find((x) => x.scenario === "Plan");
+  assert.deepStrictEqual(a.notAttributedOn, ["Segment"], JSON.stringify(a));
+  assert.ok(r.gaps.some((g) => /SCENARIO NOT ATTRIBUTED: Plan.*\[Segment\].*catch-all member \(Total\), against 50% of the actuals/.test(g)), JSON.stringify(r.gaps));
+  const other = ["Date,Scenario,Segment,Amount"];
+  for (let m = 1; m <= 12; m++) for (const sc of ["Actual", "Plan"]) {
+    other.push(`2025-${pad(m)}-01,${sc},Consumer,100`, `2025-${pad(m)}-01,${sc},Business,100`, `2025-${pad(m)}-01,${sc},Other,${sc === "Plan" ? 330 : 300}`);
+  }
+  const o = ps.profileSource({ path: bed({ "ledger.csv": other.join("\n") + "\n" }) });
+  assert.deepStrictEqual(o.scenarioAttribution.find((x) => x.scenario === "Plan").notAttributedOn, []);
+  assert.ok(!o.gaps.some((g) => /NOT ATTRIBUTED/.test(g)), JSON.stringify(o.gaps));
+});
+
+check("amount and other names in the serial band stay silent; Date and Posting Date columns of serials are flagged", () => {
+  const names = ["Monthly Revenue", "Period Amount", "Consolidated Sales", "Updated Balance", "Posting Doc", "Day Rate"];
+  const rows = [["Region", ...names].join(",")];
+  for (let i = 0; i < 12; i++) rows.push([i % 2 ? "N" : "S", ...names.map((_, k) => 30000 + i * 997 + k * 113)].join(","));
+  const quiet = ps.profileSource({ path: bed({ "figures.csv": rows.join("\n") + "\n" }) });
+  assert.deepStrictEqual(quiet.serialDates, [], JSON.stringify(quiet.serialDates));
+  assert.ok(!quiet.gaps.some((g) => /EXCEL DATE SERIALS/.test(g)), JSON.stringify(quiet.gaps));
+  const loud = ps.profileSource({ path: bed({ "postings.csv": "Date,Posting Date,Region,Amount\n45658,45660,N,100\n45689,45690,S,110\n45717,45720,N,120\n" }) });
+  assert.deepStrictEqual(loud.serialDates.map((d) => d.column), ["Date", "Posting Date"], JSON.stringify(loud.serialDates));
+  assert.ok(loud.gaps.some((g) => /EXCEL DATE SERIALS: postings\[Posting Date\] holds whole numbers .*Dates stored as numbers load as whole numbers/.test(g)), JSON.stringify(loud.gaps));
+  // Decimals are not whole numbers: a date-named decimal column in the band is not reported.
+  const decimals = ps.profileSource({ path: bed({ "postings.csv": "Posting Date,Region,Amount\n28400.25,N,100\n45689.5,S,110\n70250.25,N,120\n" }) });
+  assert.deepStrictEqual(decimals.serialDates, []);
 });
 
 // --- report ---------------------------------------------------------------------------------

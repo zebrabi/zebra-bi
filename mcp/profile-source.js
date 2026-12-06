@@ -36,7 +36,7 @@ const MEMBERS_LISTED = 50;
 
 const TEXT_EXT = new Set([".csv", ".txt", ".tsv", ".psv", ".dat"]);
 const JSON_EXT = new Set([".json"]);
-const BINARY_EXT = new Set([".xlsx", ".xls", ".xlsb", ".parquet", ".pbix", ".accdb"]);
+const BINARY_EXT = new Set([".xlsx", ".xlsm", ".xls", ".xlsb", ".parquet", ".pbix", ".accdb"]);
 
 // Name hints. Used to LABEL columns, never to exclude them: a hint that misses only costs a label.
 const FISCAL_YEAR_HINT = /^(fiscal[\s_.\-]*(year|yr)|fy|fiscalyear|fin(ancial)?[\s_.\-]*year)$/i;
@@ -819,10 +819,15 @@ const CATCH_ALL_MEMBER = /^(unknown|unassigned|not[\s_-]*assigned|undefined|n\/?
 const ATTRIBUTION_SKIP_HINT = /comment|note|remark|description/i;
 const ATTRIBUTION_MAX_MEMBERS = 500;
 const ATTRIBUTION_WARNINGS_PER_SCENARIO = 4;
+// A name token that marks a calendar attribute (MonthName, Quarter, FiscalYear, YearKey): its members
+// are periods, so a scenario covering other months than the actuals differs on it by design.
+const ATTRIBUTION_TIME_TOKEN = /^(year|years|yr|yyyy|quarter|quarters|qtr|month|months|mon|mmm|period|periods|week|weeks|wk|weekday|day|days|fiscal|fy|fyear|calendar|yearmonth|monthyear|yyyymm|yearquarter|yearweek|monthname|monthkey|yearkey|quarterkey|weekkey|periodkey|weeknum|weeknumber|dayname|dayofweek)$/;
 // Whole numbers in 1970..2099 as Excel serials. Applied only to date-named columns.
 const SERIAL_MIN = 25569;
 const SERIAL_MAX = 73050;
-const SERIAL_DATE_NAME_HINT = /date|(^|[\s_.\-])(day|dt|posted)([\s_.\-]|$)|posting|period|month/i;
+// Whole name tokens: any token `date`, or a name that is one of these words alone (`Month`, not `Day Rate`).
+const SERIAL_DATE_TOKEN = /^(date|dates|dt|dte)$/;
+const SERIAL_DATE_ALONE = /^(month|day|period|posted|posting)$/;
 
 /** Maps a column's values to the label of the dimension row they join to; the raw value when none. */
 function memberLabeller(tables, joins, fact, columnName) {
@@ -855,12 +860,51 @@ function scenarioAttributionSignal(tables, joins, scenarios) {
     && AMOUNT_HINT.test(c.name) && !FLAG_HINT.test(c.name) && !c.unique);
   const wi = weightCol ? f.header.indexOf(weightCol.name) : -1;
   const weightOf = (r) => { if (wi < 0) return 1; const x = Math.abs(Number(r[wi])); return Number.isFinite(x) ? x : 0; };
+  // The fact's date, read to a month the way scenarioSignal reads it. A scenario is compared with the
+  // actuals only inside the months both cover: a full-year plan against four months of actuals, or a
+  // forecast for the months after them, differs by design outside that window.
+  const dateCol = f.columns.find((c) => c.type === "date") || f.columns.find((c) => c.type === "dateKey");
+  const dti = dateCol ? f.header.indexOf(dateCol.name) : -1;
+  const monthOf = (r) => {
+    if (dti < 0) return null;
+    const v = String(r[dti] === undefined ? "" : r[dti]).trim();
+    const iso = dateCol.type === "dateKey" ? (isDateKey(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}` : null) : toIsoDate(v, false);
+    return iso ? iso.slice(0, 7) : null;
+  };
+  // A calendar attribute is not a dimension a plan is attributed on: by its name (MonthName, Quarter,
+  // FiscalYear, YearKey), or because the date decides it, where dates repeat enough to tell.
+  const dateDecides = (c) => {
+    if (dti < 0) return false;
+    const ki = f.header.indexOf(c.name), seen = new Map();
+    for (const r of f.rows) {
+      const dv = String(r[dti] === undefined ? "" : r[dti]).trim();
+      if (!dv) continue;
+      const v = String(r[ki] === undefined ? "" : r[ki]).trim();
+      if (seen.has(dv) && seen.get(dv) !== v) return false;
+      seen.set(dv, v);
+    }
+    return seen.size > 0 && f.rows.length >= 2 * seen.size;
+  };
   const dims = f.columns.filter((c) => c.name !== scenarios.column && c.type !== "date" && c.type !== "dateKey"
     && (c.type === "text" || (c.type === "integer" && /(key|id)$/i.test(c.name))) && !c.unique
-    && c.distinct !== null && c.distinct >= 2 && c.distinct <= ATTRIBUTION_MAX_MEMBERS && !ATTRIBUTION_SKIP_HINT.test(c.name));
+    && c.distinct !== null && c.distinct >= 2 && c.distinct <= ATTRIBUTION_MAX_MEMBERS && !ATTRIBUTION_SKIP_HINT.test(c.name)
+    && !nameTokens(c.name).some((t) => ATTRIBUTION_TIME_TOKEN.test(t)) && !dateDecides(c));
+  // First and last month of a set of scenarios; null when any of them carries no readable date.
+  const span = (names) => {
+    const rows = scenarios.withRows.filter((x) => names.has(x.name));
+    if (!rows.length || rows.some((x) => !x.first || !x.last)) return null;
+    return { lo: rows.map((x) => x.first.slice(0, 7)).sort()[0], hi: rows.map((x) => x.last.slice(0, 7)).sort().pop() };
+  };
+  const actualSpan = span(actualNames);
   const pct = (x) => `${Math.round(x * 100)}%`;
   const out = [];
   for (const name of against) {
+    // The months both cover. Without dates on either side, the whole file; an empty window, nothing to compare.
+    const sceneSpan = span(new Set([name]));
+    const lo = actualSpan && sceneSpan ? (actualSpan.lo > sceneSpan.lo ? actualSpan.lo : sceneSpan.lo) : null;
+    const hi = actualSpan && sceneSpan ? (actualSpan.hi < sceneSpan.hi ? actualSpan.hi : sceneSpan.hi) : null;
+    if (lo && lo > hi) continue;
+    const inWindow = (r) => { if (!lo) return true; const mo = monthOf(r); return !mo || (mo >= lo && mo <= hi); };
     const dimensions = [];
     for (const d of dims) {
       const di = f.header.indexOf(d.name);
@@ -870,7 +914,7 @@ function scenarioAttributionSignal(tables, joins, scenarios) {
       for (const r of f.rows) {
         const sc = sceneOf(String(r[ci] === undefined ? "" : r[ci]).trim());
         const into = actualNames.has(sc) ? a : sc === name ? s : null;
-        if (!into) continue;
+        if (!into || !inWindow(r)) continue;
         const raw = String(r[di] === undefined ? "" : r[di]).trim();
         const member = raw === "" ? "(blank)" : labelOf(raw);
         const w = weightOf(r);
@@ -887,7 +931,9 @@ function scenarioAttributionSignal(tables, joins, scenarios) {
       const topA = (a.get(topMember) || 0) / ta;
       const overlap = share(s, ts, (m) => a.has(m));
       const reasons = [];
-      if (catchS >= 0.5 && catchA < catchS / 2) reasons.push(`${pct(catchS)} of it sits on a catch-all member (${[...s.keys()].filter((m) => CATCH_ALL_MEMBER.test(m)).slice(0, 3).join(", ")}), against ${pct(catchA)} of the actuals`);
+      // Against the actuals' catch-all share and against their share on real members: in a file whose own
+      // Total rows carry half the actuals, a plan held only on Total is still not attributed.
+      if (catchS >= 0.5 && (catchA < catchS / 2 || 1 - catchS < (1 - catchA) / 2)) reasons.push(`${pct(catchS)} of it sits on a catch-all member (${[...s.keys()].filter((m) => CATCH_ALL_MEMBER.test(m)).slice(0, 3).join(", ")}), against ${pct(catchA)} of the actuals`);
       else if (topS >= 0.9 && topA <= 0.7 && !CATCH_ALL_MEMBER.test(topMember)) reasons.push(`${pct(topS)} of it sits on one member (${topMember}), against ${pct(topA)} of the actuals`);
       else if (overlap < 0.5 && catchS < 0.5) reasons.push(`only ${pct(overlap)} of it sits on members the actuals also have`);
       dimensions.push({ column: d.name, attributed: !reasons.length, reasons,
@@ -903,15 +949,17 @@ function scenarioAttributionSignal(tables, joins, scenarios) {
   return out.length ? out : null;
 }
 
-/** Date-named whole-number columns whose values all sit in the Excel serial band. */
+/** Date-named whole-number columns whose values all sit in the Excel serial band. Amount-named columns never. */
 function serialDateSignals(tables) {
   const out = [];
   const toIso = (n) => new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000).toISOString().slice(0, 10);
   for (const t of tables) for (const c of t.columns) {
-    if (!(c.type === "integer" || c.type === "number") || !SERIAL_DATE_NAME_HINT.test(c.name)) continue;
+    if (c.type !== "integer" || AMOUNT_HINT.test(c.name)) continue;
+    const toks = nameTokens(c.name);
+    if (!toks.some((x) => SERIAL_DATE_TOKEN.test(x)) && !(toks.length === 1 && SERIAL_DATE_ALONE.test(toks[0]))) continue;
     if (c.min === null || c.min === undefined || c.min < SERIAL_MIN || c.max > SERIAL_MAX) continue;
     out.push({ table: t.table, column: c.name, min: c.min, max: c.max, from: toIso(c.min), to: toIso(c.max),
-      note: `${t.table}[${c.name}] holds whole numbers from ${c.min} to ${c.max}, which read as Excel date serials (${toIso(c.min)} to ${toIso(c.max)}). Power BI Desktop's Get data on Excel types genuine date cells as whole numbers, so an axis on it shows integers. If they are dates, add a calculated column of type dateTime, DATE(1899,12,30) + ${t.table}[${c.name}], rather than editing the query; if they are not dates, ignore this.` });
+      note: `${t.table}[${c.name}] holds whole numbers from ${c.min} to ${c.max}, which read as Excel date serials (${toIso(c.min)} to ${toIso(c.max)}). Dates stored as numbers load as whole numbers, so an axis on it shows integers. If they are dates, add a calculated column of type dateTime, DATE(1899,12,30) + ${t.table}[${c.name}], rather than editing the query; if they are not dates, ignore this.` });
   }
   return out;
 }
@@ -944,9 +992,9 @@ function zipEntrySizes(file) {
 }
 
 /**
- * An .xlsx whose data lives in an embedded Power Pivot model: xl/model/item.data is larger than all
- * the sheets together, so the sheets hold only scaffolding or pivots. Null otherwise, and for any
- * file that is not a readable zip.
+ * An .xlsx or .xlsm that keeps most of its data in an embedded Power Pivot model: xl/model/item.data
+ * is larger than all the sheets together. Null otherwise, and for any file that
+ * is not a readable zip.
  */
 function powerPivotModel(file) {
   const sizes = zipEntrySizes(file);
@@ -973,10 +1021,10 @@ function profileSource(args = {}) {
   for (const file of files) {
     const ext = path.extname(file).toLowerCase();
     const table = path.basename(file, ext);
-    const pp = ext === ".xlsx" ? powerPivotModel(file) : null;
+    const pp = ext === ".xlsx" || ext === ".xlsm" ? powerPivotModel(file) : null;
     if (pp) {
       powerPivot.push({ file: path.basename(file), ...pp });
-      notProfiled.push(`${path.basename(file)} — the data in this workbook is in an embedded Power Pivot model (xl/model/item.data, ${pp.modelBytes >= 1048576 ? `${(pp.modelBytes / 1048576).toFixed(1)} MB` : `${Math.ceil(pp.modelBytes / 1024)} KB`}), not in its sheets, which hold only scaffolding or pivots. Nothing was profiled from it, and exporting a sheet to CSV would export the scaffolding. Export the model's tables, or open the workbook's model in Power BI Desktop and profile it from the model.`);
+      notProfiled.push(`${path.basename(file)} — most of the data in this workbook is in an embedded Power Pivot model (xl/model/item.data, ${pp.modelBytes >= 1048576 ? `${(pp.modelBytes / 1048576).toFixed(1)} MB` : `${Math.ceil(pp.modelBytes / 1024)} KB`}), which is larger than all its sheets together. Nothing was profiled from it. If a sheet holds the table you need, export that sheet to CSV; otherwise export the model's tables, or open the workbook's model in Power BI Desktop and profile it from the model.`);
       continue;
     }
     if (BINARY_EXT.has(ext)) {
@@ -996,7 +1044,7 @@ function profileSource(args = {}) {
     if (t.headerless) notProfiled.push(`${path.basename(file)} has no header row — columns are named col1..col${t.header.length}. Find the schema before you bind anything.`);
     if (t.sampled) notProfiled.push(`${path.basename(file)} is over ${MAX_FILE_BYTES / 1048576} MB, so only its first ${MAX_FILE_BYTES / 1048576} MB were read. Counts and ranges below are a sample.`);
   }
-  if (!tables.length) return { ok: false, error: powerPivot.length ? `nothing readable was found: the data in ${powerPivot.map((p) => p.file).join(", ")} is in an embedded Power Pivot model, not in the sheets` : "nothing readable was found", powerPivot, notProfiled };
+  if (!tables.length) return { ok: false, error: powerPivot.length ? `nothing readable was found: most of the data in ${powerPivot.map((p) => p.file).join(", ")} is in an embedded Power Pivot model` : "nothing readable was found", powerPivot, notProfiled };
 
   const joins = joinSignals(tables);
   const fiscal = fiscalSignal(tables);
@@ -1082,7 +1130,7 @@ function profileSource(args = {}) {
     }
   }
   for (const d of serialDates) gaps.push(`EXCEL DATE SERIALS: ${d.note}`);
-  for (const p of powerPivot) gaps.push(`DATA IN A POWER PIVOT MODEL: ${p.file} keeps its data in an embedded model, not in its sheets; nothing was profiled from it.`);
+  for (const p of powerPivot) gaps.push(`DATA IN A POWER PIVOT MODEL: ${p.file} keeps most of its data in an embedded Power Pivot model; nothing was profiled from it.`);
 
   notProfiled.push(
     "Whether any number is RIGHT. Nothing here aggregates a measure against a figure the reader trusts — run the reconciliation check against a known total yourself.",
