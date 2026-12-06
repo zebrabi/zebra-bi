@@ -14,6 +14,7 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- `profile_source` reports three more shapes, each as a warning that names its fix and never an error. Per comparison scenario it says on which dimensions the scenario is attributed (`scenarioAttribution`) and warns where the amount sits on a catch-all member such as Unknown or Total, on one member, or on members the actuals do not have, since a variance by that dimension compares every member with the wrong figure. A date-named whole-number column whose values all sit in the Excel serial band is reported with the one-line conversion `DATE(1899,12,30) + column`, because Desktop's Get data on Excel types such cells as whole numbers. An `.xlsx` whose `xl/model/item.data` is larger than all its sheets together is named as an embedded Power Pivot model instead of the generic "export the sheet to CSV" line.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

@@ -498,6 +498,124 @@ check("wide: the long form is unchanged, and a file with both is read as the lon
   assert.ok(!both.analystBrief.some((b) => /wide form/.test(b)), JSON.stringify(both.analystBrief));
 });
 
+// --- scenario attribution, Excel serial dates, embedded Power Pivot models ---------------------------
+
+/** A ledger: Actual spreads over three segments and three channels; `planSegment` and `planChannel` place the Plan. */
+function attributionLedger({ planSegment, planChannel }) {
+  const segs = ["Consumer", "Business", "Public"], chans = ["Retail", "Online", "Partner"];
+  const lines = ["Date,Scenario,Segment,Channel,Amount"];
+  for (let m = 1; m <= 12; m++) for (let i = 0; i < 9; i++) {
+    const seg = segs[i % 3], ch = chans[Math.floor(i / 3)];
+    lines.push(`2025-${pad(m)}-01,Actual,${seg},${ch},${100 + i}`);
+    lines.push(`2025-${pad(m)}-01,Plan,${planSegment(seg, i)},${planChannel(ch, i)},${100 + i}`);
+  }
+  return lines.join("\n") + "\n";
+}
+
+check("a plan lumped on Unknown, or on one channel, is reported as not attributed on that dimension", () => {
+  const r = ps.profileSource({ path: bed({ "ledger.csv": attributionLedger({
+    planSegment: () => "Unknown", planChannel: () => "Retail" }) }) });
+  const a = r.scenarioAttribution && r.scenarioAttribution.find((x) => x.scenario === "Plan");
+  assert.ok(a, "no attribution for Plan");
+  assert.deepStrictEqual(a.notAttributedOn.sort(), ["Channel", "Segment"]);
+  assert.ok(r.gaps.some((g) => /SCENARIO NOT ATTRIBUTED: Plan.*\[Segment\].*catch-all member \(Unknown\)/.test(g)), JSON.stringify(r.gaps));
+  assert.ok(r.gaps.some((g) => /SCENARIO NOT ATTRIBUTED: Plan.*\[Channel\].*one member \(Retail\)/.test(g)), JSON.stringify(r.gaps));
+});
+
+check("a plan on a coarser taxonomy of its own is not attributed; a blank plan dimension is not either", () => {
+  const coarse = ps.profileSource({ path: bed({ "ledger.csv": attributionLedger({
+    planSegment: () => "Total", planChannel: (ch) => ch }) }) });
+  const a = coarse.scenarioAttribution.find((x) => x.scenario === "Plan");
+  assert.deepStrictEqual(a.notAttributedOn, ["Segment"]);
+  assert.deepStrictEqual(a.attributedOn, ["Channel"]);
+  const blank = ps.profileSource({ path: bed({ "ledger.csv": attributionLedger({
+    planSegment: (s) => s, planChannel: () => "" }) }) });
+  assert.deepStrictEqual(blank.scenarioAttribution.find((x) => x.scenario === "Plan").notAttributedOn, ["Channel"]);
+});
+
+check("a plan spread over the same members as the actuals is attributed on every dimension and raises nothing", () => {
+  const r = ps.profileSource({ path: bed({ "ledger.csv": attributionLedger({ planSegment: (s) => s, planChannel: (c) => c }) }) });
+  const a = r.scenarioAttribution.find((x) => x.scenario === "Plan");
+  assert.deepStrictEqual(a.attributedOn.sort(), ["Channel", "Segment"]);
+  assert.deepStrictEqual(a.notAttributedOn, []);
+  assert.ok(!r.gaps.some((g) => /NOT ATTRIBUTED/.test(g)), JSON.stringify(r.gaps));
+  // The warehouse-shaped fixtures, whose budget reaches only some organisations, stay silent too:
+  // reach is the coverage note's business, attribution is about where the plan's amount sits.
+  assert.ok(!full.gaps.some((g) => /NOT ATTRIBUTED/.test(g)), JSON.stringify(full.gaps));
+  assert.ok(!clean.gaps.some((g) => /NOT ATTRIBUTED/.test(g)), JSON.stringify(clean.gaps));
+});
+
+check("date-named whole numbers in the Excel serial band are flagged with the conversion; real dates and other numbers are not", () => {
+  const rows = ["Month,Region,Amount"];
+  for (let m = 0; m < 12; m++) rows.push(`${45658 + m * 31},N,${100 + m}`, `${45658 + m * 31},S,${90 + m}`);
+  const r = ps.profileSource({ path: bed({ "sales.csv": rows.join("\n") + "\n" }) });
+  assert.ok(r.serialDates.length === 1 && r.serialDates[0].column === "Month", JSON.stringify(r.serialDates));
+  assert.strictEqual(r.serialDates[0].from, "2025-01-01");
+  assert.ok(r.gaps.some((g) => /EXCEL DATE SERIALS.*DATE\(1899,12,30\) \+ sales\[Month\]/.test(g)), JSON.stringify(r.gaps));
+  // Same numbers under an amount name, and real dates under the date name: nothing to report.
+  const amount = ps.profileSource({ path: bed({ "sales.csv": rows.join("\n").replace("Month,", "Revenue,") + "\n" }) });
+  assert.deepStrictEqual(amount.serialDates, []);
+  const real = ps.profileSource({ path: bed({ "sales.csv": "Month,Region,Amount\n2025-01-01,N,100\n2025-02-01,N,110\n2025-03-01,N,120\n" }) });
+  assert.deepStrictEqual(real.serialDates, []);
+  const small = ps.profileSource({ path: bed({ "sales.csv": "Month,Region,Amount\n1,N,100\n2,N,110\n3,N,120\n" }) });
+  assert.deepStrictEqual(small.serialDates, [], "a month number is not a serial");
+});
+
+/** A minimal zip with stored (uncompressed) entries. `entries` is { name: Buffer }. */
+function zipOf(entries) {
+  const locals = [], central = [];
+  let offset = 0;
+  for (const [name, data] of Object.entries(entries)) {
+    const nm = Buffer.from(name);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4);
+    lh.writeUInt32LE(data.length, 18); lh.writeUInt32LE(data.length, 22); lh.writeUInt16LE(nm.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6);
+    ch.writeUInt32LE(data.length, 20); ch.writeUInt32LE(data.length, 24); ch.writeUInt16LE(nm.length, 28); ch.writeUInt32LE(offset, 42);
+    locals.push(lh, nm, data); central.push(ch, nm);
+    offset += 30 + nm.length + data.length;
+  }
+  const cd = Buffer.concat(central);
+  const end = Buffer.alloc(22); end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(entries).length, 8); end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+const SHEET = Buffer.from('<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Pivot</t></is></c></row></sheetData></worksheet>');
+function xlsxBed(name, entries) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "zbi-src-"));
+  fs.writeFileSync(path.join(root, name), zipOf(entries));
+  return root;
+}
+
+check("a workbook whose data sits in an embedded Power Pivot model is named as such, not profiled as scaffolding", () => {
+  const root = xlsxBed("model.xlsx", { "[Content_Types].xml": Buffer.from("<Types/>"), "xl/worksheets/sheet1.xml": SHEET, "xl/model/item.data": Buffer.alloc(50000, 7) });
+  const r = ps.profileSource({ path: root });
+  assert.strictEqual(r.ok, false);
+  assert.ok(/Power Pivot model/.test(r.error), r.error);
+  assert.strictEqual(r.powerPivot.length, 1);
+  assert.ok(r.notProfiled.some((n) => /model\.xlsx/.test(n) && /embedded Power Pivot model/.test(n) && /scaffolding/.test(n)), r.notProfiled.join(" | "));
+  // Beside a readable file the workbook is a gap and the rest still profiles.
+  const mixed = fs.mkdtempSync(path.join(os.tmpdir(), "zbi-src-"));
+  fs.writeFileSync(path.join(mixed, "model.xlsx"), zipOf({ "xl/worksheets/sheet1.xml": SHEET, "xl/model/item.data": Buffer.alloc(50000, 7) }));
+  fs.writeFileSync(path.join(mixed, "sales.csv"), "Region,Amount,Date\nN,10,2025-01-01\nS,20,2025-02-01\n");
+  const m = ps.profileSource({ path: mixed });
+  assert.strictEqual(m.ok, true);
+  assert.ok(m.gaps.some((g) => /DATA IN A POWER PIVOT MODEL: model\.xlsx/.test(g)), JSON.stringify(m.gaps));
+});
+
+check("a workbook with its data in the sheets, with no model, or with a small one, keeps the generic binary line", () => {
+  for (const entries of [
+    { "xl/worksheets/sheet1.xml": Buffer.alloc(80000, 65) },
+    { "xl/worksheets/sheet1.xml": Buffer.alloc(80000, 65), "xl/model/item.data": Buffer.alloc(2000, 7) },
+    { "xl/worksheets/sheet1.xml": SHEET },
+  ]) {
+    const r = ps.profileSource({ path: xlsxBed("plain.xlsx", entries) });
+    assert.deepStrictEqual(r.powerPivot, []);
+    assert.ok(r.notProfiled.some((n) => /plain\.xlsx/.test(n) && /binary file/.test(n)), r.notProfiled.join(" | "));
+    assert.ok(!r.notProfiled.some((n) => /Power Pivot/.test(n)));
+  }
+});
+
 // --- report ---------------------------------------------------------------------------------
 
 let failed = 0;

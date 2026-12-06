@@ -812,6 +812,151 @@ function duplicateSignals(tables) {
   return out;
 }
 
+// --- attribution, serial dates, embedded models --------------------------------------------------
+
+// A member that stands for "no attribution": the plan carries the amount but not the dimension.
+const CATCH_ALL_MEMBER = /^(unknown|unassigned|not[\s_-]*assigned|undefined|n\/?a|none|other|others|\(?blank\)?|-+|all|(grand[\s_-]*)?total)$/i;
+const ATTRIBUTION_SKIP_HINT = /comment|note|remark|description/i;
+const ATTRIBUTION_MAX_MEMBERS = 500;
+const ATTRIBUTION_WARNINGS_PER_SCENARIO = 4;
+// Whole numbers in 1970..2099 as Excel serials. Applied only to date-named columns.
+const SERIAL_MIN = 25569;
+const SERIAL_MAX = 73050;
+const SERIAL_DATE_NAME_HINT = /date|(^|[\s_.\-])(day|dt|posted)([\s_.\-]|$)|posting|period|month/i;
+
+/** Maps a column's values to the label of the dimension row they join to; the raw value when none. */
+function memberLabeller(tables, joins, fact, columnName) {
+  const j = joins.find((x) => x.fromTable === fact.table && x.fromColumn === columnName);
+  const dim = j && tables.find((t) => t.table === j.toTable);
+  const nameCol = dim && dim.columns.find((c) => c.type === "text" && c.name !== j.toColumn);
+  if (!nameCol) return (v) => v;
+  const ki = dim.header.indexOf(j.toColumn), ni = dim.header.indexOf(nameCol.name);
+  const map = new Map(dim.rows.map((r) => [String(r[ki]).trim(), String(r[ni]).trim()]));
+  return (v) => map.get(v) || v;
+}
+
+/**
+ * On which dimensions is each comparison scenario attributed? A plan held at total, on an Unknown
+ * member, on one member, or on a coarser taxonomy gives every member of that dimension a variance
+ * against the wrong figure. Weighted by the first amount column of the fact, by rows without one.
+ * Reports the answer for every dimension that carries actuals on two or more members.
+ */
+function scenarioAttributionSignal(tables, joins, scenarios) {
+  if (!scenarios) return null;
+  const f = tables.find((t) => t.table === scenarios.table);
+  if (!f) return null;
+  const isActual = (n) => { const m = wideScenarioOf(n); return !!m && m.scenario === "actual"; };
+  const actualNames = new Set(scenarios.withRows.map((x) => x.name).filter(isActual));
+  const against = scenarios.withRows.map((x) => x.name).filter((n) => { const m = wideScenarioOf(n); return m && m.scenario !== "actual"; });
+  if (!actualNames.size || !against.length) return null;
+  const sceneOf = memberLabeller(tables, joins, f, scenarios.column);
+  const ci = f.header.indexOf(scenarios.column);
+  const weightCol = f.columns.find((c) => (c.type === "number" || c.type === "integer") && !/(key|id)$/i.test(c.name)
+    && AMOUNT_HINT.test(c.name) && !FLAG_HINT.test(c.name) && !c.unique);
+  const wi = weightCol ? f.header.indexOf(weightCol.name) : -1;
+  const weightOf = (r) => { if (wi < 0) return 1; const x = Math.abs(Number(r[wi])); return Number.isFinite(x) ? x : 0; };
+  const dims = f.columns.filter((c) => c.name !== scenarios.column && c.type !== "date" && c.type !== "dateKey"
+    && (c.type === "text" || (c.type === "integer" && /(key|id)$/i.test(c.name))) && !c.unique
+    && c.distinct !== null && c.distinct >= 2 && c.distinct <= ATTRIBUTION_MAX_MEMBERS && !ATTRIBUTION_SKIP_HINT.test(c.name));
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const out = [];
+  for (const name of against) {
+    const dimensions = [];
+    for (const d of dims) {
+      const di = f.header.indexOf(d.name);
+      const labelOf = memberLabeller(tables, joins, f, d.name);
+      const a = new Map(), s = new Map();
+      let ta = 0, ts = 0;
+      for (const r of f.rows) {
+        const sc = sceneOf(String(r[ci] === undefined ? "" : r[ci]).trim());
+        const into = actualNames.has(sc) ? a : sc === name ? s : null;
+        if (!into) continue;
+        const raw = String(r[di] === undefined ? "" : r[di]).trim();
+        const member = raw === "" ? "(blank)" : labelOf(raw);
+        const w = weightOf(r);
+        into.set(member, (into.get(member) || 0) + w);
+        if (into === a) ta += w; else ts += w;
+      }
+      const actualMembers = [...a.entries()].filter(([m, w]) => w > 0 && !CATCH_ALL_MEMBER.test(m));
+      if (!ts || !ta || actualMembers.length < 2) continue;
+      const share = (map, total, test) => [...map.entries()].filter(([m]) => test(m)).reduce((x, [, w]) => x + w, 0) / total;
+      const catchS = share(s, ts, (m) => CATCH_ALL_MEMBER.test(m));
+      const catchA = share(a, ta, (m) => CATCH_ALL_MEMBER.test(m));
+      const [topMember, topWeight] = [...s.entries()].sort((x, y) => y[1] - x[1])[0];
+      const topS = topWeight / ts;
+      const topA = (a.get(topMember) || 0) / ta;
+      const overlap = share(s, ts, (m) => a.has(m));
+      const reasons = [];
+      if (catchS >= 0.5 && catchA < catchS / 2) reasons.push(`${pct(catchS)} of it sits on a catch-all member (${[...s.keys()].filter((m) => CATCH_ALL_MEMBER.test(m)).slice(0, 3).join(", ")}), against ${pct(catchA)} of the actuals`);
+      else if (topS >= 0.9 && topA <= 0.7 && !CATCH_ALL_MEMBER.test(topMember)) reasons.push(`${pct(topS)} of it sits on one member (${topMember}), against ${pct(topA)} of the actuals`);
+      else if (overlap < 0.5 && catchS < 0.5) reasons.push(`only ${pct(overlap)} of it sits on members the actuals also have`);
+      dimensions.push({ column: d.name, attributed: !reasons.length, reasons,
+        membersCovered: [...s.keys()].filter((m) => a.has(m)).length, membersOfActual: a.size,
+        largestMember: topMember, largestShare: Math.round(topS * 1000) / 1000 });
+    }
+    if (!dimensions.length) continue;
+    const yes = dimensions.filter((x) => x.attributed).map((x) => x.column);
+    const no = dimensions.filter((x) => !x.attributed).map((x) => x.column);
+    out.push({ scenario: name, dimensions, attributedOn: yes, notAttributedOn: no,
+      note: `${name} is attributed on ${yes.length ? yes.join(", ") : "no dimension read"}${no.length ? `; NOT on ${no.join(", ")}` : ""}.` });
+  }
+  return out.length ? out : null;
+}
+
+/** Date-named whole-number columns whose values all sit in the Excel serial band. */
+function serialDateSignals(tables) {
+  const out = [];
+  const toIso = (n) => new Date(Date.UTC(1899, 11, 30) + Math.floor(n) * 86400000).toISOString().slice(0, 10);
+  for (const t of tables) for (const c of t.columns) {
+    if (!(c.type === "integer" || c.type === "number") || !SERIAL_DATE_NAME_HINT.test(c.name)) continue;
+    if (c.min === null || c.min === undefined || c.min < SERIAL_MIN || c.max > SERIAL_MAX) continue;
+    out.push({ table: t.table, column: c.name, min: c.min, max: c.max, from: toIso(c.min), to: toIso(c.max),
+      note: `${t.table}[${c.name}] holds whole numbers from ${c.min} to ${c.max}, which read as Excel date serials (${toIso(c.min)} to ${toIso(c.max)}). Power BI Desktop's Get data on Excel types genuine date cells as whole numbers, so an axis on it shows integers. If they are dates, add a calculated column of type dateTime, DATE(1899,12,30) + ${t.table}[${c.name}], rather than editing the query; if they are not dates, ignore this.` });
+  }
+  return out;
+}
+
+/** The entries of a zip as name -> uncompressed bytes, from its central directory alone. Null if it is not a readable zip. */
+function zipEntrySizes(file) {
+  let fd;
+  try {
+    fd = fs.openSync(file, "r");
+    const size = fs.fstatSync(fd).size;
+    const tailLen = Math.min(size, 65557);
+    const tail = Buffer.alloc(tailLen);
+    fs.readSync(fd, tail, 0, tailLen, size - tailLen);
+    let e = -1;
+    for (let i = tailLen - 22; i >= 0; i--) if (tail.readUInt32LE(i) === 0x06054b50) { e = i; break; }
+    if (e < 0) return null;
+    const cdSize = tail.readUInt32LE(e + 12), cdOff = tail.readUInt32LE(e + 16);
+    if (cdSize === 0xffffffff || cdOff === 0xffffffff || cdSize > 16 * 1024 * 1024 || cdOff + cdSize > size) return null;
+    const cd = Buffer.alloc(cdSize);
+    fs.readSync(fd, cd, 0, cdSize, cdOff);
+    const sizes = new Map();
+    for (let p = 0; p + 46 <= cdSize && cd.readUInt32LE(p) === 0x02014b50;) {
+      const n = cd.readUInt16LE(p + 28), x = cd.readUInt16LE(p + 30), m = cd.readUInt16LE(p + 32);
+      sizes.set(cd.toString("utf8", p + 46, p + 46 + n), cd.readUInt32LE(p + 24));
+      p += 46 + n + x + m;
+    }
+    return sizes;
+  } catch (e) { return null; }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+}
+
+/**
+ * An .xlsx whose data lives in an embedded Power Pivot model: xl/model/item.data is larger than all
+ * the sheets together, so the sheets hold only scaffolding or pivots. Null otherwise, and for any
+ * file that is not a readable zip.
+ */
+function powerPivotModel(file) {
+  const sizes = zipEntrySizes(file);
+  if (!sizes) return null;
+  const modelBytes = sizes.get("xl/model/item.data") || 0;
+  let sheetBytes = 0;
+  for (const [name, n] of sizes) if (/^xl\/worksheets\/[^/]+\.xml$/.test(name)) sheetBytes += n;
+  return modelBytes > 0 && modelBytes > sheetBytes ? { modelBytes, sheetBytes } : null;
+}
+
 // --- the profile ----------------------------------------------------------------------------
 
 function profileSource(args = {}) {
@@ -824,9 +969,16 @@ function profileSource(args = {}) {
 
   const tables = [];
   const notProfiled = [];
+  const powerPivot = [];
   for (const file of files) {
     const ext = path.extname(file).toLowerCase();
     const table = path.basename(file, ext);
+    const pp = ext === ".xlsx" ? powerPivotModel(file) : null;
+    if (pp) {
+      powerPivot.push({ file: path.basename(file), ...pp });
+      notProfiled.push(`${path.basename(file)} — the data in this workbook is in an embedded Power Pivot model (xl/model/item.data, ${pp.modelBytes >= 1048576 ? `${(pp.modelBytes / 1048576).toFixed(1)} MB` : `${Math.ceil(pp.modelBytes / 1024)} KB`}), not in its sheets, which hold only scaffolding or pivots. Nothing was profiled from it, and exporting a sheet to CSV would export the scaffolding. Export the model's tables, or open the workbook's model in Power BI Desktop and profile it from the model.`);
+      continue;
+    }
     if (BINARY_EXT.has(ext)) {
       notProfiled.push(`${path.basename(file)} — a binary file. This tool reads delimited text and JSON. Export the sheet to CSV, or profile it through the model once it is loaded.`);
       continue;
@@ -844,7 +996,7 @@ function profileSource(args = {}) {
     if (t.headerless) notProfiled.push(`${path.basename(file)} has no header row — columns are named col1..col${t.header.length}. Find the schema before you bind anything.`);
     if (t.sampled) notProfiled.push(`${path.basename(file)} is over ${MAX_FILE_BYTES / 1048576} MB, so only its first ${MAX_FILE_BYTES / 1048576} MB were read. Counts and ranges below are a sample.`);
   }
-  if (!tables.length) return { ok: false, error: "nothing readable was found", notProfiled };
+  if (!tables.length) return { ok: false, error: powerPivot.length ? `nothing readable was found: the data in ${powerPivot.map((p) => p.file).join(", ")} is in an embedded Power Pivot model, not in the sheets` : "nothing readable was found", powerPivot, notProfiled };
 
   const joins = joinSignals(tables);
   const fiscal = fiscalSignal(tables);
@@ -866,6 +1018,8 @@ function profileSource(args = {}) {
   const currency = currencySignal(tables, joins);
   const perimeter = perimeterSignal(tables);
   const duplicates = duplicateSignals(tables);
+  const attribution = scenarioAttributionSignal(tables, joins, scenarios);
+  const serialDates = serialDateSignals(tables);
   const dateTables = tables.filter((t) => t.role === "date");
 
   // The analyst's defaults, phrased as one-line assumptions the reader can correct in a word.
@@ -922,6 +1076,13 @@ function profileSource(args = {}) {
   const single = [];
   for (const t of tables) for (const c of t.columns) if (c.distinct === 1 && c.type === "text" && t.rows.length > 1) single.push(`${t.table}[${c.name}]`);
   if (single.length) gaps.push(`CARDINALITY 1, a finding not a filter: ${single.join(", ")}.`);
+  for (const a of attribution || []) {
+    for (const d of a.dimensions.filter((x) => !x.attributed).slice(0, ATTRIBUTION_WARNINGS_PER_SCENARIO)) {
+      gaps.push(`SCENARIO NOT ATTRIBUTED: ${a.scenario} is not attributed on ${scenarios.table}[${d.column}]: ${d.reasons.join("; ")}. A variance by ${d.column} would compare every member with the wrong figure. Bind ${a.scenario} only on ${a.attributedOn.length ? a.attributedOn.join(", ") : "a dimension it is attributed on"}, and say so in the title or a note.`);
+    }
+  }
+  for (const d of serialDates) gaps.push(`EXCEL DATE SERIALS: ${d.note}`);
+  for (const p of powerPivot) gaps.push(`DATA IN A POWER PIVOT MODEL: ${p.file} keeps its data in an embedded model, not in its sheets; nothing was profiled from it.`);
 
   notProfiled.push(
     "Whether any number is RIGHT. Nothing here aggregates a measure against a figure the reader trusts — run the reconciliation check against a known total yourself.",
@@ -938,7 +1099,7 @@ function profileSource(args = {}) {
       columns: t.columns.map(({ _distinct, _overflow, ...c }) => c),
     })),
     joins: joins.map(({ fromTable, fromColumn, toTable, toColumn, ...j }) => j),
-    fiscal, periods, scenarios, wideScenarios, parentChild, signs, stocks, currency, perimeter, duplicates,
+    fiscal, periods, scenarios, scenarioAttribution: attribution, serialDates, powerPivot, wideScenarios, parentChild, signs, stocks, currency, perimeter, duplicates,
     analystBrief: brief,
     gaps,
     notProfiled,
