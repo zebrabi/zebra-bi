@@ -119,11 +119,19 @@ All measured. None of it is intuitive, and every one changes a rendered number.
 | `MAX('Calendar'[MONTH])` on month **names** | `"September"` | alphabetical, not latest — aggregate the month **number** |
 | keyword and identifier **casing** | case-insensitive | `evaluate row(… OPPORTUNITIES[value])` runs. Casing is style, not syntax |
 
-☠️ **Return `BLANK()`, not `0`, for a scenario with no data.** A zero draws a bar and a 0% variance;
-a blank is omitted. `CALCULATE(SUM(…), Status="NoSuch")` is already blank — adding `+ 0` or
+☠️ **Return `BLANK()`, not `0`, for a scenario with no data.** A zero draws a bar and a 0% variance
+as if the reference existed. `CALCULATE(SUM(…), Status="NoSuch")` is already blank — adding `+ 0` or
 `COALESCE(…, 0)` is what breaks it.
 
-## 6. The four measured wrong-number traps
+☠️ **A blank reference still gets a variance on Tables+.** On a row whose `FC` or `PL` is blank
+(confirmed by `EVALUATE`), Tables+ leaves the reference cell empty and draws ΔFC or ΔPL as AC − 0:
+the whole actual as a full-length favourable bar. `chartSettings.suppressNulls: true` does not change
+it. Rendered with Forecast and with Plan bound, licensed and in Free mode, across several sessions.
+When a comparison exists for only some rows, give those rows a visual of their own (or filter the
+others out), or supply the reference for every row; then check each variance cell against its
+reference in the render.
+
+## 6. The six measured wrong-number traps
 
 Each proved with a control — a naive and a correct form computing the *same* quantity, so a
 difference is the trap and agreement refutes it.
@@ -149,6 +157,23 @@ difference is the trap and agreement refutes it.
    advantage summed to **2.16 against a real maximum of 1.05**, and the benchmark row counted the
    same value ten times to **4.11**. Top N on a rate needs the measure recomputed over the Others
    set, not aggregated across it. If you cannot do that, **do not put a rate behind Top N.**
+
+   The same fault on a chart: a **bridge adds its steps**, so a ratio bound to a Charts waterfall
+   makes both end totals sums of ratios — `references/design.md` §2.
+5. **A share-of-total denominator removes the axis column, not the fact table.**
+   `DIVIDE([x], CALCULATE([x], REMOVEFILTERS(Fact)))` also clears every filter that reaches `Fact`
+   through a relationship, so a slicer on a dimension stops applying to the denominator. Measured:
+   15.9% where the oracle said 21.3%, and seven bands summing to **74.9%**. Remove the column on the
+   axis instead — `CALCULATE([x], REMOVEFILTERS(Fact[Band]))` — and check that the shares sum to 100%
+   with a slicer set.
+6. **A selection-wide benchmark must be computed at the member's grain.** The benchmark is the same
+   measure over the whole selection (the `ALLSELECTED` pattern in `SKILL.md` 4b), so its denominator
+   counts whatever the measure counts. On a fact at team-match grain, a rate divided by
+   `DISTINCTCOUNT(Fact[MatchID])` gives the league per **match** (4.17 cards, both teams' cards) while
+   each team sits near 2.08 per **team-match**: every member rendered green against a bar none of them
+   could reach, and the same fault on points rendered every member red. Dividing by the rows at member
+   grain (`COUNTROWS(Fact)` here) gave 2.09 and 1.39, both matching the source. **Check: the benchmark
+   must fall inside the range of the members' values.**
 
 ☠️ **A variance % against a NEGATIVE base flips sign.** Measured twice independently:
 

@@ -229,9 +229,26 @@ titleSettings:   { show: bool(true), text: word('Net sales by month · [Period l
                    fontSize: num(12), alignment: word('left'), wrapLongTitle: bool(false) }
 // labelDisplayUnits is a NATIVE Power BI property (native visuals, columnFormatting, totals), not a
 // Zebra one: 0 Auto · 1 None · 1000 Thousands · 1000000 Millions, D-suffixed. Zebra visuals take
-// their units from the model's formatString and from the units keys in their own blobs.
+// their display unit from their own units keys, below, not from the native property.
 
 // Tables
+// dataLabelSettings.units -- a WORD enum. Rendered on Tables and Tables+; Charts not tested; Cards
+// take dataLabels.numberFormat instead.
+//   'Auto'    the default. Picks a unit VALUE BY VALUE, so one column reads 37M beside 517K and a
+//             total row reads 3K beside rows of 640 and 930: subtotals stop adding on screen.
+//   'None'    raw values (3,080 and 2,730 in that table). Ignores a percent format string: a
+//             ratio row with a dynamic format printed 0.0.
+//   'PowerBI' applies the measure's format string, dynamic formatStringDefinition included, so one
+//             column can carry % rows and number rows (-1.63% beside #,0.0). Rendered once, on
+//             Tables; another session saw it ignore a +0;-0;0 format, possibly while locked.
+//   'K' 'G'   a fixed scale ('K' appears in a Desktop-saved report). 'G' on a
+//             Tables+ whose Values[0] is a percent printed every cell 0.0, where 'Auto' printed
+//             26.1%. Never put a scale unit on a visual whose first measure is a percent.
+//   'P'       percent. On a measure already formatted as a percent it scales twice.
+//   Any other value: read it from the visual's capabilities before writing it.
+// A locked Tables+ and a Free-mode Charts+ both ignored units: if a change does nothing, check
+// the licence first.
+dataLabelSettings: { units: word('None') }   // or 'PowerBI' when the format strings carry the unit
 chartSettings:   { valueChart: num(5), relativeChart: num(1), absoluteChart: num(2),
                    showAsTable: bool(false),
                    calculations: word('["actual-plan","forecast-plan"]'),
@@ -326,8 +343,9 @@ not a default, not blank. Write all of them, using `""` where you want nothing.
                              "markerStyle": "", "bold": false } } }
 ```
 
-`showAsTable` is an **integer enum**, not a boolean — `2` is the in-cell chart. Inside a blob colour
-is a plain hex string (`"#0078D4"`), never the nested `solid`/`expr` shape used outside one.
+`showAsTable` is an **integer enum**, not a boolean — `0` not set (the visual's default, which can
+still draw bars), `1` the number only, `2` the in-cell chart.
+Inside a blob colour is a plain hex string (`"#0078D4"`), never the nested `solid`/`expr` shape used outside one.
 
 **`chartSettings.calculations` is a list of comparison pairs only**, one per variance slot, in display
 order (`["actual-previousYear","actual-plan"]`). Each pair brings its absolute and percent column; never

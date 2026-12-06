@@ -93,7 +93,7 @@ silently when the deepest path passes about 260 characters, and embedded custom 
    ```dax
    AC = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "AC")
    PL = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "PL")
-   PY = CALCULATE([AC], DATEADD('Calendar'[Date], -1, YEAR))
+   PY = CALCULATE([AC], DATEADD('Calendar'[Date], -1, YEAR))  // PY in the Scenario column? filter it like AC
    ```
    **On an existing model you may write these yourself** (`references/model-layer.md`: measures, a
    calendar and relationships are agent-authorable). Run **`references/preflight.md`** before you launch — it covers
@@ -330,10 +330,8 @@ on *All* it bridges every year at once, so the two ends are multi-year totals no
 - **Deviation from plan** → keep the plan, and put it on a **structural** axis — department, product,
   channel — where a bridge from plan to actual is exactly the right picture.
 
-☠️ **`chartType` will not rescue the wrong choice.** All six values the shipped templates use —
-`0D 1D 2D 3D 4D 7D` — rendered the *identical* bridge when a comparison was bound: six arms, same
-bindings, pixel-identical. Whatever selects the chart form with `Plan` bound, this property is not
-it. Choose the binding, not the chart type.
+☠️ **`chartType` will not rescue the wrong choice.** With `Plan` bound, all six values
+(`0D 1D 2D 3D 4D 7D`) rendered the identical bridge. Choose the binding, not the chart type.
 
 **Every card scales its own chart, so the charts across a KPI row are NOT comparable** — a card at
 36K and a card at 1M render the same bar height, while a row of tiles *reads* as a comparison. Cards'

@@ -277,6 +277,10 @@ sums; a Zebra Table computes a ratio row from its own rows through `categoriesMe
 (`references/recipes.md` recipe 1), and a ratio *column* from two `Values` measures. What you never
 do is aggregate a column that is already a percentage.
 
+**A per-unit ratio cut by a dimension that also sets its numerator's mix moves with the mix.** An
+average selling price by discount band rendered one band up +59%, which reads as a price rise; the
+band's product composition had changed. Show units, or the rate × mix decomposition above, instead.
+
 ## 7. From finding to message — materiality, cause, rank
 
 **A variance is a finding when it is material by more than one yardstick.** Three, and a seasoned
