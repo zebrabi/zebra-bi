@@ -56,7 +56,7 @@ function loadRules() {
   }
 }
 
-const { checkers } = require("./checkers.js");
+const { checkers, pageSizeNotes } = require("./checkers.js");
 const tmdl = require("./tmdl.js");
 const enc = require("./encoders.js");
 const wr = require("./writers.js");
@@ -377,6 +377,10 @@ function validateReport(args) {
     }
   }
 
+  // Report-shape facts that are not catalogue rules and not faults, so they never affect `clean`.
+  // See pageSizeNotes.
+  const notes = pageSizeNotes(project);
+
   const severityOrder = { "wont-open": 0, blank: 1, "wrong-numbers": 2, "looks-fine": 3 };
   findings.sort((a, b) => (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9));
 
@@ -390,6 +394,7 @@ function validateReport(args) {
     clean: findings.length === 0,
     counts: { ...counts, total: findings.length },
     findings,
+    notes,
     checked: project.checked,
     rulesRun: ran.length,
     // Never empty, and deliberately specific. A green result from this tool is not a claim
@@ -685,7 +690,9 @@ const VISUAL_SPEC_SCHEMA = {
       + "is how a slicer or a textbox gets onto the page." },
     position: { type: "object", description: "x, y, width and height are required. z defaults to "
       + "0. tabOrder is NOT derived from z — they are paint order and keyboard order, identical in "
-      + "only 58.8% of real files — so it is written only when you give it.",
+      + "only 58.8% of real files. write_visual writes it only when you give it; write_page and "
+      + "write_report number the visuals of a page in reading order (top to bottom, then left to "
+      + "right) when none of that page's visuals carries one.",
       properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" },
         height: { type: "number" }, z: { type: "number" }, tabOrder: { type: "number" } },
       required: ["x", "y", "width", "height"] },
@@ -695,6 +702,10 @@ const VISUAL_SPEC_SCHEMA = {
       + "{entity, property, kind?, displayName?, active?}. kind defaults from the role: Column for "
       + "Category and Group, Measure for everything else, measured at 100% both ways across 270 "
       + "corpus visuals. queryRef and nativeQueryRef are derived." },
+    altText: { type: "string", description: "Alt text for screen readers, written to "
+      + "visualContainerObjects.general.altText. Describe what the visual shows (the insight), not its "
+      + "title or type; Power BI documents a limit of 250 characters. Optional: nothing is written "
+      + "without it. A straight apostrophe is typeset as U+2019." },
     title: { description: "A string, or {text, show}. Sugar for titleSettings. Zebra titles accept "
       + "[Measure] tokens, which the visual resolves at render." },
     properties: { type: "object", description: PROPERTY_MAP_DESC },
@@ -755,7 +766,8 @@ const PAGE_SPEC_PROPERTIES = {
   displayName: { type: "string", description: "The tab label." },
   width: { type: "number", description: "Defaults to 1280." },
   height: { type: "number", description: "Defaults to 720." },
-  displayOption: { type: "string", description: "Defaults to FitToPage." },
+  displayOption: { type: "string", description: "Page view mode: FitToPage, FitToWidth or ActualSize. "
+    + "Always written; defaults to FitToPage, or ActualSize on a tooltip page." },
   type: { type: "string", description: "'Tooltip' makes this a canvas tooltip page. Needs page "
     + "schema 2.x; a 1.x schema cannot express it and the page silently stops being one." },
   visibility: { type: "string" },
@@ -1011,7 +1023,9 @@ const TOOLS = [
       "Check an unopened Power BI project (.pbip) for faults that render blank, wrong or " +
       "not at all. Returns what was checked, what was found, and what it could not see. " +
       "`ok` means the check ran, not that the project is fine: read `clean` (true only when " +
-      "there are no findings) and `counts` (findings per severity, and the total).",
+      "there are no findings) and `counts` (findings per severity, and the total). `notes` " +
+      "carries facts about the report's shape, such as pages of different sizes; they are " +
+      "informational and do not affect `clean`.",
     inputSchema: {
       type: "object",
       properties: {

@@ -330,6 +330,40 @@ check("the proposed page opens on one window, and AC, PL and PY under its slicer
   assert.ok(!r1.validation.findings.some((x) => x.code === "page-filter-hardcodes-the-period" || x.code === "slicer-filter-double-nested"), JSON.stringify(r1.validation.findings));
 });
 
+// --- reader-experience defaults of the written report -------------------------------------------
+
+check("the period slicer names its header and item text size as the slicer's own object groups", () => {
+  const files = tree(out1);
+  const slicer = JSON.parse(files["Sales.Report/definition/pages/p1/visuals/periodSlicer/visual.json"].toString("utf8"));
+  const o = slicer.visual.objects;
+  assert.deepStrictEqual(Object.keys(o).sort(), ["data", "general", "header", "items"]);
+  assert.strictEqual(o.header[0].properties.show.expr.Literal.Value, "true");
+  assert.strictEqual(o.items[0].properties.textSize.expr.Literal.Value, "10D");
+  assert.strictEqual(o.data[0].properties.mode.expr.Literal.Value, "'Dropdown'");
+  assert.ok(!("slicerHeader" in o) && !("textSize" in o.data[0].properties), "an old property name is still written");
+  // 64 px: above the 52 px floor at which a 10pt dropdown with its header showing was measured
+  // clean (slicer-height-must-clear-its-header), and clear of the table below it.
+  assert.strictEqual(slicer.position.height, 64);
+  const table = JSON.parse(files["Sales.Report/definition/pages/p1/visuals/p1Table/visual.json"].toString("utf8"));
+  assert.ok(slicer.position.y + slicer.position.height <= table.position.y, "the slicer overlaps the table");
+});
+
+check("every written page has one size and an explicit view mode, and report.json keeps the base theme Desktop has opened", () => {
+  const files = tree(out1);
+  const pages = Object.entries(files).filter(([k]) => /\/pages\/[^/]+\/page\.json$/.test(k)).map(([, b]) => JSON.parse(b.toString("utf8")));
+  assert.ok(pages.length >= 1, "no page.json written");
+  for (const pg of pages) assert.deepStrictEqual([pg.displayOption, pg.width, pg.height], ["FitToPage", 1280, 720], pg.name);
+  const report = JSON.parse(files["Sales.Report/definition/report.json"].toString("utf8"));
+  assert.strictEqual(report.themeCollection.baseTheme.name, "CY23SU08");
+});
+
+check("the slicer is read before the table it filters", () => {
+  const files = tree(out1);
+  const read = (n) => JSON.parse(files[`Sales.Report/definition/pages/p1/visuals/${n}/visual.json`].toString("utf8")).position.tabOrder;
+  assert.strictEqual(read("periodSlicer"), 0);
+  assert.strictEqual(read("p1Table"), 1000);
+});
+
 // --- previous year, case by case ----------------------------------------------------------------
 
 /**
@@ -792,6 +826,16 @@ check("a two-level statement table (group, then line) over both orders validates
       properties: { "sortSettings.categorySort": 0, "sortSettings.chartSort": 0 } }] }] } });
   assert.strictEqual(r.validation.findings.length, 0, JSON.stringify(r.validation.findings));
   assert.ok(!(r.warnings || []).some((w) => /no sortSettings/.test(w)), JSON.stringify(r.warnings));
+});
+check("a tabOrder the caller gave in the pages spec is written as given", () => {
+  const out = target();
+  const ref = (p) => ({ entity: "ledger", property: p, kind: "Measure" });
+  write({ name: "K", outPath: out, source: { path: ledgerSrc() }, pages: { pages: [{ name: "pl", displayName: "P&L", visuals: [
+    { name: "statement", visualType: "ZebraBITablesPlus3E6085701D7B426980C3859B16327993",
+      position: { x: 16, y: 16, z: 1000, width: 1000, height: 600, tabOrder: 4000 },
+      bindings: { Category: [{ entity: "ledger", property: "Group", kind: "Column" }], Values: [ref("Amount AC")] } }] }] } });
+  const k = Object.entries(tree(out)).find(([f]) => f.endsWith("/statement/visual.json"));
+  assert.strictEqual(JSON.parse(k[1].toString("utf8")).position.tabOrder, 4000);
 });
 check("proposed pages sort an ordered column by its order, not by value", () => {
   const out = target();
