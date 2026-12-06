@@ -83,15 +83,30 @@ optional accelerator, never a prerequisite.
   *"Issues were found"* modal is the exception: it exposes no text, not even to its clipboard
   button, so `PrintWindow` that one and read the image.
 
-  **And match `msmdsrv` to the right PID:** `Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe'
-  AND ParentProcessId=$pid"`. A bare `Get-Process msmdsrv` returns every instance, so with two
-  Desktop windows open you connect to the wrong model and read someone else's numbers.
+  **The exit prompts are a second exception.** *"Do you want to save your changes?"* and *"Auto
+  recovery"* are HTML dialogs in a child window of class `Internet Explorer_Server`; UI Automation
+  returns unnamed panes and no buttons. Send `WM_HTML_GETOBJECT` to that child and take its HTML
+  document: it gives the text, and the buttons are `div[role=button]` elements whose `click()`
+  answers the prompt. ☠️ **Never confirm an exit prompt's default.** The Auto recovery prompt opens
+  with *"No, remove the files."* pre-selected, so confirming it deletes the user's recovered work.
+  Choose the option that keeps the files.
+
+  **And match `msmdsrv` to the right PID:** find `PBIDesktop.exe` whose `CommandLine` contains the
+  full `.pbip` path (`Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'"`), then
+  `Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$pbiPid"` (a
+  project opened from inside Desktop is not on the command line; fall back to the window title and
+  stop if two windows share it). A bare
+  `Get-Process msmdsrv` returns every instance, and a window title is not unique when two projects
+  share a name, so with two Desktop windows open you connect to the wrong model and read someone
+  else's numbers.
 - **Screenshot** — `PrintWindow(hwnd, hdc, 2)` (`PW_RENDERFULLCONTENT`) into a `System.Drawing`
   bitmap sized from `GetWindowRect`. **This reads the window's own surface, so Desktop does not need
   to be in front** — the user keeps their focus and you never photograph your own terminal.
   **Call `SetProcessDPIAware()` first**: without it PowerShell is DPI-unaware, the rect comes back in
   *logical* pixels (1933×1045) while the capture is *physical* (3866×2090), so you silently get the
   top-left quadrant, magnified — which reads as "Desktop opened zoomed in".
+  **Judge a colour (an invert, a variance sign) on a crop of that full-resolution capture, enlarged.**
+  On a downscaled page screenshot a red bar and a green bar are a few pixels either way.
 - **Per-page capture — select the page tab through UI Automation. Do not restart.** The page tabs
   are real `TabItem` elements exposing `SelectionItemPattern`, and UIA does not need the window
   focused, so it has none of the `SendKeys("^{PGDN}")` foreground-lock problem (that keystroke lands
@@ -105,9 +120,16 @@ optional accelerator, never a prerequisite.
   $tab = $null; $tries = 0
   while (-not $tab -and $tries -lt 40) {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
-    $cond = New-Object System.Windows.Automation.PropertyCondition(
-              [System.Windows.Automation.AutomationElement]::NameProperty, $pageDisplayName)
-    $tab  = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    $name = [System.Windows.Automation.AutomationElement]::NameProperty
+    $cond = New-Object System.Windows.Automation.OrCondition(   # a hidden page is "Hidden <name>"
+              (New-Object System.Windows.Automation.PropertyCondition($name, $pageDisplayName)),
+              (New-Object System.Windows.Automation.PropertyCondition($name, "Hidden $pageDisplayName")))
+    $isTab = New-Object System.Windows.Automation.PropertyCondition(   # the page navigator shares the Name
+              [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+              [System.Windows.Automation.ControlType]::TabItem)
+    $scope = [System.Windows.Automation.TreeScope]::Descendants
+    $tab  = $root.FindFirst($scope, (New-Object System.Windows.Automation.AndCondition($cond, $isTab)))
+    if (-not $tab -and $tries -ge 4) { $tab = $root.FindFirst($scope, $cond) }   # caption-only fallback
     if (-not $tab) { Start-Sleep -Milliseconds 250; $tries++ }
   }
   $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -129,6 +151,11 @@ optional accelerator, never a prerequisite.
   the descendants for the caption, keep only `ControlType.TabItem`, and fall back to the caption-only
   match if that leaves you nothing. Budget ~550 ms for the
   first full sweep of the tree.
+
+  **A hidden page's tab is named `Hidden <displayName>`.** A page with `visibility:
+  HiddenInViewMode` appears in UI Automation under that prefixed name, so an exact match on the
+  `displayName` never finds it and the sweep skips the page. Match either form. A drillthrough
+  target is usually hidden, so this is the page a drillthrough check exists to capture.
 
   **Rewriting `pages.json` → `activePageName` and reloading does NOT move the viewport** — settled,
   three pages, three `{"success":true}` replies, and the tab bar never moved off the page it was on.
@@ -207,7 +234,10 @@ Desktop through secure local APIs", **on by default** since the June 2026 releas
   ADOMD query returns the new values immediately — but a page that was already on screen keeps
   showing the old numbers, and a UIA page switch does **not** refresh it either. A measure changed
   to `* 1.4` read `212.3M` over ADOMD and `106.1M` on the page at the same moment. So a DAX oracle
-  is trustworthy straight after a reload; the *screen* is not.
+  is trustworthy straight after a reload; the *screen* is not. **The same holds for comment text
+  and `[Measure]` title tokens:** ADOMD can return the corrected comment text while the canvas still
+  shows the old bubbles, so a comment-layer fix cannot be judged on the frame after a model reload.
+  The report-only reload at the end of the sequence below is what repaints them.
 
   ☠️ **It does not materialise a calculated (DATATABLE) partition. Run a TMSL refresh.** Until you
   do, new tables are not in the model the visuals can see: the Data pane still lists the *old*
@@ -218,9 +248,16 @@ Desktop through secure local APIs", **on by default** since the June 2026 releas
   screenshot in a whole session of render work before anyone noticed them.
 
   **So the sequence after a model change is: write → `reload {reloadModelDefinition: true}` →
-  TMSL refresh → then look.** The refresh is ~0.3–1.6 s over ADOMD with nothing installed
-  (`references/model-layer.md` has the recipe). Do it as part of the LOAD, not at the end of the
-  loop: bolting it on afterwards is what makes a working path look like a dead end.
+  TMSL refresh (`calculate` when only measures or calculated objects changed) →
+  `reload {reloadModelDefinition: false}` → then look.** The refresh is ~0.3–1.6 s over ADOMD with
+  nothing installed (`references/model-layer.md` has the recipe). Do it as part of the LOAD, not at
+  the end of the loop: bolting it on afterwards is what makes a working path look like a dead end.
+
+  The same three steps clear Desktop 2.159's *"This project's files were changed externally. Apply
+  to view the latest changes."* banner, which it shows when files change under an open project. Run them before anything saves from that instance:
+  a save from a stale instance can write its old model and pages back over your edits. If the
+  reload is refused or raises a modal, close Desktop answering Don't save and cold-open; never save
+  from that instance.
 
   With the refresh in place, a warm instance takes a **wholly new model plus a new report layer**
   and renders correctly — write, reload, refresh and two checked pages in **19.2 s** against ~40 s
@@ -250,12 +287,33 @@ and treat `true` as a stop.
 > not to pick up a change is not evidence that reload does not pick up changes. Run the other arm,
 > and re-run, before you conclude anything: **one failure is not proof that its neighbours fail.**
 
+**What a warm reload cannot show you — cold-open before you believe these.** The warm loop is right
+for applying edits; for these three it shows a state the file does not hold:
+
+- ☠️ **Zebra visuals missing after a "successful" reload.** A reload can return `success`, raise no
+  modal and let the ink plateau settle while every Zebra visual on a page is absent: not grey boxes,
+  not errors, just gone. It can follow `visual.json` files rewritten in place or a model reload plus
+  TMSL refresh, and a second capture seconds later stays blank. Run one report-only reload, and if the page is still missing its visuals, cold-open the identical
+  bytes before you record anything: a further reload or a cold open usually renders every visual. A blank after a reload is not evidence that a property or a binding failed. The cause is
+  not known.
+- **Expansion, drill and collapse.** A reload resets hierarchy expansion state: the same file
+  renders fully expanded on a cold open and collapsed after reload plus refresh. Judge
+  `expansionStates`, drill and collapse behaviour on a cold open only, or a reset visual reads as
+  the property working (or as two arms that agree).
+- **Comment text and title tokens after a model reload** — run the full sequence above, ending in
+  the report-only reload, before you capture.
+
+One more symptom may occur: after a model reload on a Power Query model (Desktop 2.160) the Data
+pane can read *"You haven't loaded any data yet"* while a DAX query returns rows and the page's Zebra
+visual stays blank; a cold restart plus TMSL refresh recovers it.
+
 **What still needs a cold restart: `definition/report.json`, and a model reload that Desktop
 refused.** A registration change is only read at open. A model change is **not** a restart case:
 `file.reload/v1` with `reloadModelDefinition: true` followed by the TMSL refresh swaps the whole
 model into the warm instance (19 s against a 40 s cold open, measured). The restart is for the
 refusal — a modal on reload, or a refresh that never returns after a table was removed — and then
-it is a restart, never a retry.
+it is a restart, never a retry. A cold open to *check* one of the cases above is verification, not
+a way to apply an edit.
 **A new `pages/<name>/` directory IS picked up by `file.reload/v1` with no restart** — report-only reload, `reloadModelDefinition: false`, 675 ms,
 confirmed twice, with the new page appearing in the tab bar and rendering.
 
@@ -279,7 +337,8 @@ from then on, per real project:
 2. `file.reload/v1 {reloadModelDefinition: true}`,
 3. **TMSL refresh** — a calculated partition is not materialised by the reload, and the two banners
    are the tell,
-4. select each page and capture.
+4. `file.reload/v1 {reloadModelDefinition: false}`,
+5. select each page and capture.
 
 ☠️ **The scaffold's active page id MUST exist in the payload, or Desktop refuses the whole
 definition.** `pages.json` names an `activePageName`; if the payload has no page directory with that
@@ -303,9 +362,10 @@ So:
   page tab, ~70 ms, no focus needed. See *Per-page capture* above. This is the single biggest
   saving in the loop: a 4-page verify sweep goes from four cold restarts to one reload and four tab
   switches.
-- **A cold restart is for `definition/report.json`, and for a model reload Desktop refused. That
-  is all.** A model edit is reload plus refresh. Never restart to apply an edit and never restart
-  to reach a page — either habit makes this loop an order of magnitude slower than it is.
+- **A cold restart is for `definition/report.json`, and for a model reload Desktop refused; a cold
+  open is also how you check what a warm reload cannot show (above).** A model edit is reload plus
+  refresh. Never restart to apply an edit and never restart to reach a page — either habit makes
+  this loop an order of magnitude slower than it is.
 
 **Reload can be blocked by model-side state**, and
 there are two distinct causes, neither specific to a model carried over by file-copy. Errors arrive one per ~0.65–1.0s, so
@@ -341,7 +401,16 @@ and that step is yours, never the user's.
 ```powershell
 # 1. msmdsrv only exists while Desktop has the model open. Its own path gives you the bin dir,
 #    so never hard-code the version number (it changes on every Desktop update).
-$srv  = Get-Process msmdsrv                      # if this is empty, Desktop isn't open
+#    Pick YOUR Desktop by the .pbip path on its command line (window titles repeat when two
+#    projects share a name), then its msmdsrv by parent PID. A project opened from inside Desktop
+#    is not on the command line: then match MainWindowTitle, and stop if two windows share it.
+$pbip = '<full path to your .pbip>'
+$pbi  = @(Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'" |
+          Where-Object { $_.CommandLine -and
+                         $_.CommandLine.IndexOf($pbip, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+if ($pbi.Count -ne 1) { throw "Found $($pbi.Count) PBIDesktop processes with $pbip on the command line; expected 1." }
+$msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$($pbi[0].ProcessId)"
+$srv  = Get-Process -Id $msm.ProcessId
 $dll  = Join-Path (Split-Path $srv.Path) 'Microsoft.PowerBI.AdomdClient.dll'
 $port = (Get-NetTCPConnection -OwningProcess $srv.Id -State Listen |
          Where-Object { $_.LocalAddress -eq '127.0.0.1' } | Select-Object -First 1).LocalPort

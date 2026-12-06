@@ -496,7 +496,8 @@ Two consequences that catch people:
 
 `expansionStates` is a member of **`visual`** (a sibling of `visualType` / `query` / `objects`), and
 it is what lets a page open already expanded where the point is, instead of making the reader click
-to it.
+to it. **Check it on a cold open:** `file.reload/v1` resets expansion state, so a warm capture shows a
+reset visual whatever the file says (`references/verify-loop.md`).
 
 ```jsonc
 "expansionStates": [{

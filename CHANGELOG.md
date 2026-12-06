@@ -140,6 +140,7 @@ though they shipped would misrepresent what anyone could have installed.
   names the nearest existing names, single-quotes bare table references, and refuses a write that
   would add a validator finding. It changes one table file, keeps every other byte of it, and
   returns the exact text added and removed.
+- The verify loop now names what a warm `file.reload/v1` cannot show (Zebra visuals missing after a successful reload, reset expansion state, stale comment text and title tokens) and asks for a cold open before believing them; ends the model-change sequence with a report-only reload; finds Desktop by the project path on its command line; finds hidden page tabs by their `Hidden ` prefix; reads the exit prompts through their HTML document and never confirms the Auto recovery default.
 - `write_project` from a folder loads a file as a table only when it reads as data (a fact, a date
   or amount column, or a join to another file); the rest are listed under `skipped` with the reason,
   a file named in `tables` always loads, and the assumptions name every file loaded.

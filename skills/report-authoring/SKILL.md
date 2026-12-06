@@ -68,9 +68,10 @@ silently when the deepest path passes about 260 characters, and embedded custom 
      Add*, once per machine; the 60-second seed only for **organizational-store-only** tenants.
      Recovery, never a prerequisite. A Zebra visual in **Free** mode is a licence, not a
      registration, problem — a key the user pastes activates it from the file (`visuals.md`).
-2. **Desktop must be closed while you write.** Ask, and say why: it does not watch the filesystem,
-   so it will keep showing the old report *and* overwrite your edits when it next saves. Tell them
-   explicitly when to open it and when to close it again. Do not edit files while it is open.
+2. **Desktop must be closed while you write.** Ask, and say why: it keeps showing the old report
+   (2.159 shows a *"changed externally"* banner) *and* can overwrite your edits when it next saves.
+   Tell them when to open and close it. Do not edit files while it is open; if you did, see
+   `references/verify-loop.md` before anything saves.
 
    ⚠️ **And a Desktop SAVE is an edit by another author — re-verify after one.** `.pbip` ships
    `enableAutoRecovery: true`, so **Desktop can save on its own** with nobody touching it; that
@@ -851,7 +852,8 @@ project opening from `cache.abf`).
 
 A Zebra visual has **three** render states, not two, and the third reads as *my bindings are wrong*
 when nothing is wrong at all. A blank canvas after a force-kill is a paint failure, not a load
-failure. Both are in **`references/verify-loop.md`**, with the settle thresholds and what may safely
+failure. A warm reload can hide Zebra visuals and resets expansion state; judge those on a cold
+open. All of it is in **`references/verify-loop.md`**, with the settle thresholds and what may safely
 overlap. **Read it before you trust a screenshot.**
 
 ### Launching, reloading and capturing — read `references/verify-loop.md`
@@ -866,9 +868,7 @@ Two rules from it change what you do *now*, while you are still writing:
 - **Check the MODEL before the first open.** Every report-layer fault costs a reload — about a
   second, with the file and the reason named. A model fault costs a **cold open**, because a model
   Desktop refused is not a model you can reload against.
-- **Author the whole increment, then check it once.** Pre-flight and validate read the project from
-  disk, so running them after each of twenty writes costs twenty times as much and tells you nothing
-  the single run at the end would not.
+- **Author the whole increment, then check it once** (see above).
 
 ## Registration
 

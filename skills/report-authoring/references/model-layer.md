@@ -219,9 +219,15 @@ clear, zero clicks):
 ```powershell
 # 1. Find the right Desktop instance. msmdsrv is a CHILD process of its PBIDesktop,
 #    so the mapping is exact even with several Desktops open.
-$pbi  = Get-Process PBIDesktop | Where-Object { $_.MainWindowTitle -match '<your project>' }
-$msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe'" |
-        Where-Object { $_.ParentProcessId -eq $pbi.Id }
+#    Pick YOUR Desktop by the .pbip path on its command line (window titles repeat when two
+#    projects share a name), then its msmdsrv by parent PID. A project opened from inside Desktop
+#    is not on the command line: then match MainWindowTitle, and stop if two windows share it.
+$pbip = '<full path to your .pbip>'
+$pbi  = @(Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'" |
+          Where-Object { $_.CommandLine -and
+                         $_.CommandLine.IndexOf($pbip, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+if ($pbi.Count -ne 1) { throw "Found $($pbi.Count) PBIDesktop processes with $pbip on the command line; expected 1." }
+$msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$($pbi[0].ProcessId)"
 $srv  = Get-Process -Id $msm.ProcessId
 $port = (Get-NetTCPConnection -OwningProcess $msm.ProcessId -State Listen |
          Where-Object { $_.LocalAddress -eq '127.0.0.1' } | Select-Object -First 1).LocalPort
@@ -298,7 +304,9 @@ your edits, and budget a cold restart (your own first open's time, plus the refr
 **That holds on Desktop 2.156; later builds can differ.** On Desktop 2.159 a report-only reload
 (`reloadModelDefinition: false`) on a PQ-backed model with a `cultures/` file can succeed in about 2.5 s
 with no modal. On 2.159 and later, try a report-only reload first, look for a modal either way, and keep
-the cold-restart budget for model changes.
+the cold-restart budget for model changes: on Desktop 2.160 a model reload after a TMDL change on a
+Power Query-backed model can raise the same PackageSession modal, and then only a cold restart
+recovers.
 
 **And screenshot the screen after any state-changing bridge call**, not only when something already
 looks wrong. A modal wedges the bridge, and the CLI can neither see nor dismiss it; a return code is not evidence that it didn't happen.
