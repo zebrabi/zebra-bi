@@ -56,17 +56,20 @@ def app_key():
         path = os.path.join(os.path.dirname(S.CACHE), "report-builder.key")
         key = read_key(path)
         if not KEY.fullmatch(key or ""):
-            S.private_dir(os.path.dirname(path))
+            S.secret_dir(os.path.dirname(path))
             tmp = "%s.%s.tmp" % (path, secrets.token_hex(4))
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
                 with os.fdopen(fd, "w") as f:
+                    S.private_file(tmp)  # before the key is in it; the link and the rename keep it
                     f.write(secrets.token_hex(32))
                 if key is None:
                     with contextlib.suppress(FileExistsError):
                         os.link(tmp, path)  # only if no other process made one meanwhile
                 else:
                     S.replace_file(tmp, path)  # a broken one
+            except PermissionError as e:
+                raise S.cannot_keep(os.path.dirname(path), e) from None
             finally:
                 if os.path.exists(tmp):
                     os.remove(tmp)
@@ -100,7 +103,7 @@ def app_page(name="builder"):
         try:
             with open(path, encoding="utf-8") as f:
                 page = f.read().replace(KEY_SLOT, app_key())
-        except OSError as e:  # the chat's tools still work; this page cannot
+        except (OSError, S.Failed) as e:  # the chat's tools still work; this page cannot
             log("the %s page is unavailable:" % name, e)
             state[slot] = (None, "ui://zebra-bi/%s.html" % base)
         else:
@@ -517,9 +520,7 @@ def record(refusal):
     entry = kept_entry()
     if entry is None:
         return
-    S.private_dir(os.path.dirname(S.AUTH))
-    S.write_atomic(refusal_path(), json.dumps(dict(refusal, endpoint=S.ENDPOINT, sign_in=token_id(entry), at=int(time.time()))),
-                   mode=0o600)
+    S.write_private(refusal_path(), json.dumps(dict(refusal, endpoint=S.ENDPOINT, sign_in=token_id(entry), at=int(time.time()))))
 
 
 def recorded(entry):

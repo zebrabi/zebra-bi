@@ -220,9 +220,14 @@ though they shipped would misrepresent what anyone could have installed.
   builder's key (`$CLAUDE_PLUGIN_DATA`, else `~/.cache/zebra-bi`) is made private, as the README says of
   those files. Windows ignores the mode that makes them `0600` elsewhere, so a data folder made by the host
   kept the access list it inherited from its parent, which can name Users or more; Pythons before the fix
-  for CVE-2024-4030 also left a folder they made that way. The scripts now give the folder a protected
-  access list of SYSTEM, Administrators and the file's owner, passed down to the files already in it. The
-  token stays readable by administrators and the system, as a `0600` file is by root.
+  for CVE-2024-4030 also left a folder they made that way. A folder that holds only what the scripts keep now
+  gets a protected access list of SYSTEM, Administrators, the file's owner and the running user, passed down
+  to the files already in it. A folder that holds anything else is not rewritten: the sign-in files in it are
+  closed one by one, as they are written, and one line on stderr says so when its list names Users,
+  Authenticated Users or Everyone. The token stays readable by administrators and the system, as a `0600`
+  file is by root. A sign-in that cannot be kept for want of access stops with a line that says to set
+  `CLAUDE_PLUGIN_DATA` to a folder you own; on a volume without access lists one line says Windows cannot
+  restrict the files.
 
 ## 0.3.2 — 2026-11-04
 

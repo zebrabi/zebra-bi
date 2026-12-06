@@ -116,59 +116,197 @@ def replace_file(src, dst):
 
 
 _private_dirs = set()
+KEPT = ("auth.json", "sign-in.json", "sign-in.lock", "refusal.json", "report-builder.key")  # what the scripts keep beside auth.json
+SYSTEM_ADMINS_OWNER = "(A;%s;FA;;;SY)(A;%s;FA;;;BA)(A;%s;FA;;;OW)"
 
 
 def private_dir(path):
-    """os.makedirs(path, exist_ok=True) for a folder the scripts keep secrets in (auth.json, sign-in.json,
-    refusal.json, the report builder's key, the renderer cache). Mode 0700 on POSIX. Windows has no mode bits, and
-    since CPython's fix for CVE-2024-4030 only a folder that makedirs creates gets a private list, and only on the
-    Pythons that have the fix; a data folder the host made (CLAUDE_PLUGIN_DATA) keeps the list it inherited, which
-    can name Users or more. So on Windows this sets, once per process for each folder, a protected list (nothing
-    inherited from the parent) that holds SYSTEM, Administrators and OWNER RIGHTS, full control, passed down to
-    what the folder holds, files already there included.
+    """os.makedirs(path, exist_ok=True) for the folder the scripts keep secrets in (auth.json, sign-in.json,
+    refusal.json, the report builder's key). Mode 0700 on POSIX. Windows has no mode bits; since CPython's fix for
+    CVE-2024-4030 a folder that makedirs creates there gets a private list, but only on the Pythons that have the
+    fix, and a folder that already exists, such as the data folder a host makes ($CLAUDE_PLUGIN_DATA), keeps the list
+    it inherited, which can name Users or more.
+
+    So on Windows, once per process for each folder, this closes it in one of two ways. A folder that holds nothing
+    but what the scripts keep (the names in KEPT, `renderer` and temporary files) gets a protected list, nothing
+    inherited from its parent, of SYSTEM, Administrators, OWNER RIGHTS and the current user, full control, passed
+    down to what is in it; it is left alone when it has that list already. Any other folder is not rewritten, since
+    something else lives there: the files the scripts keep in it are closed one by one, and one line on stderr says
+    so when its list names Users, Authenticated Users or Everyone.
 
     SYSTEM and Administrators keep access because they can take it anyway, an administrator by taking ownership and
     SYSTEM through its privileges, which is the position of root on a 0600 file; leaving them out would not keep them
-    out, and it would stop backup and antivirus services. OWNER RIGHTS is the user who made the file, so a
-    non-elevated administrator, whose token holds Administrators as deny-only, still reads it."""
+    out, and it would stop backup and antivirus services. OWNER RIGHTS covers the user who made the file, so a
+    non-elevated administrator, whose token holds Administrators as deny-only, still reads it. The current user is
+    named too, since OWNER RIGHTS means nothing for a folder owned by Administrators (made from an elevated shell),
+    SYSTEM or another account, and without the entry the user would lock themselves out.
+
+    Raises OSError when Windows refuses; secret_dir wraps that for the callers that report it to the user."""
+    key = os.path.normcase(os.path.abspath(path))
     made = not os.path.isdir(path)
     os.makedirs(path, mode=0o700, exist_ok=True)
-    if os.name == "nt" and (made or path not in _private_dirs):
+    if os.name == "nt" and (made or key not in _private_dirs):
         _windows_private_dir(path)
-        _private_dirs.add(path)
+        _private_dirs.add(key)
 
 
-def _windows_private_dir(path):
-    """SetNamedSecurityInfoW with the protected list described at private_dir. Raises OSError when Windows refuses,
-    except on a volume that has no access lists (FAT, some network shares), where nothing can be done."""
+def secret_dir(path):
+    """private_dir, with an access failure said as Failed in a line that names the way out."""
+    try:
+        private_dir(path)
+    except OSError as e:
+        raise cannot_keep(path, e) from None
+
+
+def cannot_keep(folder, error):
+    return Failed("Zebra BI cannot keep its sign-in in %s (%s). Set CLAUDE_PLUGIN_DATA to a folder you own." % (
+        folder, clean(error, 200)))
+
+
+def private_file(path):
+    """Close one file the scripts keep for the user alone. Windows only, where the mode given to os.open does
+    nothing: the file gets a protected list of SYSTEM, Administrators, OWNER RIGHTS and the current user. A file made
+    in a closed folder has it already by inheritance; this is for a folder that could not be rewritten."""
+    if os.name == "nt":
+        code = _windows_set(path, "D:P" + SYSTEM_ADMINS_OWNER % ("", "", "") + "(A;;FA;;;%s)" % _windows_sid())
+        if code and code not in NO_ACLS:
+            raise _windows_error(code)
+
+
+NO_ACLS = (1, 50)  # invalid function, not supported: a volume without access lists (FAT, some network shares)
+_win = []
+
+
+def _windows_api():
+    """advapi32 and kernel32 with the argument types set, once."""
+    if not _win:
+        import ctypes
+        from ctypes import wintypes
+        adv = ctypes.WinDLL("advapi32", use_last_error=True)
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        ptr = ctypes.c_void_p
+        k32.LocalFree.argtypes = (ptr,)
+        k32.LocalFree.restype = ptr
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        adv.OpenProcessToken.argtypes = (wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE))
+        adv.GetTokenInformation.argtypes = (wintypes.HANDLE, ctypes.c_int, ptr, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD))
+        adv.ConvertSidToStringSidW.argtypes = (ptr, ctypes.POINTER(ctypes.c_wchar_p))
+        adv.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = (
+            wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ptr), ctypes.POINTER(wintypes.DWORD))
+        adv.ConvertSecurityDescriptorToStringSecurityDescriptorW.argtypes = (
+            ptr, wintypes.DWORD, wintypes.DWORD, ctypes.POINTER(ctypes.c_wchar_p), ctypes.POINTER(wintypes.DWORD))
+        adv.GetSecurityDescriptorDacl.argtypes = (
+            ptr, ctypes.POINTER(wintypes.BOOL), ctypes.POINTER(ptr), ctypes.POINTER(wintypes.BOOL))
+        adv.GetNamedSecurityInfoW.argtypes = (wintypes.LPCWSTR, ctypes.c_int, wintypes.DWORD, ptr, ptr, ctypes.POINTER(ptr), ptr, ctypes.POINTER(ptr))
+        adv.GetNamedSecurityInfoW.restype = wintypes.DWORD
+        adv.SetNamedSecurityInfoW.argtypes = (wintypes.LPWSTR, ctypes.c_int, wintypes.DWORD, ptr, ptr, ptr, ptr)
+        adv.SetNamedSecurityInfoW.restype = wintypes.DWORD
+        _win.extend((ctypes, wintypes, adv, k32, ptr))
+    return _win
+
+
+def _windows_error(code):
     import ctypes
-    from ctypes import wintypes
-    adv = ctypes.WinDLL("advapi32", use_last_error=True)
-    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    ptr = ctypes.c_void_p
-    k32.LocalFree.argtypes = (ptr,)
-    k32.LocalFree.restype = ptr
-    adv.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = (
-        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(ptr), ctypes.POINTER(wintypes.DWORD))
-    adv.GetSecurityDescriptorDacl.argtypes = (
-        ptr, ctypes.POINTER(wintypes.BOOL), ctypes.POINTER(ptr), ctypes.POINTER(wintypes.BOOL))
-    adv.SetNamedSecurityInfoW.argtypes = (wintypes.LPWSTR, ctypes.c_int, wintypes.DWORD, ptr, ptr, ptr, ptr)
-    adv.SetNamedSecurityInfoW.restype = wintypes.DWORD
+    return ctypes.WinError(code)
+
+
+_user_sid = []
+
+
+def _windows_sid():
+    """The SID, as text, of the user this process runs as (the same for its elevated and non-elevated processes)."""
+    if not _user_sid:
+        ctypes, wintypes, adv, k32, ptr = _windows_api()
+        token = wintypes.HANDLE()
+        if not adv.OpenProcessToken(k32.GetCurrentProcess(), 0x8, ctypes.byref(token)):  # TOKEN_QUERY
+            raise _windows_error(ctypes.get_last_error())
+        try:
+            need = wintypes.DWORD()
+            adv.GetTokenInformation(token, 1, None, 0, ctypes.byref(need))  # TokenUser: ask for the size
+            buf = ctypes.create_string_buffer(need.value)
+            if not adv.GetTokenInformation(token, 1, buf, need, ctypes.byref(need)):
+                raise _windows_error(ctypes.get_last_error())
+            text = ctypes.c_wchar_p()
+            if not adv.ConvertSidToStringSidW(ctypes.cast(buf, ctypes.POINTER(ptr))[0], ctypes.byref(text)):
+                raise _windows_error(ctypes.get_last_error())
+            _user_sid.append(text.value)
+            k32.LocalFree(ctypes.cast(text, ptr))
+        finally:
+            k32.CloseHandle(token)
+    return _user_sid[0]
+
+
+def _windows_sddl(path):
+    """The access list of path as SDDL text, e.g. D:PAI(A;OICI;FA;;;SY)."""
+    ctypes, wintypes, adv, k32, ptr = _windows_api()
+    acl, sd = ptr(), ptr()
+    code = adv.GetNamedSecurityInfoW(path, 1, 0x4, None, None, ctypes.byref(acl), None, ctypes.byref(sd))
+    if code:
+        raise _windows_error(code)
+    try:
+        text = ctypes.c_wchar_p()
+        if not adv.ConvertSecurityDescriptorToStringSecurityDescriptorW(sd, 1, 0x4, ctypes.byref(text), None):
+            raise _windows_error(ctypes.get_last_error())
+        try:
+            return text.value
+        finally:
+            k32.LocalFree(ctypes.cast(text, ptr))
+    finally:
+        k32.LocalFree(sd)
+
+
+def _windows_set(path, sddl):
+    """Replace the access list of path with sddl, protected from its parent, and return the Windows error code (0 for
+    none)."""
+    ctypes, wintypes, adv, k32, ptr = _windows_api()
     sd = ptr()
-    # D:P = protected list; each entry is allow, inherit to files and folders, full access, to SYSTEM, Administrators, OWNER RIGHTS
-    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(
-            "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;OW)", 1, ctypes.byref(sd), None):
-        raise ctypes.WinError(ctypes.get_last_error())
+    if not adv.ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl, 1, ctypes.byref(sd), None):
+        raise _windows_error(ctypes.get_last_error())
     try:
         present, defaulted, dacl = wintypes.BOOL(), wintypes.BOOL(), ptr()
         if not adv.GetSecurityDescriptorDacl(sd, ctypes.byref(present), ctypes.byref(dacl), ctypes.byref(defaulted)):
-            raise ctypes.WinError(ctypes.get_last_error())
+            raise _windows_error(ctypes.get_last_error())
         # SE_FILE_OBJECT; DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION
-        code = adv.SetNamedSecurityInfoW(path, 1, 0x4 | 0x80000000, None, None, dacl, None)
+        return adv.SetNamedSecurityInfoW(path, 1, 0x4 | 0x80000000, None, None, dacl, None)
     finally:
         k32.LocalFree(sd)
-    if code and code not in (1, 50):  # invalid function, not supported: a volume without access lists
-        raise ctypes.WinError(code)
+
+
+def _windows_private_dir(path):
+    """Close a folder as private_dir describes. The folder's list is read first and written only when it differs."""
+    entries = SYSTEM_ADMINS_OWNER % ("OICI", "OICI", "OICI") + "(A;OICI;FA;;;%s)" % _windows_sid()
+    current = _windows_sddl(path)
+    names = os.listdir(path)
+    ours = all(n in KEPT or n == "renderer" or n.endswith(".tmp") for n in names)
+    if ours:
+        flags, _, aces = current[2:].partition("(")
+        if "P" in flags and "(" + aces == entries:
+            return
+        code = _windows_set(path, "D:P" + entries)
+        if code and code in NO_ACLS:
+            print("Zebra BI: %s is on a volume without access lists, so Windows cannot keep its files to you alone. "
+                  "Set CLAUDE_PLUGIN_DATA to a folder on an NTFS drive." % path, file=sys.stderr)
+        elif code:
+            raise _windows_error(code)
+        return
+    for name in names:
+        if name in KEPT or name.endswith(".tmp"):
+            private_file(os.path.join(path, name))
+    if re.search(r";;;(BU|AU|WD)\)", current):
+        print("Zebra BI: %s holds other files and its access list names Users, Authenticated Users or Everyone, so it "
+              "is left as it is and only the sign-in files in it are closed to you. Set CLAUDE_PLUGIN_DATA to a "
+              "folder of its own to close the whole folder." % path, file=sys.stderr)
+
+
+def write_private(path, data):
+    """write_atomic of a file the scripts keep for the user alone, in a folder made private. An access failure is
+    Failed, with the way out."""
+    secret_dir(os.path.dirname(path))
+    try:
+        write_atomic(path, data, mode=0o600)
+    except PermissionError as e:
+        raise cannot_keep(os.path.dirname(path), e) from None
 
 
 def write_atomic(path, data, mode=0o666):
@@ -179,6 +317,8 @@ def write_atomic(path, data, mode=0o666):
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
     try:
         with os.fdopen(fd, "wb") as f:
+            if not mode & 0o077:
+                private_file(tmp)  # before any data is in it; the rename keeps it
             f.write(data)
         replace_file(tmp, path)
     except BaseException:
@@ -417,9 +557,7 @@ def load_auth():
 
 
 def save_auth(data):
-    private_dir(os.path.dirname(AUTH))
-    write_atomic(AUTH, json.dumps(data, indent=2), mode=0o600)
-    os.chmod(AUTH, 0o600)
+    write_private(AUTH, json.dumps(data, indent=2))
 
 
 def keep(entry, tok):
@@ -689,9 +827,7 @@ def sign_in_state():
 
 
 def write_sign_in(data):
-    private_dir(os.path.dirname(AUTH))
-    write_atomic(sign_in_path(), json.dumps(data), mode=0o600)
-    os.chmod(sign_in_path(), 0o600)
+    write_private(sign_in_path(), json.dumps(data))
 
 
 def clear_sign_in():
@@ -710,7 +846,7 @@ def clear_sign_in():
 @contextlib.contextmanager
 def sign_in_lock():
     """Hold sign-in.lock while a process reads and changes sign-in.json, so two never start a sign-in at once."""
-    private_dir(os.path.dirname(AUTH))
+    secret_dir(os.path.dirname(AUTH))
     fd = os.open(os.path.join(os.path.dirname(AUTH), "sign-in.lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
         try:
@@ -826,7 +962,7 @@ def renderer(refresh=False, raises=False):
     """Return (path, meta) of the cached renderer, fetching it when stale, changed or missing. A copy fetched from
     another endpoint (a test server, an older address) counts as missing, even when the fetch fails. With nothing
     to fall back on it stops with the build's one line, or with raises=True raises SignIn or Unavailable."""
-    private_dir(os.path.dirname(CACHE))
+    os.makedirs(os.path.dirname(CACHE), mode=0o700, exist_ok=True)
     os.makedirs(CACHE, exist_ok=True)
     path, meta_path = os.path.join(CACHE, "visual.html"), os.path.join(CACHE, "visual.json")
     meta = cached_renderer(path, meta_path)

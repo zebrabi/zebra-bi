@@ -76,10 +76,20 @@ def dacl(path):
         k32.LocalFree(sd)
 
 
+def user_sid():
+    """The SID, as text, of the user running the tests, from `whoami` and not from the code under test."""
+    r = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True, check=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return r.stdout.strip().split(",")[1].strip('"')
+
+
 def assert_owner_and_admin_only(test, path):
-    """On Windows: the access list of path names only SYSTEM, Administrators and OWNER RIGHTS, all allowed."""
+    """On Windows: the access list of path names only SYSTEM, Administrators, OWNER RIGHTS and the running user, all
+    allowed, and the running user is on it (OWNER RIGHTS means nothing on a folder another account owns)."""
     protected, entries = dacl(path)
-    test.assertEqual({sid for _, sid in entries} - {SYSTEM, ADMINISTRATORS, OWNER_RIGHTS}, set(), path)
+    sids = {sid for _, sid in entries}
+    test.assertEqual(sids - {SYSTEM, ADMINISTRATORS, OWNER_RIGHTS, user_sid()}, set(), path)
+    test.assertIn(user_sid(), sids, path)
     test.assertEqual({kind for kind, _ in entries}, {0}, path)
     return protected
 
@@ -87,7 +97,7 @@ def assert_owner_and_admin_only(test, path):
 def private_mode(test, path):
     """A file the scripts keep for the user alone has mode 0600. Windows has no such bit: the access list of the file
     and of its folder is checked instead. The folder's is protected and holds none of Users, Authenticated Users
-    and Everyone; the file's holds only SYSTEM, Administrators and OWNER RIGHTS, which it took from the folder."""
+    and Everyone; the file's holds only SYSTEM, Administrators, OWNER RIGHTS and the running user."""
     if not WINDOWS:
         import stat
         test.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o600)
