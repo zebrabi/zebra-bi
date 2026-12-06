@@ -18,7 +18,7 @@ brand (brand.py: .zebra/brand/, else the editorial default); the charts never ch
 Without a browser, or when a chart does not draw, build stops with one line and writes no PDF.
 Standard library only.
 """
-import base64, html, json, os, re, sys, tempfile, time
+import base64, html, json, os, re, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -151,7 +151,7 @@ def pages(pdf):
 def print_page(page_html, binary, brand, layout=None):
     """(PDF bytes, scale) for the page printed by headless Chrome; scale is set for a one-pager only (1.0 when it
     fits as it is, None when it does not fit one page at MIN_SCALE)."""
-    with tempfile.TemporaryDirectory(prefix="zebra-bi-pdf-") as tmp:
+    with cdp.temp_dir("zebra-bi-pdf-") as tmp:
         path = os.path.join(tmp, "story.html")
         with open(path, "w", encoding="utf-8") as f:
             f.write(page_html)

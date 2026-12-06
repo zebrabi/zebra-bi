@@ -5,7 +5,7 @@ One headless Chrome, driven over the DevTools protocol, opens each page, waits u
 reported its height (size-changed) and the height holds still, then captures exactly that area at 2x.
 The PNG is what Office shows where the add-in is not installed.
 """
-import base64, json, os, re, shutil, struct, tempfile, time, zlib
+import base64, json, os, re, shutil, struct, time, zlib
 
 from . import cdp
 from . import ooxml as X
@@ -124,7 +124,7 @@ def snapshot_all(results, renderer_path, out_dir, width=WIDTH, min_aspect=MIN_AS
             out[vid] = X.write_atomic(os.path.join(out_dir, vid + ".png"), placeholder)
         return out, None
     renderer_html = X.read(renderer_path)
-    with tempfile.TemporaryDirectory(prefix="zebra-bi-snap-") as tmp:
+    with cdp.temp_dir("zebra-bi-snap-") as tmp:
         ch = cdp.Chrome(binary, os.path.join(tmp, "profile"))
         try:
             ch.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=2, mobile=False)

@@ -278,6 +278,7 @@ def main(argv):
     cmd = argv[0]
     if cmd == "show":
         b = load(argv[1] if len(argv) > 1 else None)
+        sys.stdout.reconfigure(encoding="utf-8")  # a brand's name or text may hold what the Windows code page cannot
         print(json.dumps(b, indent=2, ensure_ascii=False))
     elif cmd == "check":
         bdir = os.path.abspath(argv[1]) if len(argv) > 1 else find_brand_dir(None)
