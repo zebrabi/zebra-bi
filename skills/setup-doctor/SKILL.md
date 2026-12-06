@@ -196,9 +196,10 @@ Licence                 trial   see references/licence-and-trial.md
 Scenario measures       FAIL    no AC/PL/PY measures — variance will be empty. Fix: 3 lines of DAX.
 Calendar date table     FAIL    Calendar exists, not marked. Add dataCategory: Time + isKey.
 Node.js and git         pass    node v22.22.3, git on PATH
+Zebra validator         pass    79 rules
 Desktop Bridge          pass    answered in 0.2s
 
-Tier 2. Validator running (79 rules). Fix the two model faults first.
+Tier 2. Validator running. Fix the model faults.
 ```
 
 Keep a short record for support: checks passed and failed, plugin version, tier, whether the
