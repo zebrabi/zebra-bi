@@ -66,7 +66,7 @@ function roundTripProbe(file) {
   const rewritten = wr.serialise(file.parsed);
   const normalised = file.text.replace(/\r\n/g, "\n").replace(/\n+$/, "");
   if (normalised !== rewritten) {
-    reasons.push("indentation, spacing or key formatting differs from two-space JSON");
+    reasons.push("the text differs from two-space JSON of the same content (indentation, spacing, number or escape forms, or key order)");
   }
   return rewritten === file.text && !file.hadBom
     ? { status: "exact", reasons: [] }
@@ -143,6 +143,16 @@ function rewriteProbe(file, spec) {
   };
 }
 
+/** The spec without the licence groups, which hold the customer's key. A copy; the probe keeps the whole spec. */
+function withoutLicence(spec) {
+  const out = { ...spec };
+  const drop = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !LICENCE_GROUPS.includes(k.split(".")[0])));
+  if (out.properties) out.properties = drop(out.properties);
+  if (out.rawObjects) out.rawObjects = drop(out.rawObjects);
+  for (const k of ["properties", "rawObjects"]) if (out[k] && !Object.keys(out[k]).length) delete out[k];
+  return out;
+}
+
 // --- one visual ---------------------------------------------------------------------------------
 
 /** Group name -> the property names it carries, and whether the writer models its shape. */
@@ -189,7 +199,13 @@ function inspectVisual(abs, relPath, dirName, includeSpec) {
     roundTrip: roundTripProbe(file),
     writeVisualRewrite: rewriteProbe(file, spec),
   };
-  if (includeSpec) out.spec = spec;
+  if (includeSpec) {
+    out.spec = withoutLicence(spec);
+    if (out.licenceGroups.length) {
+      out.specLeavesOut = "the licence groups (" + out.licenceGroups.join(", ") + "): a licence key is a credential and is never returned. "
+        + "write_visual with existingVisualPath carries them from the file; do not write them back from a spec.";
+    }
+  }
   return out;
 }
 
@@ -432,7 +448,7 @@ const INSPECT_REPORT = {
     + "Returns, per page, its name, tab label, order and page.json hash, and per visual: its directory "
     + "name, visualType and product class (zebra:tables+, zebra:charts+, zebra:cards, native:pivotTable, "
     + "furniture:slicer), position, bindings in the write_visual spec form, which property groups it "
-    + "carries (names only; includeSpec: true returns the whole derived spec with every value), the "
+    + "carries (names only; includeSpec: true returns the whole derived spec with every value except licence groups, which are never returned), the "
     + "licence groups present, the sha256 of the file, and two probes: roundTrip (would parsing the "
     + "file and writing it back with two-space JSON change a byte: exact or reformatted, with the "
     + "reasons) and writeVisualRewrite (what write_visual would produce from the spec read here, and "
@@ -450,7 +466,7 @@ const INSPECT_REPORT = {
       pages: { type: "array", items: { type: "string" },
         description: "Page names (directory names) to read in full. Default: every page. Other pages are still listed, with their visual counts." },
       includeSpec: { type: "boolean",
-        description: "Also return each visual's whole derived write_visual spec, with every property value. Large on a real report. Default false." },
+        description: "Also return each visual's whole derived write_visual spec, with every property value except the licence groups, which are never returned. Large on a real report. Default false." },
     },
     required: ["projectPath"],
   },

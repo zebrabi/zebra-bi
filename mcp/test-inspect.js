@@ -263,6 +263,19 @@ check("a Desktop-style file: licence group is reported, the bookkeeping group is
   assert.deepStrictEqual(v.queryExtras, ["sortDefinition"]);
 });
 
+check("a licence key is never returned, with or without includeSpec, and the spec says what it left out", () => {
+  for (const args of [{ projectPath: proj }, { projectPath: proj, includeSpec: true }]) {
+    const r = srv.callTool("inspect_report", args);
+    assert.ok(!r.text.includes("KEY-123"), "the licence key is in the output");
+  }
+  const v = visualOf(run({ projectPath: proj, includeSpec: true }).out, "p1", "dsk1");
+  assert.ok(v.spec && !JSON.stringify(v.spec).includes("licenseSettings"));
+  assert.ok(/credential.*existingVisualPath/.test(v.specLeavesOut), v.specLeavesOut);
+  assert.deepStrictEqual(v.licenceGroups, ["licenseSettings"]);
+  // the rewrite probe still sees the licence group, so the key is not listed as lost
+  assert.ok(!(v.writeVisualRewrite.notCarried || []).some((p) => /licenseSettings/.test(p)), JSON.stringify(v.writeVisualRewrite));
+});
+
 check("bindings with an active level and a display name come back in the object form", () => {
   const v = visualOf(hand(), "p1", "dsk1");
   assert.deepStrictEqual(v.bindings.Category, [{ entity: "sales", property: "Region", kind: "Column", active: true }]);
