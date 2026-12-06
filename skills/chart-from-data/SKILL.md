@@ -36,9 +36,9 @@ Give the visual a short `title` that names the measure, and a `subtitle` with th
 
 ## Other forms: render_next_visual
 
-Some accounts have a third tool, `render_next_visual`, for jobs `render_visual` does not cover. Use it only when it is among your tools. It is offered to some accounts first, so a missing tool is normal: draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
+A third tool, `render_next_visual`, covers jobs `render_visual` does not. Use it only when it is in your tool list. When it is not, draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
 
-Keep `render_visual` for time series, variance charts, bridges, tables and hierarchies, and for any job below whose form the tool does not list or rejects. Otherwise find the user's question in the table, set `form` to the name in it, and send the columns the tool's schema names for that form. The tool's own descriptions win over this table where they differ.
+Keep `render_visual` for time series, variance charts, bridges, tables and hierarchies, and for any job below whose form the tool does not list or rejects: a form that is not in the tool's list is not available, and the table below names forms the tool may add later. Otherwise find the user's question in the table, set `form` to the name in it, and send the columns the tool's schema names for that form. The tool's own descriptions win over this table where they differ.
 
 | The user wants to know | Form | One row is | Data it needs |
 | --- | --- | --- | --- |
