@@ -72,8 +72,13 @@ optional accelerator, never a prerequisite.
   **Two prompts that are not faults but stop automation until someone handles them.** On open,
   Desktop can show *"Bing map visuals are going away"* with an *Upgrade to Azure Maps* button and a
   disabled owner window, on any report that holds a Bing map: close it without
-  upgrading, then carry on. On close, Desktop can ask *"Do you want to save your changes?"* on a PBIP
-  nobody edited: if the agent changed nothing, answer Don't save, and never let a
+  upgrading, then carry on. On close, Desktop asks *"Do you want to save your changes?"* after an
+  engine (TMSL) refresh, because the refresh marks the model changed; it was also seen once on a PBIP
+  nobody edited. The prompt is a separate top-level window with an empty title, so
+  `CloseMainWindow` alone leaves Desktop running with the prompt on the user's screen: look for it
+  among the process's windows, not by title, and answer it. Answer Don't save during the loop.
+  Answer Save only when the refreshed data must persist for the next person (`model-layer.md`,
+  *In-memory only*), then re-verify: a Desktop save is an edit by another author. Never let a
   graceful close wait on it.
 
   **Read the dialog through UI Automation first; photograph it only when that returns nothing.**
@@ -507,6 +512,14 @@ The recovery to try is `WindowPattern.SetWindowVisualState`: minimize, restore t
 directory was deleted while Desktop was displaying that page, the running instance loses its page
 collection. Same blank canvas, same missing tab strip and panes, and the status bar keeps a stale page
 count for a report that no longer has that many pages. Nothing short of reopening fixes it.
+
+**A write that both adds and deletes pages is refused by `file.reload/v1`** with *"Your report has
+issues that could not be resolved … ActivePageName not found"*, even when `activePageName` names a
+page on disk, and the instance keeps refusing after that. The trigger is pages added and removed in
+the same write, not the file being wrong. When one write both adds and removes pages, cold-restart
+instead of reloading; if the refusal already came, restart Desktop and leave the files alone. Adding
+a page on its own reloads fine (above). Deleting a *visual* directory can also leave its page blank through a reload: seen
+once, and a cold restart restored it.
 
 **This is a different failure from the skeleton trap.** That one is a screenshot taken too early, and
 waiting fixes it. This is a screenshot taken well after the settle wait, on a surface that never

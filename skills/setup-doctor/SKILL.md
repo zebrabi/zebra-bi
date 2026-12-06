@@ -15,12 +15,10 @@ description: >-
 Work out what this machine can do, say so plainly, and leave a record. Ten checks. Each returns
 **pass**, **fail** or **capability**, and every failure carries one sentence on how to fix it.
 
-**Run all ten before reporting.** Do not stop at the first failure. Ten checks cost seconds; ten
-round trips through a human cost an afternoon.
+**Run all ten before reporting**; do not stop at the first failure.
 
-**This runs with nothing installed.** That is the point, and it is why the doctor is a skill
-rather than a tool: if Node were missing, a tool could not tell you so, because the tool would
-not be running either.
+**This runs with nothing installed**, which is why the doctor is a skill: a tool could not report
+that Node is missing.
 
 ## The three states, and why the third exists
 
@@ -140,8 +138,12 @@ before a render.
 **Report the rule count the tool returns, not a number from this page.** The catalogue grows and a
 figure written here goes stale silently.
 
-Node present but the tool missing means the server is not starting, which is a different problem
-from Node being absent. Say which.
+Tool missing but Node present: run `node <plugin folder>/mcp/cli.js list` (the folder holding
+`skills/`). If it lists tools, every check still runs through that script; print the command so the
+authoring agent uses it. Copilot CLI registers only the hosted server unless
+`copilot mcp add zebra-bi-reports` was run (`INSTALL.md`, 1b). A `zebra-bi` server with checker
+tools and no chart tool is the old `zebra-bi@zebra-bi-collection` plugin; `INSTALL.md` says how to
+remove it.
 
 ### 9. The Desktop Bridge — *capability, with a second act*
 
@@ -165,9 +167,8 @@ again**. A check that reports a fixable state and does not offer the fix is wors
 Read the user's own instruction files, global and project. Look for anything that contradicts how
 this skill works, for example a rule never to write files, or a different report convention.
 
-**Never write to those files without explicit approval.** Show the exact change and wait. This is
-the only check that can modify work that is not ours, and silently editing a user's instructions is
-how a tool gets uninstalled.
+**Never write to those files without explicit approval.** Show the exact change and wait: this is
+the only check that can modify work that is not ours.
 
 ## The verification tier
 
@@ -215,8 +216,7 @@ file paths outside the project.**
 ## Two rules for the whole run
 
 **Do not claim what you did not check.** If a check could not run, say it could not run. "Pass"
-and "not looked at" are different answers, and conflating them is how a doctor becomes something
-people skip.
+and "not looked at" are different answers.
 
 **Re-run after any change.** The answer moves when the user installs Node or enables the preview
 feature, which is why this is a skill you can call by name rather than only an install gate.

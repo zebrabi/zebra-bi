@@ -470,3 +470,42 @@ Period label = FORMAT([First data date],"mmm yyyy") & " - " & FORMAT([Last data 
 **Do not** put `Category = Calendar[YearMonth]` across a multi-year span with `PreviousYear` bound —
 Zebra auto-picks a waterfall bridging *total* PY to *total* AC, which is meaningless when the two
 windows differ in length.
+
+---
+
+## 8. Restyling an existing report into Zebra visuals
+
+*A workflow rather than a template page. Someone hands you their report and wants it redone in Zebra
+BI: read what is there, keep the model, replace the report layer.* Done end to end on a community
+report: converted from `.pbix`, three Zebra pages (Tables+, Charts+, Cards) authored beside the
+original page, every headline number checked against the live model with `EVALUATE`, and the result
+verified on a cold reopen after a Desktop save.
+
+1. **Get a project.** A `.pbix` goes through File > Save as > Power BI project, onto a copy, with a
+   short target path (`SKILL.md`, *Cold start*). The cold-start checks still apply: registration, a
+   model that can express a variance, a marked calendar.
+2. **Inventory every page before you plan.** For each visual: its `visualType`, its projections
+   (`queryRef` names the model field), its title, and the message it carries. That list is the
+   brief: the restyled page has to say at least what the original said.
+3. **Map each message to a Zebra form, then add the comparison.** Choose the form by the message
+   (`design.md`), not by the native type. As a starting point:
+
+   | Native `visualType` | Usually becomes |
+   |---|---|
+   | `card`, `multiRowCard` | Cards |
+   | `tableEx`, `pivotTable` | Tables+ |
+   | `clusteredColumnChart`, `columnChart`, `lineChart`, `areaChart`, `waterfallChart` | Charts+ |
+   | `slicer`, `scatterChart`, `image`, `textbox`, maps | stays native; say which you kept |
+
+   A native visual seldom shows a variance. If the model holds a plan or a prior year, bind it
+   (`SKILL.md`, cold-start step 4b); that comparison is most of what the restyle adds.
+4. **Author new pages beside the original; do not overwrite it.** The original page stays as the
+   reference for numbers and for the owner's comparison. Reuse the model's measures, and when a name
+   reads badly, rename it in the model (`model-layer.md`, *Measure conventions*). Remove or hide the
+   original only when the owner asks, and in its own write, not the one that adds the Zebra pages: a
+   page directory deleted under a running Desktop needs a cold restart, not a reload
+   (`verify-loop.md`). Rewriting a Zebra visual that is already there? Pass
+   `existingVisualPath` (`existingReportPath` for a page or report) to keep its licence information;
+   a native visual has none to keep.
+5. **Tie the numbers before you render.** Check each headline figure on the new pages with
+   `EVALUATE` against the model, and against the original visual where it shows the same number.

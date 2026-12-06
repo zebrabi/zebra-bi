@@ -194,6 +194,15 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- The authoring skill gains a route for restyling an existing report into Zebra visuals (recipe 8),
+  says to rename a measure in the model when the project holds it, asks whether a flat-file source is
+  a live feed before embedding it, labels Cards as certified, and adds: the second banner click a Power
+  Query model needs when refreshed by hand, a table-scoped `full` refresh for a table whose M reads no
+  source, the save prompt that follows an engine refresh (a separate untitled window that
+  `CloseMainWindow` does not answer), and the reload refused when one write adds and deletes pages.
+  `INSTALL.md` says how to remove the 0.3.x `zebra-bi@zebra-bi-collection` plugin, whose `zebra-bi`
+  server takes the place of the current one, and `setup-doctor` points to `mcp/cli.js` when the checker
+  server is not registered.
 
 ## 0.3.2 — 2026-11-04
 
