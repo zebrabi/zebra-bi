@@ -130,6 +130,27 @@ builds up in the report layer while the model holds only raw accounts —
 `DSO = [Account receivable] / [Revenue] * 365` where `Revenue` is itself a formula, then
 `CCC = [DSO] + [DIO] - [DPO]`. Zebra BI's own working-capital KPIs are built this way.
 
+## 1b. A statement per entity (Tables+, `Category` = [Entity, Line])
+
+*One income statement per company or business unit, lines as filed, in one Tables+.*
+
+With the default load strategy, each entity row draws the **sum of its unlike lines**
+(revenue + operating income + net income − costs), although the measures return BLANK without a
+line in scope. The sum reads as a real number. List **every line once** in
+`categoriesMetadata.skipCalculationCategories` at `level: 1`, keyed on the line field's `queryRef`;
+the entity rows then draw as blank bold headers, with leaf values and variances unchanged, in
+Desktop and in the service:
+
+```jsonc
+"categoriesMetadata": [{ "properties": { "skipCalculationCategories":
+  "'[{\"hierarchyIdentity\":\"Financials.Line\",\"category\":\"Revenue\",\"level\":1},
+     {\"hierarchyIdentity\":\"Financials.Line\",\"category\":\"Operating income\",\"level\":1}]'"
+}}]   // ...one entry per line name; write it on one line in the file
+```
+
+Cost lines take per-row invert at `level: 1` with the same `queryRef` (`visuals.md`, per-row invert);
+one entry per line name colours that line in every entity.
+
 ## 2. Trend bridges as small multiples (Charts)
 
 *One PY→AC waterfall per account group, in a grid.*
@@ -251,6 +272,10 @@ those templates: **5 across wants w≈1272** (1232 wraps the fifth). And **give 
 > question is whether it should have been Cards at all. When what you want inside each tile is a
 > *series* rather than one number and its variance, the answer is **Charts small multiples** —
 > recipe 2 above.
+>
+> **`suppressChart: true` does not buy that height back.** On this role set with five cards it hides
+> the chart and keeps its height: empty cards at 150–160 px, and a scrollbar under a mostly empty
+> card at 232–280 px (`design.md` §4).
 
 **Inverting one card, not all of them.** `cardDefaultInvert` flips *every* card. For a single cost
 KPI in an otherwise higher-is-better row, write `kpiInvert` into the `customData.uniformData` blob

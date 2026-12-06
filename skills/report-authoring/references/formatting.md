@@ -180,6 +180,10 @@ multipleLayout:  { layoutType: word('Rows'),           // or 'Auto' — Zebra pi
                    // plain scalar here, unlike Tables' topNSettings blob; always name the remainder.
                    showTopNChartsOptions: num(1), topNChartsToKeep: int(6),
                    topNChartsOthersLabel: word('Other regions') }   // or num(2) + topNChartsPercentage: int(83)
+// PANELS IN A FORCED ORDER (the Group column's sort order, e.g. an Ordinal via sortByColumn):
+//   multipleLayout: { showTopNChartsOptions: num(0), sortBy: word('OriginalOrder') }
+// sortBy is not in the capabilities manifest; it appears in a Desktop-saved file. Either setting
+// alone may not be enough, so write both.
 // chartType — the values look interchangeable and are NOT. Same bindings, different grammar.
 // The SIX declared values, with Zebra BI's own display names (they are the names in the formatting pane):
 //   0 Waterfall  cascading bar-to-bar bridge (PY -> deltas -> AC). The trend-bridge recipe.
@@ -220,6 +224,17 @@ categorySettings:  { axisLabelDensity: num(2), axisLabelDensityEveryNthLabel: in
                      // always draws whatever the step is, so 16 points at N=2 collide 15 with 16.
                      categoryWidth: num(1), minWidth: num(22),
                      displayOptions: num(1), gapBetweenColumnsPercent: int(25) }
+// LONG CATEGORY LABELS (Charts+). Default: labels wrap onto two lines and the descenders of the
+// second line are clipped at the bottom edge (a taller or wider page does not fix it).
+//   categoryLabelsOptions 2 "Long labels": wraps at full size, nothing clipped. 1 rotates 90° and
+//   truncates. 2 wraps at SPACES only, so a single long word still truncates ("Volu...").
+//   For that, switch on the custom axis font and set a smaller size; fontSize takes effect with the
+//   switch on and may be ignored without it, so set both.
+categorySettings:  { categoryLabelsOptions: num(2),
+                     showCategoriesFontSettings: bool(true), fontSize: num(15) }
+// The same category name twice on one waterfall (a "Volume" step for revenue and another for cost):
+// a trailing zero-width space (U+200B) on the second may keep them distinct and print identically;
+// check it in the render.
 differenceHighlightSettings: { show: bool(true), differenceLabelType: num(2),
                                showDifferenceHighlightSubtotals: bool(true) }
 dataLabelSettings: { decimalPlaces: int(1), varianceLabelType: num(1), fontSize: num(14) }
@@ -270,6 +285,23 @@ sortSettings:    { columnName: word('actual'),   // 'actual' = the FIRST Values 
 //   bind an order column, hide it in columnSettings and sort on it. categorySort 0 with a value
 //   columnName and no chartSort is a value sort too.
 dataLabelSettings: { decimalPlaces: int(0), decimalPlacesPercentage: int(0) }
+// A relative variance beyond a threshold: the cell is NOT blanked, it prints "> +100" or "< -100"
+// (Tables+, on rows whose variance runs to four digits of percent).
+dataLabelSettings: { suppressLargeRelativeVariance: bool(true),
+                     suppressLargeRelativeVarianceValue: num(100) }
+// ONE SCALE ACROSS TABLES+ VISUALS. Give the columns a scaleGroup in columnSettings (a column-level
+// key beside order and format), then set a factor per scale group on the visual whose bars or pins
+// are drawn too large or too small:
+chartSettings:   { scaleGroupsResizeFactorsChartView: word('{"1":0.22}') }   // scale group -> factor
+//   This is the chart-view key (showAsTable false). A scaleGroupsResizeFactorsTableView twin is
+//   declared for table view; check it in the render before relying on it.
+//   px per unit of that group moves linearly with the factor. Measure px per unit on each visual
+//   (pixel length of a bar / its value), set factor = target / measured, render, remeasure once.
+//   Set this way, stacked and side-by-side Tables+ match within 1-3%, pins included.
+//   See design.md §6.
+//   ⚠️ Group blocks INSIDE one Tables+: with scaleGroup 1 on both, the blocks may share one scale
+//   or be drawn about four times apart in px per unit. Measure before you compare bars across
+//   Group blocks.
 // Top N on a TABLE lives in categorySettings and thins the ROWS. Different object group and
 // different names from the Charts form (multipleLayout.showTopNChartsOptions), which thins
 // small-multiple PANELS and needs a Group. Do not reach for one expecting the other.
@@ -293,7 +325,11 @@ card:       { cardDefaultInvert: bool(true), cardDefaultAxisBreak: bool(true),
             //   cardDefaultInvert is ALL cards. For ONE card, write kpiInvert into the
             //   customData.uniformData blob
             //   suppressChart is Zebra BI's own dominant setting on KPI rows; it hides the chart
-            //   without reclaiming its height, so size the container for the number alone.
+            //   but the card KEEPS the chart's height. With 5 cards (Values + PreviousYear,
+            //   no Category, cardsInRow 5): at 150-160 px the cards show empty white; at
+            //   232-280 px the number sits at the bottom of a mostly empty card with a scrollbar.
+            //   custom-layout, compactCards and cardPadding change nothing. Do not plan a short
+            //   KPI strip on it; render and read the height.
 legend:     { actual: word('2024'), previousYear: word('2023'), plan: word('Budget') }
             //   Cards' scenario headers: legend.show · actual · previousYear · plan · forecast ·
             //   actualPreviousYear(Percent) · actualPlan(Percent) · actualForecast(Percent) ·
@@ -304,6 +340,12 @@ dataLabels: { numberFormat: word('P') }                 // raw fraction -> "32.6
 //   customData.uniformData with an empty cards{} is accepted and silently ignored.
 //   Card height comes from the CONTAINER (the card auto-sizes to content: ~264px with
 //   Values + PreviousYear).
+// DECIMALS PER CARD (rows layout). Percentage-point variances print with 0 decimals by default
+//   (+0.62pp prints +1pp). The per-card keys are decimals and percentPointDecimals inside
+//   customData.rowsData, which exists only after Desktop has saved the visual once. Harvest the
+//   saved blob, edit both numbers as text, keep the card-<uuid> ids as they are; the ids stay
+//   valid when the file is regenerated and saved again in Desktop. This is rowsData, not
+//   the uniformData blob kpiInvert lives in.
 ```
 
 `chartSettings.types` (Tables) is the clean control that proves enum encoding works: every one of
@@ -325,6 +367,19 @@ not a default, not blank. Write all of them, using `""` where you want nothing.
               "tableView": { "showAsTable": 2, "backgroundFill": "", "textColor": "",
                              "markerStyle": "", "bold": false } } }
 ```
+
+**`format` types each column**, which is how one `Values` measure shows as a value and another as a
+variance (Tables):
+
+| `format` | renders as |
+|---|---|
+| `0` | plain value |
+| `1` | absolute variance: signed, negatives red |
+| `2` | relative variance: signed percent, italic |
+| `3` | percentage / ratio (not confirmed; check it in the render) |
+| `5` | text (not confirmed; check it in the render) |
+
+`format: 1` on a value column is also what makes a conditional band apply to it (above).
 
 `showAsTable` is an **integer enum**, not a boolean — `2` is the in-cell chart. Inside a blob colour
 is a plain hex string (`"#0078D4"`), never the nested `solid`/`expr` shape used outside one.

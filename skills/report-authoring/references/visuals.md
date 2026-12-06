@@ -242,6 +242,16 @@ variance on first.** This is what lets one table carry a benchmarked rate and it
 and count columns at the same time — and it composes with `sortSettings.columnName`, which takes a
 display name, so you can benchmark column 1 while sorting on column 2.
 
+**Tables+ needs one visible numeric measure in `Values`.** Hiding the only numeric `Values` column
+blanks the whole visual, comment box included. For signed text such as
+`+7`, put a `FORMAT()` text measure beside the number and leave the number visible; a text measure
+alone in `Values` may draw headers and no rows. The text measure's entry
+in `columnSettings` is keyed by its projection `displayName`, and its view object (`chartView` or
+`tableView`, whichever the visual reads) needs the full key set — `bold`,
+`decimalPlaces`, `displayUnits`, `textColor`, `backgroundFill`, `markerStyle`, `border`,
+`showAsTable`, `hidden`, `valueChart`, `absoluteChart`, `relativeChart`, `hiddenFromGroups`,
+`columnFixedWidth` — or the visual draws nothing.
+
 ## Per-product differences
 
 The differences are small in number and every one of them is a trap:
@@ -289,7 +299,11 @@ split a `Group` would list every category under both headers:
 ```
 
 `hierarchyIdentity` is the field's `queryRef`, `category` is the row's plain data value, `level` is
-`0` on a flat category axis — so nothing has to be created in Desktop first. ☠️ **Without the
+`0` on a flat category axis — so nothing has to be created in Desktop first. On a two-level
+`Category` (entity > line) use the **child** field's `queryRef` and `level: 1`; one entry per line
+name colours that line in every entity. The list may also name **`addedFormulas` rows**
+(a cost-ratio row) beside posting rows, so a rise in that row draws red; confirm it in your
+render. ☠️ **Without the
 `migrationsLog` gate the invert is accepted and silently ignored**, with no warning and no validator
 finding: the row simply keeps default polarity. Only `isMigrationCompleted: true` matters inside the
 gate — **do not add a `visualVersion`**, since a matched version string would stop working on a
@@ -345,6 +359,19 @@ the report is already correct.
 override it.
 
 ---
+
+## Alt text and tab order from the writers
+
+These need the writer change in pull request #54; on an older plugin the tools do not take them.
+
+- **`altText`** (optional, `write_visual` spec key) is written to
+  `visualContainerObjects.general.altText`. Describe what the visual shows, the insight, not its
+  title or type. Power BI documents a 250-character limit; longer text warns and is still written.
+  Nothing is written when it is absent.
+- **`tabOrder`** is keyboard order, not paint order, and is never derived from `z`. `write_visual`
+  writes it only when you give it in `position`. `write_page`, `write_report` and `write_project`
+  number a page's visuals in reading order (top to bottom, then left to right; tops within 8 px
+  count as one row) when no visual on the page carries one; if any does, the page is left as given.
 
 # Registration — the other two mechanisms
 
@@ -653,6 +680,31 @@ is **greyed until a data point is selected** — that is correct behaviour, and 
 what stops it reading as broken. Put a back button on the target: the same object with
 `"type": "'Back'"` and nothing else. Other `visualLink.type` values: `PageNavigation` (with
 `navigationSection`), `Bookmark` (with `bookmark`), `WebUrl` (with `webUrl`).
+
+**Tables+ has no right-click *Drill through*.** Its row context menu does not offer it, so the button
+above is the only route from a Tables+ row: the reader selects the row, then clicks the button
+(Ctrl+click in Desktop).
+
+### Bookmarks that target visuals — carry each visual's state
+
+Write a bookmark entry for a visual the way Desktop does: the visual's own formatting objects
+under `singleVisual.objects.merge`, its visual-level filters under `filters.byExpr`, and a slicer's
+selection under `objects.merge.general`. With that shape, toggle bookmarks over a Charts+, a Tables+ and slicers
+keep every visual's state, and bookmarks targeting only two slicers
+(`options.applyOnlyToTargetVisuals` with `targetVisualNames`) switch them in one click.
+
+```jsonc
+"options": { "applyOnlyToTargetVisuals": true, "targetVisualNames": ["<visual name>"] },
+"explorationState": { "sections": { "<page name>": { "visualContainers": {
+  "<visual name>": {
+    "filters": { "byExpr": [ /* {name, type, expression, filter, howCreated}: expression, not field */ ] },
+    "singleVisual": { "visualType": "<type>",
+      "objects": { "merge": { /* the visual's objects, e.g. chartType, chartSettings; a slicer: general.filter */ } } }
+} } } } }
+```
+
+⚠️ An entry with `"objects": {}` can reset a Charts+ to its default chart type, drop its visual
+filter, and clear a Tables+ `columnSettings` and a slicer's selection, so write the Desktop shape above for every Zebra visual a bookmark targets.
 
 An `actionButton`'s `text` object is an **array of state-scoped entries**, and the label value must
 sit in an entry carrying a `selector` — normally `{"id": "default"}`. A selector-less entry carries

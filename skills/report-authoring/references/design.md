@@ -181,16 +181,21 @@ filters the rest of the page, so it goes at the top under the header band.
   multiples if the trend matters.
 - **No charts inside the tiles unless each tile is read alone.** Every card scales its own chart, so a
   row of card charts promises a comparison the encoding cannot keep: a 36K series and a 1M series draw
-  the same height. Bind no `Category`, or set `card.suppressChart: true`. Cards' *Scale groups*
+  the same height. Bind no `Category`, or set `card.suppressChart: true` (which hides the chart but
+  keeps its height; see the next point). Cards' *Scale groups*
   property (`interactions.viewModeGrouping`) is declared but changed nothing in the authored render,
   so do not lean on it.
 - **The variance is the tile's job.** Bind the comparison; a bare number in a tile is decoration. Invert
   the colouring for costs and other measures where down is good (`card.cardDefaultInvert`, or per
   card).
-- **Height follows content.** A tile with a value and one comparison and no chart sits around 120–130
-  px; with an in-card chart around 200; with comments around 270 or more. Set `grid.cardsInRow` to the
-  member count so the row does not wrap, and read the render — a scrollbar on a Cards row is a
-  *shape* problem (a `Category` bound, a missing `cardsInRow`) before it is a height problem.
+- **Height follows content, and `suppressChart` does not shrink it.** With an in-card chart a tile
+  sits around 200 px; with comments around 270 or more. `suppressChart: true` hides the chart but the
+  card keeps its height: five cards with `Values` + `PreviousYear`, no `Category` and `cardsInRow` 5
+  show empty cards at 150–160 px and, at 232–280 px, the number at the bottom of a mostly empty card
+  with a scrollbar; `custom-layout`, compact cards and padding change nothing. Set
+  `grid.cardsInRow` to the member count so the row does not wrap, check a bound `Category` and a
+  missing `cardsInRow` first when a scrollbar appears, then give the row more height and read the
+  render.
 - **No title on the Cards visual** — it steals card room; the field name is the card title and the
   page title carries the context.
 - **Twelve KPIs is a table.** Beyond six or seven headline measures the row stops being scannable
@@ -210,6 +215,9 @@ is *the shape per member*: the same trend for every region, every product's AC a
 - **Count.** Up to eight or nine panels read at a glance; beyond that use Top N on the panels
   (`multipleLayout.showTopNChartsOptions` with `topNChartsToKeep` and a named *Others* panel), and
   beyond about twenty-five panels always. Charts' Top N thins panels, not the category axis.
+- **Order.** For panels in the `Group` column's own sort order (e.g. an ordinal), set
+  `multipleLayout.sortBy: 'OriginalOrder'` and Top N off (`showTopNChartsOptions` 0) together;
+  see `formatting.md`, small multiples.
 - **Grid.** Zebra lays the grid out (`multipleLayout.layoutType` `Auto` or `Rows`); the vendor's own
   containers are full width and about 2:1, with panels as wide strips and a floor of roughly 160–175
   px per panel (`chartSettings.minChartHeight`). `LargestFirst` gives the dominant member a bigger
@@ -233,6 +241,9 @@ Everything below is what a reviewer means by "the chart lies".
 2. **Same unit on one page, same scale.** Two charts of revenue side by side share a maximum; a Table's
    bar column and the chart beside it are read against each other and should agree. Small multiples
    share one scale by construction; Cards do not, which is why card charts are not a comparison.
+   Two Tables+ visuals are put on one scale with `scaleGroup` per column plus
+   `chartSettings.scaleGroupsResizeFactorsChartView`, measured and set once (`formatting.md`,
+   Tables); measure Group blocks inside one Tables+ before comparing across them.
 3. **When magnitudes differ, change the size, not the scale.** In order of preference: keep the scale
    and let the chart with the small values be physically smaller; keep the truthful full chart and add
    a linked zoom panel for the small variances; accept different scales but mark them with a scale
@@ -451,7 +462,9 @@ Four rules follow, and they are the ones a reviewer catches:
 4. **Make the way in visible.** Right-click drillthrough is undiscoverable. Put an explicit button
    on the source page (`visualLink.type: 'Drillthrough'` + `drillthroughSection`), and set
    `disabledTooltip` to say what to select — the button is greyed until a point is chosen, and
-   without the tooltip that reads as broken.
+   without the tooltip that reads as broken. On **Tables+** the button is the only route: its row
+   context menu has no *Drill through* entry. The reader clicks the row, then the button (Ctrl+click
+   in Desktop).
 
 > **Vary this deliberately.** A four-page pack where every page is a table plus a bar chart and no
 > page offers depth at all is the default an agent falls into. So is the opposite — putting drill on
