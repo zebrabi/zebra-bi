@@ -210,6 +210,39 @@ row (Operating Profit, Net Income). Store the amounts positive, as the ledger ho
 carries the sign. The `=` rows' values are the model's job: compute them with the signed roll-up in
 `references/model-layer.md`, the visual only styles them.
 
+**Zebra's help page adds Skip and combinations** (*Apply calculations from data model in Zebra BI
+Tables*, Tables 7.5, Apr 2025): `/` skips the row from its parent totals, and the characters combine
+in any order, `-=` (invert and result) and `/=` (skip and result). Return the plain hyphen-minus `-`
+that Zebra's own DAX examples use, not a typographic dash copied from the page's table. Confirm `/`
+and the combinations in the render before relying on them. The help page calls the
+feature a preview behind *Hierarchical calculations* (`previewSettings.calculationCorrectionFeature`),
+which the section on calculation marks below records as on by default since 7.6; recipe 1 in
+`recipes.md` binds the class with no `previewSettings` written.
+
+**The class can be a measure, not only a column**, and that is what makes it model-driven. The
+measure patterns (account key, multi-level with `ISINSCOPE`, a sign that follows a slicer) are in
+`references/dax.md` section 9. Two model facts:
+
+- **With calculation groups in the model, bind an explicit measure.** A calculation group switches
+  implicit measures off, and `Max(Accounts[Category Class])` is an implicit measure; Zebra's page says
+  the field cannot be inserted in that case and gives `SELECTEDVALUE` over the class column as the fix.
+- **Every hierarchy level needs its own class attribute.** A class set on a parent cascades to its
+  children, and a child that differs needs its own definition.
+
+**Prefer the class measure over the per-row invert blob** (`categoriesMetadata.invertCalculationCategoriesValues`,
+below) when the sign belongs to the account rather than to one visual: it lives in the model, every
+visual that binds the scheme reads it, a re-authored visual keeps it, there are no `hierarchyIdentity`
+or category strings to keep in step with the data, and only a measure can change the sign on a slicer
+selection. Use the blob for a one-off row on a table that has no scheme dimension. Zebra's page does
+not say which wins when the class and a manual mark disagree on the same row, so never set both on one
+row. **Tables and Tables+ only**: Charts declares no `CategoryClass` role (capabilities).
+
+⚠️ **Result rows depend on row order.** Zebra's *Calculations in Zebra BI Tables* page describes a
+result row as adding up the rows above it at its level. That differs from "the visual only styles
+them" above and from the calculation-marks table below, and which holds is not confirmed, so sort
+a scheme in calculation order (a sort
+column, as in `model-layer.md`) and lock viewer sorting on it (the interaction settings section below).
+
 ### `Filters`
 
 Takes **measures**. Its purpose is reaching data the relationships cannot: a separate data island
@@ -250,7 +283,8 @@ The differences are small in number and every one of them is a trap:
 |---|---|---|---|
 | colour/design object | **`design`** | **`designSettings`** | **`designSettings`** |
 | data labels object | **`dataLabels`** | **`dataLabelSettings`** | **`dataLabelSettings`** |
-| number format | `dataLabels.numberFormat: 'P'` | via model `formatString` | via model `formatString` |
+| number format | `dataLabels.numberFormat: 'P'` | model `formatString` in full with `dataLabelSettings.units: 'PowerBI'` | model `formatString` in full with `dataLabelSettings.units: 'PowerBI'` |
+| viewer permissions | **`interactions.*`** | `interactionSettings.*` | `interactionSettings.*` |
 | axis break | `card.cardDefaultAxisBreak` | `axisBreakSettings.show` | — |
 | axis label density | **none** | `categorySettings.axisLabelDensity` | — |
 | per-column API | — | — | `chartSettings.columnSettings` |
@@ -311,7 +345,8 @@ name, no error when you guess by analogy — the property is simply ignored. Ass
 name is different until you have checked the catalog.
 
 `dataLabels.numberFormat: 'P'` is what turns a raw fraction into `32.6%` on a Card. Charts and
-Tables take their format from the model's `formatString` instead; Cards does not.
+Tables take their format from the model's `formatString` instead, in full once
+`dataLabelSettings.units` is `'PowerBI'` (Format from model, `formatting.md`); Cards does not.
 
 **Cards: `Category` bound but `Group` unbound → exactly ONE card**, stretched full width.
 `grid.cardsInRow` + a `Group` binding is what makes Cards a KPI row.
@@ -333,6 +368,51 @@ both are traps if you reason from the catalog alone:
   `cards{}` is accepted and silently ignored. Cards-per-row comes from `grid.cardsInRow`; card
   height comes from the **container**, because the card auto-sizes to its content (≈264px with
   `Values` + `PreviousYear`).
+
+## Interaction settings — what a viewer may change in reading view
+
+Each visual has an *Interaction* section, on by default. A viewer's changes stay in that viewer's own
+view and do not change the report for anyone else (Zebra's *Interaction settings* page). So switching
+one off is not about protecting other readers: it stops a reader from looking at a different number
+from the one the page was built to show. Cards renames the object again: **`interactions.*` on Cards,
+`interactionSettings.*` on Charts and Tables.** `show` is the section's master switch. Every property
+below is a declared bool unless marked. Their effect is not confirmed for every build (`viewModeGrouping`
+may change nothing visible; `design.md`, Cards), so check the render before relying on one.
+
+| product | properties (pane label) |
+|---|---|
+| Tables, Tables+ | `allowChartChange` (Change chart) · `allowSliderChange` (Chart slider) · `allowVarianceCalculationChange` (Toggle variance display) · `allowSortChange` (Sorting) · `allowExpandCollapseChange`, `allowExpandCollapseRowsChange`, `allowExpandCollapseColumnsChange` · `allowColumnOrderChange` · `allowColumnRenamingAndDesign` · `allowHidingAndAddingColumns` · `allowTextMeasureColumnResize` (Columns resize) · `allowInteractiveCommentBox` · `allowExcelExport` · `enableMeasureDrillThrough` · `focusModeFontZoomPercentage` (integer) · `hoverHighlightType` (`'highlighting'`, `'bold'`, `'none'`) with `hoverRowColor`, `hoverRowColorOpacity` |
+| Charts, Charts+ | `showChartSlider` · `allowVarianceCalculationChange` · `allowDifferenceHighlightChange` · `allowAxisBreakChange` · `enableStackedChartIconInViewMode` · `allowInteractiveCommentBox` · `enableMeasureDrillThrough` · `focusModeFontZoomPercentage` (integer) · `lockedChartTypes` (a JSON-list string; write only `'[]'`) |
+| Cards | `viewModeToolbar` (global toolbar) · `viewModeCardToolbar`, `viewModeCardToolbarFocusMode`, `viewModeCardToolbarDrillThrough` · `viewModeFocusModeToolbar` · `viewModeValueToggle` · `viewModeVarianceCalculation` · `viewModeChartSlider` · `viewModeResize` · `viewModeMoveCards` · `viewModeGrouping` (Scale groups) |
+
+There is **no viewer invert or highlight permission** in these declared lists; do not write one.
+
+**By report type.** Zebra's page lists the switches without saying when to use them; start from
+these:
+
+- **A calculation scheme (P&L, cash flow) on Tables:** `allowSortChange: false`, because result rows
+  add up the rows above them and a re-sorted scheme shows wrong subtotals. Keep expand and collapse on.
+- **A pack read in a meeting or sent as PDF or a subscription (board, monthly management):** switch
+  off the levers that change what the numbers mean, `allowVarianceCalculationChange`,
+  `allowChartChange` and `allowHidingAndAddingColumns` on Tables, `allowVarianceCalculationChange`
+  and `allowDifferenceHighlightChange` on Charts, `viewModeVarianceCalculation`, `viewModeMoveCards`
+  and `viewModeResize` on Cards, so everyone in the room reads the same view.
+- **A self-service or analysis page:** leave the defaults on; the changes are per viewer, and sorting,
+  drilling and the chart slider are the point of the page.
+- **A commented page:** keep `allowInteractiveCommentBox` on. **A page people take numbers from:** keep
+  `allowExcelExport` on.
+
+## Power BI features that skip custom visuals
+
+Zebra BI visuals are custom visuals, so three Power BI features never reach them. Say so when a user
+asks for one on a Zebra page:
+
+- **Visual calculations** (and hidden fields) do not work with custom visuals (Microsoft Learn,
+  *Visual calculations overview*). The calculation belongs in a model measure, or in Zebra's own
+  formula rows (`addedFormulas`).
+- **Explore** does not support custom visuals (*Use Explore (preview) in the Power BI service*).
+- **Copilot** does not support custom visuals when it creates or edits a report (*Create and Edit
+  Power BI Reports with Copilot*), so a Copilot-built page has native visuals only.
 
 ## What Zebra does for free
 

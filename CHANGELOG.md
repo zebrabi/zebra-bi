@@ -155,6 +155,7 @@ though they shipped would misrepresent what anyone could have installed.
   next-year date is selected (a `Next year date` Calendar column, 29 February going to 28 February),
   so a February after a leap year no longer loses its leap day, or the whole month with month-end
   data, and the months of previous year add up to its year.
+- The report-authoring references gain model-driven formatting: a Category class measure for row-level invert, result and skip on Tables (with `/` and combined marks, the explicit measure needed beside calculation groups, and when to prefer it over the per-row invert blob), `dataLabelSettings.units: 'PowerBI'` to take the number format from the model, the version and `Filters` notes for measure-driven titles, headers and legends, the viewer interaction properties per product with settings by report type, and the Power BI features that do not work with custom visuals.
 - `write_project` refuses, before writing, page or visual names that differ only in case and names
   Windows reserves (`CON`, `NUL`); if a write still fails partway it returns `ok: false` with every
   file already written and says the folder is incomplete, and deletes nothing. It refuses an exact
