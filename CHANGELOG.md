@@ -14,14 +14,6 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
-- `profile_source` adds a `BLANK COMPARISON` gap when a plan or forecast is blank for some but not all
-  members of a category that have a non-zero actual (inside the scenario's own months), in the long form (no
-  rows for the member) and the wide form (a blank cell on every row of the member). Members that differ only
-  in case count as one, as in Power BI. Tables+ draws the variance for such rows as the full actual; the line
-  names the scenario, the category and the members, and says to show those members in a second visual without
-  the comparison or give them a value, and that the variance is right if they are unplanned. For a key column,
-  it replaces the `SCENARIO COVERAGE` note for the same scenario. Silent for previous year (a new member has
-  none), when the scenario is complete or blank for every member, and when the actual is zero.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
@@ -133,6 +125,14 @@ though they shipped would misrepresent what anyone could have installed.
   one-line assumption, and it runs `validate_report` and `profile_project` over what it wrote.
 - `SECURITY.md`, `README.md` and the tool descriptions say which two tools write to disk,
   `write_project` and `write_measures`, and what each may write.
+- `profile_source` adds a `BLANK COMPARISON` gap when a plan or forecast is blank for some but not all
+  members of a category that have a non-zero actual (inside the scenario's own months), in the long form (no
+  rows for the member) and the wide form (a blank cell on every row of the member). Members that differ only
+  in case count as one, as in Power BI. Tables+ draws the variance for such rows as the full actual; the line
+  names the scenario, the category and the members, and says to show those members in a second visual without
+  the comparison or give them a value, and that the variance is right if they are unplanned. For a key column,
+  it replaces the `SCENARIO COVERAGE` note for the same scenario. Silent for previous year (a new member has
+  none), when the scenario is complete or blank for every member, and when the actual is zero.
 - `propose_pages` binds a measure whose DAX quotes its table (`SUM ( 'Sales'[Amount] )`); before,
   such a measure left every ranked question unbindable.
 - The Microsoft 365 Copilot package names `write_project` as the way to create the project and
