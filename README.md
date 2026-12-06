@@ -19,6 +19,7 @@ What you can do with it:
 | A story page | claude.ai, as a private page that only you can open until you share it | Only when you ask for an artifact page |
 | A Power BI project | Nowhere. The checker reads it on your machine and has no network access | Never |
 | The range you select in Excel for `excel-visual` | Into a new workbook, as a copy with no sensitivity label, which Excel may save to your OneDrive or SharePoint. The Zebra BI Charts or Tables for Office add-in, loaded from the Office Store, handles the figures under its own terms. The script itself sends nothing | Each time you run it |
+| The name of the use-case plugin you installed, such as `variance` (the `X-Zebra-Plugin` header). No personal data | Zebra BI's chart service, `mcp.zebrabi.com` | With each request from a use-case plugin; the complete plugin sends none |
 | Usage tracking | The plugin has none | Never |
 
 The table covers what the plugin adds. Your assistant itself reads the data you give it, as it does with any file you share with it, under its provider's terms. Labels are your data's own names, so a chart by customer sends customer names. Leave out anything that should not leave your machine; each skill reminds you before its first chart. The full list, with what is saved on your machine and how sign-in works, is under [What this plugin sends and runs](#what-this-plugin-sends-and-runs).

@@ -107,6 +107,8 @@ function readme(plugin, carried) {
     `It carries the skills ${skills} and the Zebra BI connector${carried.checker ? ", and the Power BI checker (`zebra-bi-reports`)" : ""}. ` +
       "The complete Zebra BI plugin, `zebra-bi@zebrabi`, carries every skill; install both and Claude Code connects to Zebra BI once.",
     "",
+    "Drawing a visual needs a Zebra BI sign-in with a Microsoft account. In Claude Code, run `/mcp` and choose `zebra-bi`.",
+    "",
     "## What leaves your computer",
     "",
     "The figures and labels of each visual go to Zebra BI's chart service, `mcp.zebrabi.com`, each time one is drawn. " +

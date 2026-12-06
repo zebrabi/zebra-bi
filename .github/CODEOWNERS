@@ -13,6 +13,7 @@
 
 # What builds, checks and releases the plugin, and what tells people how it handles their data.
 /.github/                     @rokpv-zbi @LukaLeskovsek-ZebraBI
+/use-cases/                   @rokpv-zbi @LukaLeskovsek-ZebraBI
 /.mcp.json                    @rokpv-zbi @LukaLeskovsek-ZebraBI
 /mcp.json                     @rokpv-zbi @LukaLeskovsek-ZebraBI
 /SECURITY.md                  @rokpv-zbi @LukaLeskovsek-ZebraBI
