@@ -87,7 +87,7 @@ check("inCellChart none writes 1 and bar writes 2 in both views; with the key om
 
 // --- hidden and hiddenFromGroups: column level and inside the view object -----------------------
 
-check("hidden and hiddenFromGroups are written inside the view object for the mode, and at column level", () => {
+check("hidden is written inside the view object only; hiddenFromGroups also at column level", () => {
   for (const mode of ["table", "chart"]) {
     const view = mode === "table" ? "tableView" : "chartView";
     const other = mode === "table" ? "chartView" : "tableView";
@@ -95,7 +95,7 @@ check("hidden and hiddenFromGroups are written inside the view object for the mo
       { key: "actual-plan-percent", hidden: true, hideFromGroups: ["Full year", 2025] }] }))["actual-plan-percent"];
     assert.strictEqual(col[view].hidden, true, `${mode}: ${view}.hidden`);
     assert.deepStrictEqual(col[view].hiddenFromGroups, ["Full year", 2025], `${mode}: types are kept`);
-    assert.strictEqual(col.hidden, true, `${mode}: column-level copy`);
+    assert.ok(!("hidden" in col), `${mode}: no column-level hidden`);
     assert.deepStrictEqual(col.hiddenFromGroups, ["Full year", 2025]);
     assert.ok(!(other in col), `${mode}: the unread view object is not written`);
     for (const k of ["backgroundFill", "textColor", "markerStyle", "showAsTable", "bold"]) {
@@ -110,6 +110,61 @@ check("a column that is not hidden carries no hidden or hiddenFromGroups key any
   for (const o of [col, col.chartView]) {
     assert.ok(!("hidden" in o) && !("hiddenFromGroups" in o), JSON.stringify(o));
   }
+});
+
+// --- table mode writes the full Desktop tableView key set -----------------------------------------
+
+const FULL_TABLE_VIEW_KEYS = ["bold", "decimalPlaces", "displayUnits", "textColor", "backgroundFill",
+  "markerStyle", "border", "showAsTable", "hidden", "valueChart", "absoluteChart", "hiddenFromGroups",
+  "columnFixedWidth"];
+
+check("table mode writes every key of the full Desktop tableView set, with defaults", () => {
+  const v = decode(e.encodeTableColumns({ mode: "table", columns: [{ key: "actual" }] })).actual.tableView;
+  assert.deepStrictEqual(Object.keys(v).sort(), [...FULL_TABLE_VIEW_KEYS].sort());
+  assert.deepStrictEqual(v, { bold: false, decimalPlaces: -1, displayUnits: "Default", textColor: "",
+    backgroundFill: "", markerStyle: 5, border: "", showAsTable: 0, hidden: false, valueChart: 0,
+    absoluteChart: 0, hiddenFromGroups: [], columnFixedWidth: 200 });
+});
+
+check("table mode: a caller value overrides its default, the rest keep theirs", () => {
+  const v = decode(e.encodeTableColumns({ mode: "table", columns: [{ key: "actual", bold: true,
+    textColor: "#0078D4", backgroundFill: "#EEEEEE", markerStyle: 2, inCellChart: "bar", hidden: true,
+    hideFromGroups: ["Full year"], decimalPlaces: 1, displayUnits: "Thousands", border: "bottom",
+    valueChart: 1, absoluteChart: 1 }] })).actual.tableView;
+  assert.deepStrictEqual(Object.keys(v).sort(), [...FULL_TABLE_VIEW_KEYS].sort());
+  assert.deepStrictEqual(v, { bold: true, decimalPlaces: 1, displayUnits: "Thousands", textColor: "#0078D4",
+    backgroundFill: "#EEEEEE", markerStyle: 2, border: "bottom", showAsTable: 2, hidden: true,
+    valueChart: 1, absoluteChart: 1, hiddenFromGroups: ["Full year"], columnFixedWidth: 200 });
+});
+
+check("table mode: every column of the blob carries the full set, and the defaults are not shared", () => {
+  const out = decode(e.encodeTableColumns({ mode: "table", columns: [{ key: "actual" },
+    { key: "plan", hideFromGroups: ["x"] }, { key: "previousYear" }] }));
+  for (const k of Object.keys(out)) {
+    assert.deepStrictEqual(Object.keys(out[k].tableView).sort(), [...FULL_TABLE_VIEW_KEYS].sort(), k);
+  }
+  assert.deepStrictEqual(out.actual.tableView.hiddenFromGroups, []);
+  assert.deepStrictEqual(out.previousYear.tableView.hiddenFromGroups, []);
+});
+
+check("chart mode keeps the five-key view object, with no table-view keys", () => {
+  const v = decode(e.encodeTableColumns({ mode: "chart", columns: [{ key: "actual" }] })).actual.chartView;
+  assert.deepStrictEqual(v, { showAsTable: 0, backgroundFill: "", textColor: "", markerStyle: "", bold: false });
+});
+
+check("a table-view key given in chart mode warns and is not written; in table mode it is silent", () => {
+  const chart = e.encodeTableColumns({ mode: "chart", columns: [{ key: "actual", decimalPlaces: 2 }] });
+  assert.ok(chart.warnings && chart.warnings.some((w) => /decimalPlaces.*table view only/.test(w)),
+    JSON.stringify(chart.warnings));
+  assert.ok(!("decimalPlaces" in decode(chart).actual.chartView));
+  const table = e.encodeTableColumns({ mode: "table", columns: [{ key: "actual", decimalPlaces: 2 }] });
+  assert.ok(!table.warnings, JSON.stringify(table.warnings));
+});
+
+check("columnFixedWidth is not a caller key: the width comes from the category width setting", () => {
+  const v = decode(e.encodeTableColumns({ mode: "table",
+    columns: [{ key: "actual", columnFixedWidth: 80 }] })).actual.tableView;
+  assert.strictEqual(v.columnFixedWidth, 200);
 });
 
 // --- hiding the only numeric Values column --------------------------------------------------------

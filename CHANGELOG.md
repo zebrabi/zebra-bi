@@ -16,10 +16,9 @@ though they shipped would misrepresent what anyone could have installed.
 
 - Changed: `encode_table_columns`. `inCellChart: "none"` writes `showAsTable: 1` (the number alone) instead of
   `0`: 0 means not set, and a column left at 0 can still draw bars or pins in chart view. A column with no
-  `inCellChart` still writes 0, so the visual keeps its own default. `hidden` and `hiddenFromGroups` are
-  written inside the view object (`tableView` or `chartView`, whichever the mode names) as well as at column
-  level: a column-level `hidden` left a percent comparison column on screen in two renders, and which
-  placement the visual reads in every mode is not yet settled. The computed-rows sort warning now treats a
+  `inCellChart` still writes 0, so the visual keeps its own default. `hidden` is written inside the view
+  object (`tableView` or `chartView`, whichever the mode names) and `hiddenFromGroups` there and at column
+  level: a column-level `hidden` left a percent comparison column on screen. The computed-rows sort warning now treats a
   column as an order column when it is hidden at column level or in the view object the mode reads
   (`tableView` when `chartSettings.showAsTable` is true, `chartView` otherwise). The encoder warns when the
   hidden columns cover every numeric Values column (pass `roles` or `valueKeys`; the writers pass a Tables
@@ -204,6 +203,15 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- Changed: `encode_table_columns` in table mode writes the full Desktop `tableView` key set for every column
+  (`bold`, `decimalPlaces`, `displayUnits`, `textColor`, `backgroundFill`, `markerStyle`, `border`,
+  `showAsTable`, `hidden`, `valueChart`, `absoluteChart`, `hiddenFromGroups`, `columnFixedWidth`), with
+  defaults for what the caller did not set. A `tableView` with only the styling keys drew an empty Tables+
+  visual. `decimalPlaces`, `displayUnits`, `border`, `valueChart` and `absoluteChart` can now be set per
+  column in table mode (a warning in chart mode, where they are not written). `hidden` is written only
+  inside the view object: the column-level copy is dropped, because it did not hide the column.
+  `columnFixedWidth` is written at its default and is not a width control; the column width is the
+  `categorySettings` width. Chart mode is otherwise unchanged.
 
 ## 0.3.2 — 2026-11-04
 

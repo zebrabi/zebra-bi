@@ -417,7 +417,9 @@ const ENCODERS = {
     fn: enc.encodeTableColumns,
     description: "Encode per-column settings for a Zebra Table: order, formatting, in-cell "
       + "charts, visibility. Emits the complete key set, because omitting one renders the cells "
-      + "solid black rather than falling back to a default.",
+      + "solid black rather than falling back to a default. In table mode that is the full Desktop "
+      + "tableView key set, without which Tables+ draws an empty table. A column's width is not set "
+      + "here: use the category width setting.",
     schema: {
       type: "object",
       properties: {
@@ -433,8 +435,13 @@ const ENCODERS = {
             textColor: { type: "string", description: "Plain hex, e.g. #0078D4. Inside a blob "
               + "colour is a bare hex string, not a nested literal." },
             backgroundFill: { type: "string" },
-            hidden: { type: "boolean", description: "Written at column level and inside the view "
-              + "object, where Tables+ reads it. Hiding every numeric Values column blanks the visual." },
+            decimalPlaces: { type: "number", description: "Table mode only. -1 (default) follows the measure." },
+            displayUnits: { type: "string", description: "Table mode only. 'Default' (default) follows the measure." },
+            border: { type: "string", description: "Table mode only. Empty (default) draws none." },
+            valueChart: { type: "number", description: "Table mode only. Default 0." },
+            absoluteChart: { type: "number", description: "Table mode only. Default 0." },
+            hidden: { type: "boolean", description: "Written inside the view object, where Tables+ "
+              + "reads it. Hiding every numeric Values column blanks the visual." },
             hideFromGroups: { type: "array", items: {}, description: "Written as hiddenFromGroups "
               + "at column level and inside the view object. Keep the group values' own types." },
           },
