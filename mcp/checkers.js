@@ -235,6 +235,114 @@ function fieldIsTime(model, field) {
   return false;
 }
 
+/**
+ * The model's tables, columns, measures and hierarchy levels, keyed case-insensitively, for the two
+ * field-reference rules. Null when there is nothing to resolve against: no local TMDL model, or a report
+ * that does not read one by path (a live connection). Report-level measures from
+ * `definition/reportExtensions.json` are added to their table.
+ */
+function fieldIndex(p) {
+  if (!p.model || !p.model.present || !p.model.tables.length) return null;
+  if (!p.pbirFiles.length || !p.pbirFiles.every((f) => f.byPath && f.byPathResolves)) return null;
+  const key = (s) => String(s).trim().toLowerCase();
+  const index = new Map();
+  const entry = (name) => {
+    if (!index.has(key(name))) index.set(key(name), { names: new Set(), hierarchies: new Map() });
+    return index.get(key(name));
+  };
+  for (const t of p.model.tables) {
+    const e = entry(t.name);
+    for (const c of t.columns) e.names.add(key(c.name));
+    for (const m of t.measures) e.names.add(key(m.name));
+  }
+  for (const src of p.model.sources) {
+    if (!src.tree) continue;
+    for (const n of src.tree.nodes) {
+      if (n.type !== "hierarchy" || !n.parent || n.parent.type !== "table") continue;
+      entry(n.parent.name).hierarchies.set(key(n.name),
+        new Set(n.children.filter((c) => c.type === "level").map((c) => key(c.name))));
+    }
+  }
+  const ext = p.files.get("definition/reportExtensions.json");
+  for (const ent of (ext && !ext.parseError && Array.isArray(ext.parsed?.entities)) ? ext.parsed.entities : []) {
+    if (!ent || typeof ent.name !== "string") continue;
+    for (const m of Array.isArray(ent.measures) ? ent.measures : []) if (m && typeof m.name === "string") entry(ent.name).names.add(key(m.name));
+  }
+  return index;
+}
+
+/**
+ * The table a `SourceRef` names, read through the query's `From` aliases, or null when it cannot be
+ * told. `{Source: "c"}` is an alias: it resolves only through a table binding (`Type` 0 or absent) in
+ * scope, and an alias bound to anything else (a TopN subquery) or not bound at all is not judged.
+ * `{Entity: "X"}` is the table name, except that a filter's own `field` may name the alias its `From`
+ * declares, so an Entity the model lacks that matches an alias in scope is read as that alias.
+ */
+function tableOfRef(index, ref, aliases) {
+  if (!ref || typeof ref !== "object") return null;
+  if (ref.Source !== undefined) return typeof ref.Source === "string" && aliases.has(ref.Source) ? aliases.get(ref.Source) : null;
+  if (typeof ref.Entity !== "string") return null;
+  const key = ref.Entity.trim().toLowerCase();
+  if (!index.has(key) && aliases.has(ref.Entity)) return aliases.get(ref.Entity);
+  return ref.Entity;
+}
+
+/**
+ * Why a query field does not resolve in the model, or null when it does or cannot be judged. Judges a
+ * plain column, a measure, an aggregated column and a hierarchy level on a table; anything else (the
+ * auto date/time variation, a visual calculation, a bare table reference) is not judged.
+ */
+function missingField(index, field, aliases) {
+  if (!field || typeof field !== "object") return null;
+  const key = (s) => String(s).trim().toLowerCase();
+  const plain = field.Measure || field.Column || field.Aggregation?.Expression?.Column;
+  if (plain) {
+    const entity = tableOfRef(index, plain.Expression?.SourceRef, aliases);
+    if (typeof entity !== "string" || typeof plain.Property !== "string") return null;
+    const t = index.get(key(entity));
+    if (!t) return `${entity}[${plain.Property}]: no table '${entity}' in the model`;
+    return t.names.has(key(plain.Property)) ? null : `${entity}[${plain.Property}]: '${entity}' has no column or measure '${plain.Property}'`;
+  }
+  const hl = field.HierarchyLevel;
+  const h = hl?.Expression?.Hierarchy;
+  const entity = tableOfRef(index, h?.Expression?.SourceRef, aliases);
+  if (typeof entity !== "string" || typeof h.Hierarchy !== "string" || typeof hl.Level !== "string") return null;
+  const t = index.get(key(entity));
+  if (!t) return `${entity}.${h.Hierarchy}.${hl.Level}: no table '${entity}' in the model`;
+  const levels = t.hierarchies.get(key(h.Hierarchy));
+  if (!levels) return `${entity}.${h.Hierarchy}.${hl.Level}: '${entity}' has no hierarchy '${h.Hierarchy}'`;
+  return levels.has(key(hl.Level)) ? null : `${entity}.${h.Hierarchy}.${hl.Level}: hierarchy '${h.Hierarchy}' has no level '${hl.Level}'`;
+}
+
+/** `From` table bindings added to a copy of the enclosing scope: alias name -> table name. */
+function withAliases(scope, from) {
+  if (!Array.isArray(from)) return scope;
+  const next = new Map(scope);
+  for (const s of from) {
+    if (!s || typeof s.Name !== "string") continue;
+    if (typeof s.Entity === "string" && (s.Type === undefined || s.Type === 0)) next.set(s.Name, s.Entity);
+    else next.delete(s.Name);
+  }
+  return next;
+}
+
+/**
+ * Every field reference under a filter's query, each judged with the `From` aliases in scope where it
+ * sits. A nested query (a TopN subquery) opens its own scope.
+ */
+function filterQueryMisses(index, node, scope, out) {
+  if (!node || typeof node !== "object") return;
+  if (Array.isArray(node)) { for (const x of node) filterQueryMisses(index, x, scope, out); return; }
+  const here = withAliases(scope, node.From);
+  for (const k of ["Column", "Measure", "HierarchyLevel"]) {
+    if (node[k] && typeof node[k] === "object") {
+      const miss = missingField(index, { [k]: node[k] }, here);
+      if (miss) out.add(miss);
+    }
+  }
+  for (const [k, v] of Object.entries(node)) if (k !== "HierarchyLevel") filterQueryMisses(index, v, here, out);
+}
+
 /** A short rendering of a found value for a finding's detail: absent, number 0, string "5.59". */
 function describeValue(v) {
   if (v === undefined) return "no value";
@@ -1030,6 +1138,10 @@ const checkers = {
   //
   // A model-side version of this check (relationship endpoints resolving against declared tables)
   // is still worth writing and is NOT what this was. Do not resurrect this shape.
+  //
+  // What did ship from it: `filter-field-must-exist-in-the-model` (a warning, no claim that the report
+  // fails to open) resolves each filter reference through its query's `From` aliases first, and
+  // `visual-field-must-exist-in-the-model` judges projections, which carry the table name itself.
 
   /** `Measures` is reserved and fails the whole model load. A leading dot is the house dodge. */
   "measure-holder-table-must-not-be-named-measures"(p) {
@@ -2915,52 +3027,9 @@ const checkers = {
    * variation, a visual calculation) are not judged.
    */
   "visual-field-must-exist-in-the-model"(p) {
-    if (!p.model || !p.model.present || !p.model.tables.length) return [];
-    if (!p.pbirFiles.length || !p.pbirFiles.every((f) => f.byPath && f.byPathResolves)) return [];
-    const key = (s) => String(s).trim().toLowerCase();
-    const index = new Map();
-    const entry = (name) => {
-      if (!index.has(key(name))) index.set(key(name), { names: new Set(), hierarchies: new Map() });
-      return index.get(key(name));
-    };
-    for (const t of p.model.tables) {
-      const e = entry(t.name);
-      for (const c of t.columns) e.names.add(key(c.name));
-      for (const m of t.measures) e.names.add(key(m.name));
-    }
-    for (const src of p.model.sources) {
-      if (!src.tree) continue;
-      for (const n of src.tree.nodes) {
-        if (n.type !== "hierarchy" || !n.parent || n.parent.type !== "table") continue;
-        entry(n.parent.name).hierarchies.set(key(n.name),
-          new Set(n.children.filter((c) => c.type === "level").map((c) => key(c.name))));
-      }
-    }
-    const ext = p.files.get("definition/reportExtensions.json");
-    for (const ent of (ext && !ext.parseError && Array.isArray(ext.parsed?.entities)) ? ext.parsed.entities : []) {
-      if (!ent || typeof ent.name !== "string") continue;
-      for (const m of Array.isArray(ent.measures) ? ent.measures : []) if (m && typeof m.name === "string") entry(ent.name).names.add(key(m.name));
-    }
-    const resolve = (field) => {
-      if (!field || typeof field !== "object") return null;
-      const plain = field.Measure || field.Column || field.Aggregation?.Expression?.Column;
-      if (plain) {
-        const entity = plain.Expression?.SourceRef?.Entity;
-        if (typeof entity !== "string" || typeof plain.Property !== "string") return null;
-        const t = index.get(key(entity));
-        if (!t) return `${entity}[${plain.Property}]: no table '${entity}' in the model`;
-        return t.names.has(key(plain.Property)) ? null : `${entity}[${plain.Property}]: '${entity}' has no column or measure '${plain.Property}'`;
-      }
-      const hl = field.HierarchyLevel;
-      const h = hl?.Expression?.Hierarchy;
-      const entity = h?.Expression?.SourceRef?.Entity;
-      if (typeof entity !== "string" || typeof h.Hierarchy !== "string" || typeof hl.Level !== "string") return null;
-      const t = index.get(key(entity));
-      if (!t) return `${entity}.${h.Hierarchy}.${hl.Level}: no table '${entity}' in the model`;
-      const levels = t.hierarchies.get(key(h.Hierarchy));
-      if (!levels) return `${entity}.${h.Hierarchy}.${hl.Level}: '${entity}' has no hierarchy '${h.Hierarchy}'`;
-      return levels.has(key(hl.Level)) ? null : `${entity}.${h.Hierarchy}.${hl.Level}: hierarchy '${h.Hierarchy}' has no level '${hl.Level}'`;
-    };
+    const index = fieldIndex(p);
+    if (!index) return [];
+    const resolve = (field) => missingField(index, field, new Map());
     const out = [];
     for (const v of p.visuals) {
       const qs = v.parsed?.visual?.query?.queryState;
@@ -2972,6 +3041,41 @@ const checkers = {
         }
       }
     }
+    return out;
+  },
+
+  /**
+   * A filter (report, page or visual) names a table, column, measure or hierarchy level the model does
+   * not declare: typically one left behind by a table or column rename. Unlike a projection, a filter
+   * reaches its table through the query's `From` aliases (`{Name: "c", Entity: "Sales"}` and then
+   * `{SourceRef: {Source: "c"}}`), so each reference is resolved through the aliases in scope before it
+   * is looked up; reading the alias as a table name is what made an earlier, unaliased draft of this rule
+   * fire on reports that are correct (see the REJECTED note above
+   * `measure-holder-table-must-not-be-named-measures`). An alias with no table binding in scope, a
+   * subquery alias and the auto date/time variation are not judged.
+   *
+   * A warning, not an error: the report still opens. Same model guard as the projection rule.
+   */
+  "filter-field-must-exist-in-the-model"(p) {
+    const index = fieldIndex(p);
+    if (!index) return [];
+    const out = [];
+    const scan = (fc, rel) => {
+      const list = Array.isArray(fc?.filters) ? fc.filters : [];
+      list.forEach((f, i) => {
+        if (!f || typeof f !== "object") return;
+        const misses = new Set();
+        const aliases = withAliases(new Map(), f.filter?.From);
+        const top = missingField(index, f.field, aliases);
+        if (top) misses.add(top);
+        if (f.filter && typeof f.filter === "object") filterQueryMisses(index, f.filter, new Map(), misses);
+        for (const m of misses) out.push({ location: `${rel}:filterConfig.filters[${i}]`, detail: m });
+      });
+    };
+    const r = p.files.get("definition/report.json");
+    if (r && !r.parseError) scan(r.parsed?.filterConfig, r.rel);
+    for (const pg of p.pages) if (!pg.parseError) scan(pg.parsed?.filterConfig, pg.rel);
+    for (const v of p.visuals) if (!v.parseError) scan(v.parsed?.filterConfig, v.rel);
     return out;
   },
 

@@ -642,6 +642,14 @@
       "held": true
     },
     {
+      "id": "filter-field-not-in-model",
+      "severity": "looks-fine",
+      "check": "filter-field-must-exist-in-the-model",
+      "message": "Every field a report, page or visual filter names must exist in the model under that table and name.\nA filter left on a renamed table or column no longer resolves: the report still opens, and the filter\nno longer applies to the field it was written for. A filter reaches its table through its query's `From`\nalias (`{\"Name\": \"c\", \"Entity\": \"Sales\"}`, then `{\"SourceRef\": {\"Source\": \"c\"}}`), so set that `Entity`\nand the filter's `field` to the model's table and field names, or remove the filter.",
+      "source": "validator",
+      "held": true
+    },
+    {
       "id": "active-page-not-found",
       "severity": "wont-open",
       "check": "active-page-must-exist",

@@ -329,6 +329,73 @@ check("visual-field-not-in-model: silent when the report reads no local model", 
   assert.ok(!codes(root).has("visual-field-not-in-model"));
 });
 
+// A filter left on a renamed table. A filter reaches its table through its query's `From` alias, so the
+// reference is resolved through the alias before it is looked up.
+const FROM = (alias, entity) => ({ Name: alias, Entity: entity, Type: 0 });
+const ALIASED = (alias, prop) => ({ Column: { Expression: { SourceRef: { Source: alias } }, Property: prop } });
+const IN_FILTER = (name, entity, alias, prop, field = C(entity, prop).field) => ({ name, field, type: "Categorical",
+  filter: { Version: 2, From: [FROM(alias, entity)], Where: [{ Condition: { In: {
+    Expressions: [ALIASED(alias, prop)], Values: [[{ Literal: { Value: "'2024'" } }]] } } }] } });
+rule("filter-field-not-in-model", "a visual filter whose From alias names a table the model does not declare", (s) => {
+  s.visuals.V1.filterConfig = { filters: [IN_FILTER("f1", "Dates", "d", "Date")] };
+});
+rule("filter-field-not-in-model", "a page filter whose column, read through its alias, the table does not have", (s) => {
+  s.page.filterConfig = { filters: [IN_FILTER("f1", "Calendar", "c", "Year")] };
+});
+const filterHits = (root) => srv.validateReport({ projectPath: root }).findings
+  .filter((f) => f.code === "filter-field-not-in-model").map((f) => f.detail);
+check("filter-field-not-in-model: a filter whose field names the From alias resolves through it", () => {
+  const hits = (entity) => filterHits(project((s) => {
+    s.visuals.V1.filterConfig = { filters: [IN_FILTER("f1", entity, "cal", "Date", C("cal", "Date").field)] };
+  }));
+  assert.deepStrictEqual(hits("Calendar"), [], "fired on a field written through an alias that resolves");
+  assert.deepStrictEqual(hits("Old Calendar"), ["Old Calendar[Date]: no table 'Old Calendar' in the model"]);
+});
+check("filter-field-not-in-model: fires on a reference written only through the alias, naming the table", () => {
+  const root = project((s) => {
+    s.visuals.V1.filterConfig = { filters: [{ name: "f1", type: "Categorical", filter: { Version: 2, From: [FROM("c", "Calendar")],
+      Where: [{ Condition: { In: { Expressions: [ALIASED("c", "Year")], Values: [[{ Literal: { Value: "'2024'" } }]] } } }] } }] };
+  });
+  assert.deepStrictEqual(filterHits(root), ["Calendar[Year]: 'Calendar' has no column or measure 'Year'"]);
+});
+check("filter-field-not-in-model: silent on aliases that resolve, unbound aliases, TopN subqueries, auto date/time and report-level measures", () => {
+  const root = project((s) => {
+    s.reportExtensions = { name: "extension", entities: [{ name: "Financials", measures: [{ name: "Value PY", expression: "1" }] }] };
+    s.reportJson.filterConfig = { filters: [IN_FILTER("r1", "calendar", "x", "DATE")] };
+    s.page.filterConfig = { filters: [
+      // The alias is not the table name; the table it binds is.
+      IN_FILTER("p1", "Calendar", "Comments", "Date"),
+      // An alias with no table binding in scope is not judged.
+      { name: "p2", type: "Categorical", filter: { Version: 2, From: [], Where: [{ Condition: { In: {
+        Expressions: [ALIASED("nobody", "Anything")], Values: [[{ Literal: { Value: "'a'" } }]] } } }] } },
+      // A TopN filter: the outer reference names the subquery alias, the inner query has its own scope.
+      { name: "p3", type: "TopN", field: C("Calendar", "Date").field, filter: { Version: 2,
+        From: [{ Name: "subquery", Type: 2, Expression: { Subquery: { Query: { Version: 2, From: [FROM("c", "Calendar"), FROM("f", "Financials")],
+          Select: [{ Column: { Expression: { SourceRef: { Source: "c" } }, Property: "Date" }, Name: "field" }],
+          OrderBy: [{ Direction: 2, Expression: { Measure: { Expression: { SourceRef: { Source: "f" } }, Property: "Value AC" } } }], Top: 5 } } } },
+          FROM("c", "Calendar")],
+        Where: [{ Condition: { In: { Expressions: [ALIASED("c", "Date")], Table: { SourceRef: { Source: "subquery" } } } } }] } },
+    ] };
+    s.visuals.V1.filterConfig = { filters: [
+      // Auto date/time: the hierarchy hangs off a variation, not a table.
+      { name: "v1", type: "Advanced", field: { HierarchyLevel: { Expression: { Hierarchy: { Expression: { PropertyVariationSource: {
+        Expression: { SourceRef: { Entity: "Calendar" } }, Name: "Variation", Property: "Date" } }, Hierarchy: "Date Hierarchy" } }, Level: "Year" } } },
+      { name: "v2", type: "Advanced", field: { Measure: { Expression: { SourceRef: { Schema: "extension", Entity: "Financials" } }, Property: "Value PY" } },
+        filter: { Version: 2, From: [{ Name: "f", Entity: "Financials", Schema: "extension", Type: 0 }], Where: [{ Condition: { Comparison: {
+          ComparisonKind: 1, Left: { Measure: { Expression: { SourceRef: { Source: "f" } }, Property: "Value PY" } }, Right: { Literal: { Value: "0D" } } } } }] } },
+    ] };
+  });
+  const found = srv.validateReport({ projectPath: root }).findings.filter((f) => f.code === "filter-field-not-in-model");
+  assert.deepStrictEqual(found.map((f) => `${f.location} ${f.detail}`), []);
+});
+check("filter-field-not-in-model: silent when the report reads no local model", () => {
+  const root = project((s) => {
+    s.pbir.datasetReference = { byConnection: { connectionString: "Data Source=powerbi://x" } };
+    s.visuals.V1.filterConfig = { filters: [IN_FILTER("f1", "Dates", "d", "Date")] };
+  });
+  assert.ok(!codes(root).has("filter-field-not-in-model"));
+});
+
 // queryGroup named and never declared: Desktop refuses the model.
 const QG = ["", "expression Folder = \"C:\\\\data\" meta [IsParameterQuery=true, Type=\"Text\", IsParameterQueryRequired=true]", "\tqueryGroup: Parameters", ""];
 rule("tmdl-query-group-not-declared", "an expression naming an undeclared queryGroup", (s) => { s.model.push(...QG); });
