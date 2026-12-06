@@ -301,7 +301,10 @@ check("a declared-but-empty scenario is named, and the budget's reach is counted
   assert.ok(budget.first.startsWith("2010-12") || budget.first.startsWith("2011-01"), budget.first);
   assert.ok(budget.last.startsWith("2011-1"), budget.last);
   assert.ok(full.gaps.some((g) => /Forecast is declared and has ZERO rows/.test(g)));
-  assert.ok(full.gaps.some((g) => /Budget covers 6 of 10 OrganizationKey/.test(g)));
+  // The budget's reach on OrganizationKey is stated once: the BLANK COMPARISON line replaces its coverage
+  // note (see the blank-comparison checks below). AccountKey, where nothing is misdrawn, keeps the note.
+  assert.ok(!full.gaps.some((g) => /Budget covers 6 of 10 OrganizationKey/.test(g)), JSON.stringify(full.gaps));
+  assert.ok(full.gaps.some((g) => /Budget covers 4 of 5 AccountKey/.test(g)), JSON.stringify(full.gaps));
   assert.ok(full.gaps.some((g) => /A variance exists only where both have rows/.test(g)));
 });
 
@@ -496,6 +499,200 @@ check("wide: the long form is unchanged, and a file with both is read as the lon
   const both = wideOf({ "f.csv": "Date,Scenario,Region,Sales,Sales Budget"+"\n"+rows.join("\n")+"\n" });
   assert.ok(both.scenarios, "long form not detected");
   assert.ok(!both.analystBrief.some((b) => /wide form/.test(b)), JSON.stringify(both.analystBrief));
+});
+
+// --- a comparison that is blank on some members -----------------------------------------------------
+// Tables+ computes the variance of a row against zero when its comparison is blank, so a Plan that
+// reaches only some members of a category draws those rows' full actual as the variance. Each check
+// pairs a fixture where the warning fires with an otherwise identical one where it stays silent.
+
+const blankGaps = (r) => r.gaps.filter((g) => /^BLANK COMPARISON/.test(g));
+
+check("blank comparison, wide: a Plan blank for some categories is named with its consequence and fix", () => {
+  const r = wideOf({ "costs.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,830,\nMarketing,450,490\nIT,500,\nLegal,90,100\n" });
+  const g = blankGaps(r);
+  assert.strictEqual(g.length, 1, JSON.stringify(r.gaps));
+  assert.ok(/PL \(Plan\) is blank for 2 of 5 CostCentre members/.test(g[0]), g[0]);
+  assert.ok(/Travel, IT/.test(g[0]), g[0]);
+  assert.ok(/Tables\+ draws the variance for those rows as the full actual/.test(g[0]), g[0]);
+  assert.ok(/Show those members in a second visual without the comparison, or give them a plan value; if they are unplanned, the variance is right\./.test(g[0]), g[0]);
+  assert.ok(!/Filter those members out/.test(g[0]), g[0]);
+  assert.strictEqual(r.wideScenarios.blankComparison.length, 1);
+});
+
+check("blank comparison, wide: silent when the Plan is complete, blank for every member, or the actual is blank too", () => {
+  assert.strictEqual(blankGaps(wideOf({ "a.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,830,510\nIT,500,480\n" })).length, 0);
+  assert.strictEqual(blankGaps(wideOf({ "b.csv": "CostCentre,Actual,Plan\nStaff,620,\nTravel,830,\nIT,500,\n" })).length, 0);
+  // A member with no actual has no variance to misdraw; only members that have an actual count.
+  assert.strictEqual(blankGaps(wideOf({ "c.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,,\nIT,500,480\n" })).length, 0);
+  // A zero is a value, not a blank.
+  assert.strictEqual(blankGaps(wideOf({ "d.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,830,0\n" })).length, 0);
+});
+
+check("blank comparison, wide: several rows of one member count as filled when any carries a Plan", () => {
+  const r = wideOf({ "e.csv": "Region,Product,Actual,Plan\nN,A,10,\nN,B,20,25\nS,A,30,\nS,B,40,\nE,A,5,6\n" });
+  const g = blankGaps(r);
+  assert.ok(g.some((x) => /blank for 1 of 3 Region members/.test(x) && /\(S\)/.test(x)), JSON.stringify(g));
+});
+
+check("blank comparison, long form: a Plan with no rows for some members of a category is named", () => {
+  const rows = ["Period,Scenario,Region,Amount"];
+  for (let m = 1; m <= 6; m++) for (const reg of ["N", "S", "E", "W"]) {
+    rows.push(`2026-${pad(m)}-01,Actual,${reg},${100 + m}`);
+    if (reg !== "E" && reg !== "W") rows.push(`2026-${pad(m)}-01,Plan,${reg},${90 + m}`);
+  }
+  const r = wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  assert.ok(r.scenarios, "long form not detected");
+  const g = blankGaps(r);
+  assert.strictEqual(g.length, 1, JSON.stringify(r.gaps));
+  assert.ok(/PL \(Plan\) is blank for 2 of 4 Region members/.test(g[0]) && /E, W/.test(g[0]), g[0]);
+  assert.ok(/as the full actual/.test(g[0]) && /second visual without the comparison, or give them a plan value; if they are unplanned/.test(g[0]), g[0]);
+});
+
+check("blank comparison, long form: silent when the Plan reaches every member, or none of them", () => {
+  const build = (planFor) => {
+    const rows = ["Period,Scenario,Region,Amount"];
+    for (let m = 1; m <= 8; m++) for (const reg of ["N", "S", "E"]) {
+      rows.push(`2026-${pad(m)}-01,Actual,${reg},${100 + m}`);
+      if (planFor.includes(reg)) rows.push(`2026-${pad(m)}-01,Plan,${reg},${90 + m}`);
+    }
+    return wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  };
+  assert.strictEqual(blankGaps(build(["N", "S", "E"])).length, 0);
+  assert.strictEqual(blankGaps(build([])).length, 0);
+  assert.strictEqual(blankGaps(build(["N"])).length, 1, "the control for the two above did not fire");
+});
+
+check("blank comparison, long form: a member whose actuals all fall outside the plan's window is not counted", () => {
+  const rows = ["Period,Scenario,Region,Amount"];
+  for (let m = 1; m <= 6; m++) for (const reg of ["N", "S"]) {
+    rows.push(`2026-${pad(m)}-01,Actual,${reg},${100 + m}`);
+    rows.push(`2026-${pad(m)}-01,Plan,${reg},${90 + m}`);
+  }
+  // E has actuals only in the year before the plan starts: a page limited to the plan's months never shows it.
+  for (let m = 1; m <= 6; m++) rows.push(`2025-${pad(m)}-01,Actual,E,${50 + m}`);
+  const r = wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  assert.ok(r.scenarios, "long form not detected");
+  assert.strictEqual(blankGaps(r).length, 0, JSON.stringify(blankGaps(r)));
+  // The control: the same member with actuals inside the plan's months does fire.
+  rows.push("2026-03-01,Actual,E,60");
+  const inside = wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  assert.ok(blankGaps(inside).some((g) => /blank for 1 of 3 Region members/.test(g) && /\(E\)/.test(g)), JSON.stringify(inside.gaps));
+});
+
+check("blank comparison: the shared beds name the budget's reach inside its window, in one line per column", () => {
+  // Budget posts for 6 of the 9 organisations during 2011. The full bed's orphan key and its year-end stub
+  // post actuals outside that window, so neither the orphan organisation nor the stub's account is counted.
+  for (const r of [full, clean]) {
+    const g = blankGaps(r);
+    assert.ok(g.length === 1 && /PL \(Budget\) is blank for 3 of 9 OrganizationKey members/.test(g[0]) && /\(7, 8, 9\)/.test(g[0]), JSON.stringify(g));
+    // The coverage note for the same scenario and key column is replaced, not repeated with another count.
+    assert.ok(!r.gaps.some((x) => /^SCENARIO COVERAGE: Budget covers \d+ of \d+ OrganizationKey/.test(x)), JSON.stringify(r.gaps));
+  }
+  // A key column the blank-comparison line does not report keeps its coverage note.
+  assert.ok(full.gaps.some((g) => /SCENARIO COVERAGE: Budget covers 4 of 5 AccountKey/.test(g)), JSON.stringify(full.gaps));
+  assert.ok(full.gaps.some((g) => /Forecast is declared and has ZERO rows/.test(g)), "an empty scenario is not a blank-comparison case");
+});
+
+check("blank comparison, long form: a key column and a text column each get one line, and the key's coverage note goes", () => {
+  const rows = ["Period,Scenario,Region,ProductKey,Amount"];
+  for (let m = 1; m <= 3; m++) for (const reg of ["N", "S", "E"]) for (const k of [1, 2]) {
+    rows.push(`2026-${pad(m)}-01,Actual,${reg},${k},${100 + m}`);
+    if (reg !== "E" && k === 1) rows.push(`2026-${pad(m)}-01,Plan,${reg},${k},${90 + m}`);
+  }
+  const r = wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  assert.ok(r.scenarios, "long form not detected");
+  const g = blankGaps(r);
+  assert.ok(g.some((x) => /PL \(Plan\) is blank for 1 of 3 Region members/.test(x) && /\(E\)/.test(x)), JSON.stringify(g));
+  assert.ok(g.some((x) => /PL \(Plan\) is blank for 1 of 2 ProductKey members/.test(x) && /\(2\)/.test(x)), JSON.stringify(g));
+  assert.ok(!r.gaps.some((x) => /Plan covers \d+ of \d+ ProductKey/.test(x)), JSON.stringify(r.gaps));
+});
+
+check("blank comparison: previous year is never reported, since a new member has no previous year", () => {
+  // Wide: two new products with no Revenue PY. Their variance against PY equals the actual, which is right.
+  const wide = wideOf({ "sales.csv": "Product,Revenue,Revenue PY\nA,10,8\nB,20,18\nC,30,25\nD,5,\nE,7,\n" });
+  assert.ok(wide.wideScenarios, "wide form not detected");
+  assert.strictEqual(blankGaps(wide).length, 0, JSON.stringify(blankGaps(wide)));
+  // The control: the same file with a plan column in place of PY fires.
+  const plan = wideOf({ "sales.csv": "Product,Revenue,Revenue Plan\nA,10,8\nB,20,18\nC,30,25\nD,5,\nE,7,\n" });
+  assert.ok(blankGaps(plan).some((x) => /PL \(Revenue Plan\) is blank for 2 of 5 Product members/.test(x)), JSON.stringify(plan.gaps));
+  // Long form: a new region E with Plan rows but no PY rows.
+  const build = (third) => {
+    const rows = ["Period,Scenario,Region,Amount"];
+    for (let m = 1; m <= 6; m++) for (const reg of ["N", "S", "E"]) {
+      rows.push(`2026-${pad(m)}-01,Actual,${reg},${100 + m}`);
+      rows.push(`2026-${pad(m)}-01,Plan,${reg},${90 + m}`);
+      if (reg !== "E") rows.push(`2026-${pad(m)}-01,${third},${reg},${80 + m}`);
+    }
+    return wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  };
+  const py = build("PY");
+  assert.ok(py.scenarios, "long form not detected");
+  assert.strictEqual(blankGaps(py).length, 0, JSON.stringify(blankGaps(py)));
+  // The control: the same ledger with Forecast in place of PY fires, with the forecast wording.
+  const fc = build("Forecast");
+  assert.ok(blankGaps(fc).some((x) => /FC \(Forecast\) is blank for 1 of 3 Region members/.test(x)
+    && /give them a forecast value; if they are not forecast, the variance is right/.test(x)), JSON.stringify(fc.gaps));
+});
+
+check("blank comparison: a zero actual is not counted as having an actual", () => {
+  // Wide: Travel's actual is 0 and its plan blank, so its variance is 0, which is right.
+  assert.strictEqual(blankGaps(wideOf({ "c.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,0,\nIT,500,480\n" })).length, 0);
+  // The control: the same file with a non-zero actual fires.
+  assert.strictEqual(blankGaps(wideOf({ "c.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,830,\nIT,500,480\n" })).length, 1);
+  // Long form: E posts actual rows that are all 0, and no plan.
+  const build = (eActual) => {
+    const rows = ["Period,Scenario,Region,Amount"];
+    for (let m = 1; m <= 6; m++) for (const reg of ["N", "S", "E"]) {
+      rows.push(`2026-${pad(m)}-01,Actual,${reg},${reg === "E" ? eActual : 100 + m}`);
+      if (reg !== "E") rows.push(`2026-${pad(m)}-01,Plan,${reg},${90 + m}`);
+    }
+    return wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  };
+  const zero = build("0");
+  assert.ok(zero.scenarios, "long form not detected");
+  assert.strictEqual(blankGaps(zero).length, 0, JSON.stringify(blankGaps(zero)));
+  // The control: a non-zero actual for E fires.
+  assert.ok(blankGaps(build("40")).some((x) => /blank for 1 of 3 Region members/.test(x) && /\(E\)/.test(x)));
+});
+
+check("blank comparison: members that differ only in case are one member, as Power BI groups them", () => {
+  // Wide: Travel's actual and TRAVEL's plan sit on different rows; Power BI sums both into one Travel row.
+  assert.strictEqual(blankGaps(wideOf({ "c.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,830,\nTRAVEL,,510\nIT,500,480\n" })).length, 0);
+  assert.strictEqual(blankGaps(wideOf({ "c.csv": "CostCentre,Actual,Plan\nStaff,620,600\nTravel,830,\nTravel,,510\nIT,500,480\n" })).length, 0);
+  // Long form: Travel posts the actual, TRAVEL the plan.
+  const build = (planName) => {
+    const rows = ["Period,Scenario,CostCentre,Amount"];
+    for (let m = 1; m <= 6; m++) {
+      for (const cc of ["Staff", "IT"]) { rows.push(`2026-${pad(m)}-01,Actual,${cc},${100 + m}`); rows.push(`2026-${pad(m)}-01,Plan,${cc},${90 + m}`); }
+      rows.push(`2026-${pad(m)}-01,Actual,Travel,${50 + m}`);
+      rows.push(`2026-${pad(m)}-01,Plan,${planName},${40 + m}`);
+    }
+    return wideOf({ "ledger.csv": rows.join("\n") + "\n" });
+  };
+  const cased = build("TRAVEL");
+  assert.ok(cased.scenarios, "long form not detected");
+  assert.strictEqual(blankGaps(cased).length, 0, JSON.stringify(blankGaps(cased)));
+  // The control: a plan posted to a different member leaves Travel blank, and the line uses its own spelling.
+  assert.ok(blankGaps(build("Trips")).some((x) => /blank for 1 of 3 CostCentre members/.test(x) && /\(Travel\)/.test(x)), JSON.stringify(blankGaps(build("Trips"))));
+});
+
+check("blank comparison, long form: under the three-line cap, a column that joins to a dimension comes first", () => {
+  const rows = ["Period,Scenario,Channel,Source,Segment,CostCentreKey,Amount"];
+  for (let m = 1; m <= 6; m++) for (const k of [1, 2, 3]) {
+    rows.push(`2026-${pad(m)}-01,Actual,ch${k},src${k},seg${k},${k},${100 + m}`);
+    if (k !== 3) rows.push(`2026-${pad(m)}-01,Plan,ch${k},src${k},seg${k},${k},${90 + m}`);
+  }
+  const ledger = rows.join("\n") + "\n";
+  const joined = wideOf({ "ledger.csv": ledger, "DimCostCentre.csv": "CostCentreKey,CostCentreName\n1,Staff\n2,Travel\n3,IT\n" });
+  assert.ok(joined.joins.some((j) => /CostCentreKey/.test(j.from)), JSON.stringify(joined.joins));
+  const g = blankGaps(joined);
+  assert.strictEqual(g.length, 3, JSON.stringify(g));
+  assert.ok(/CostCentreKey members/.test(g[0]), JSON.stringify(g));
+  // The control: with no dimension to join, file order decides and the key column is the one left out.
+  const alone = blankGaps(wideOf({ "ledger.csv": ledger }));
+  assert.strictEqual(alone.length, 3, JSON.stringify(alone));
+  assert.ok(!alone.some((x) => /CostCentreKey members/.test(x)), JSON.stringify(alone));
 });
 
 // --- report ---------------------------------------------------------------------------------
