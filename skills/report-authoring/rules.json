@@ -632,6 +632,62 @@
       "message": "A slicer's saved selection must name a value its column holds, written as the model produces it. A\ncolumn the model defines with `FORMAT ( [Date], \"mmm\" )` holds `Sep`, not `September`, so a slicer\nthat selects `September` matches no row: the page is filtered to nothing, its visuals draw empty, and\nthe slicer still shows the value as selected. Select `Sep` for `mmm`, `September` for `mmmm`, `Mon`\nfor `ddd` and `Monday` for `dddd`, or change the model column to the format the selection uses.",
       "source": "validator",
       "held": true
+    },
+    {
+      "id": "visual-field-not-in-model",
+      "severity": "blank",
+      "check": "visual-field-must-exist-in-the-model",
+      "message": "Every field a visual binds must exist in the model under that table and name. A projection that names a\ntable, column, measure or hierarchy level the model does not declare opens, and the visual shows\n\"Something's wrong with one or more fields\" in place of its content. Add the measure or column to the\nmodel, or bind the name the model has.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "active-page-not-found",
+      "severity": "wont-open",
+      "check": "active-page-must-exist",
+      "message": "`activePageName` in `pages.json` must name a page that has a folder under `definition/pages/`. Otherwise\nDesktop stops on \"Your report has issues that could not be resolved ... ActivePageName not found\".\nSet it to the first page in `pageOrder`; when you delete a page, update both.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "tmdl-query-group-not-declared",
+      "severity": "wont-open",
+      "check": "tmdl-query-group-must-be-declared",
+      "message": "A `queryGroup: X` on an expression or partition needs a `queryGroup X` declared in `model.tmdl`.\nWithout it Desktop refuses the model: \"Property QueryGroup of object ... refers to an object which\ncannot be found\". Declare each group, or remove the `queryGroup:` line.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "platform-logical-id-not-a-guid",
+      "severity": "wont-open",
+      "check": "platform-logical-id-must-be-a-guid",
+      "message": "`config.logicalId` in a `.platform` file must be a GUID: 32 hexadecimal digits, usually hyphenated\n8-4-4-4-12. Any other character refuses the project with \"Error converting value ... to type\n'System.Guid'. Path 'config.logicalId'\". Generate a new GUID, or delete the `.platform` file and let\nDesktop write one.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "zebra-visual-type-near-miss",
+      "severity": "blank",
+      "check": "zebra-visual-type-must-not-be-a-near-miss",
+      "message": "This `visualType` is one or two characters away from a Zebra BI visual type. A type that resolves to\nno visual draws an empty area with no error, and registering the same string in `publicCustomVisuals`\ndoes not help. Copy the exact type from the visuals reference.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "literal-value-not-a-string",
+      "severity": "blank",
+      "check": "literal-value-must-be-a-string",
+      "message": "A property's `{\"expr\":{\"Literal\":{\"Value\": ...}}}` holds a string. An encoder's `literal` is already that\nwhole object: put it where the property value goes and do not wrap it again. Wrapped twice, `Value`\nbecomes an object, the visual reads the property as unset, and a comment layer shows \"No comments\nmatch this view\".",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "time-comparison-has-no-period",
+      "severity": "looks-fine",
+      "check": "time-comparison-needs-a-period",
+      "message": "This visual compares a plain sum in `Values` with a time-intelligence `PreviousYear`, and nothing sets a\nperiod: no time field on the visual, no time filter, no period slicer on the page. `Values` then sums\nevery period in the model while the prior-year measure shifts that whole window back one year, so the\nvariance compares two different spans. Add a period slicer or filter, or put the period on the\ncategory axis.",
+      "source": "validator",
+      "held": true
     }
   ]
 }

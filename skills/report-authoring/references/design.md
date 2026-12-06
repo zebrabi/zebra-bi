@@ -324,8 +324,9 @@ measure with its unit, the measure in bold if the visual allows it ("Net sales i
 country, sorted ↓"); *when* — the period and the scenarios ("2024 AC and PL", "Jan–Jun AC vs PY").
 On a page with several visuals, the page title carries what they share and each visual's title
 carries only what differs. Anything that comes from the data — the period, the entity, a total —
-is a `[Measure]` token resolved at render time, never typed text. Keep titles ASCII (a hyphen, not
-a typographic dash or dot), because the preflight rejects non-ASCII bytes and a save can mangle them.
+is a `[Measure]` token resolved at render time, never typed text. A typographic dot or a `Δ` is valid
+UTF-8 without a BOM; read and write the file with the encoding pinned, because an unpinned round trip
+double-encodes it and the title still renders.
 
 **Strip the words that say nothing:** "Sum of", "Total", "chart", "analysis", "overview", "trend",
 "report", "development". A token every category label shares ("2024" in twelve month labels,

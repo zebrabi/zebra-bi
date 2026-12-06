@@ -2862,6 +2862,289 @@ const checkers = {
     }
     return out;
   },
+
+  // --- added 6 Dec 2026: bindings, pages, query groups, project identity ---------------------------
+
+  /**
+   * A projection names a table, column, measure or hierarchy level the model does not declare. Desktop
+   * opens the report and the visual shows "Something's wrong with one or more fields" in place of its
+   * content. Resolved the way write_project's binding check resolves a spec (project.js checkBindings):
+   * table name, then column or measure name, case-insensitive. A name declared as either a column or a
+   * measure counts, so a binding is only reported when the name exists nowhere in its table.
+   *
+   * Judged only when the report reads a local TMDL model (`byPath` resolves and tables were parsed): a
+   * live connection or a model.bim project has no model here to resolve against. Report-level measures
+   * from `definition/reportExtensions.json` are added to their table first. Fields that are neither a
+   * plain column, a measure, an aggregated column nor a hierarchy level on a table (the auto date/time
+   * variation, a visual calculation) are not judged.
+   */
+  "visual-field-must-exist-in-the-model"(p) {
+    if (!p.model || !p.model.present || !p.model.tables.length) return [];
+    if (!p.pbirFiles.length || !p.pbirFiles.every((f) => f.byPath && f.byPathResolves)) return [];
+    const key = (s) => String(s).trim().toLowerCase();
+    const index = new Map();
+    const entry = (name) => {
+      if (!index.has(key(name))) index.set(key(name), { names: new Set(), hierarchies: new Map() });
+      return index.get(key(name));
+    };
+    for (const t of p.model.tables) {
+      const e = entry(t.name);
+      for (const c of t.columns) e.names.add(key(c.name));
+      for (const m of t.measures) e.names.add(key(m.name));
+    }
+    for (const src of p.model.sources) {
+      if (!src.tree) continue;
+      for (const n of src.tree.nodes) {
+        if (n.type !== "hierarchy" || !n.parent || n.parent.type !== "table") continue;
+        entry(n.parent.name).hierarchies.set(key(n.name),
+          new Set(n.children.filter((c) => c.type === "level").map((c) => key(c.name))));
+      }
+    }
+    const ext = p.files.get("definition/reportExtensions.json");
+    for (const ent of (ext && !ext.parseError && Array.isArray(ext.parsed?.entities)) ? ext.parsed.entities : []) {
+      if (!ent || typeof ent.name !== "string") continue;
+      for (const m of Array.isArray(ent.measures) ? ent.measures : []) if (m && typeof m.name === "string") entry(ent.name).names.add(key(m.name));
+    }
+    const resolve = (field) => {
+      if (!field || typeof field !== "object") return null;
+      const plain = field.Measure || field.Column || field.Aggregation?.Expression?.Column;
+      if (plain) {
+        const entity = plain.Expression?.SourceRef?.Entity;
+        if (typeof entity !== "string" || typeof plain.Property !== "string") return null;
+        const t = index.get(key(entity));
+        if (!t) return `${entity}[${plain.Property}]: no table '${entity}' in the model`;
+        return t.names.has(key(plain.Property)) ? null : `${entity}[${plain.Property}]: '${entity}' has no column or measure '${plain.Property}'`;
+      }
+      const hl = field.HierarchyLevel;
+      const h = hl?.Expression?.Hierarchy;
+      const entity = h?.Expression?.SourceRef?.Entity;
+      if (typeof entity !== "string" || typeof h.Hierarchy !== "string" || typeof hl.Level !== "string") return null;
+      const t = index.get(key(entity));
+      if (!t) return `${entity}.${h.Hierarchy}.${hl.Level}: no table '${entity}' in the model`;
+      const levels = t.hierarchies.get(key(h.Hierarchy));
+      if (!levels) return `${entity}.${h.Hierarchy}.${hl.Level}: '${entity}' has no hierarchy '${h.Hierarchy}'`;
+      return levels.has(key(hl.Level)) ? null : `${entity}.${h.Hierarchy}.${hl.Level}: hierarchy '${h.Hierarchy}' has no level '${hl.Level}'`;
+    };
+    const out = [];
+    for (const v of p.visuals) {
+      const qs = v.parsed?.visual?.query?.queryState;
+      if (!qs || typeof qs !== "object") continue;
+      for (const [role, r] of Object.entries(qs)) {
+        for (const proj of Array.isArray(r?.projections) ? r.projections : []) {
+          const miss = resolve(proj?.field);
+          if (miss) out.push({ location: `${v.rel}:query.queryState.${role}`, detail: miss });
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * `pages.json` names an `activePageName` with no page folder behind it. Desktop opens with "Your
+   * report has issues that could not be resolved ... ActivePageName not found" and waits on the modal.
+   * Only a missing page is judged: a page that exists but is absent from `pageOrder` is not claimed.
+   */
+  "active-page-must-exist"(p) {
+    const f = p.files.get("definition/pages/pages.json");
+    const name = f && !f.parseError ? f.parsed?.activePageName : undefined;
+    if (typeof name !== "string" || !name) return [];
+    if (p.pages.some((pg) => pg.pageName === name)) return [];
+    return [{ location: `definition/pages/pages.json:activePageName=${name}`,
+      detail: p.declaredPages.length ? `set it to '${p.declaredPages.find((n) => p.pages.some((pg) => pg.pageName === n)) ?? p.declaredPages[0]}'` : undefined }];
+  },
+
+  /**
+   * An expression or partition says `queryGroup: X` and no `queryGroup X` is declared. Desktop refuses
+   * the model: "Property QueryGroup of object ... refers to an object which cannot be found"; declaring
+   * the group clears it. Query groups are declared in `model.tmdl`, so a model whose files do not
+   * include it is not judged.
+   */
+  "tmdl-query-group-must-be-declared"(p) {
+    if (!p.model || !p.model.present) return [];
+    const srcs = p.model.sources.filter((s) => s.tree);
+    if (!srcs.some((s) => /(^|\/)model\.tmdl$/i.test(s.rel))) return [];
+    const unq = (s) => { const t = String(s).trim(); return (/^'.*'$/.test(t) ? t.slice(1, -1).replace(/''/g, "'") : t).toLowerCase(); };
+    const declared = new Set();
+    for (const s of srcs) for (const n of s.tree.nodes) if (n.type === "querygroup") declared.add(String(n.name).toLowerCase());
+    const out = [];
+    for (const s of srcs) {
+      for (const n of s.tree.nodes) {
+        for (const pr of n.props) {
+          if (pr.name.toLowerCase() !== "querygroup" || !String(pr.value || "").trim()) continue;
+          if (!declared.has(unq(pr.value))) {
+            out.push({ location: `${s.rel}:${pr.line}`, detail: `${n.type} '${n.name}' names queryGroup ${pr.value.trim()}, which is not declared` });
+          }
+        }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * `.platform`'s `config.logicalId` is read as a System.Guid; a value that does not parse refuses the
+   * project ("Error converting value ... to type 'System.Guid'. Path 'config.logicalId'"). Every form
+   * Guid.Parse accepts passes: 32 hex digits, hyphenated, and either of those in braces or parentheses.
+   * An absent `.platform` or an absent logicalId is not judged.
+   */
+  "platform-logical-id-must-be-a-guid"(p) {
+    const H = "[0-9a-f]";
+    const D = `${H}{8}-${H}{4}-${H}{4}-${H}{4}-${H}{12}`;
+    const ok = new RegExp(`^(?:${H}{32}|${D}|\\{${D}\\}|\\(${D}\\)|\\{${H}{32}\\}|\\(${H}{32}\\))$`, "i");
+    const out = [];
+    for (const f of p.platformFiles || []) {
+      if (f.parseError) continue;
+      const id = f.parsed?.config?.logicalId;
+      if (typeof id === "string" && !ok.test(id.trim())) {
+        out.push({ location: `${f.rel}:config.logicalId`, detail: `'${id}' is not a GUID` });
+      }
+    }
+    return out;
+  },
+
+  /**
+   * A visualType one or two characters away from one of the five Zebra BI authoring types, and not
+   * equal to it. A type that resolves to no visual draws an empty area with no error, and when the same
+   * typo is copied into `publicCustomVisuals` the registration rule passes it. Deliberately NOT an
+   * allowlist of five: template and organisational-store copies register other Zebra BI GUIDs and open,
+   * and those are far more than two characters from these.
+   */
+  "zebra-visual-type-must-not-be-a-near-miss"(p) {
+    const AUTHORING = ["ZebraBITablesBAE31B370F254F808553548EFB35BFA5", "ZebraBITablesPlus3E6085701D7B426980C3859B16327993",
+      "waterfall6C9ED82ABD1F44C4A0D590CE01EB5EE7", "ZebraBIChartsPlusC3F2FD9F79054F76BD1B722E7666AC33",
+      "zebraBiCards2C860CFAA9944091B75F0DBD117F20FA"];
+    const dist = (a, b) => {
+      if (Math.abs(a.length - b.length) > 2) return 3;
+      let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+      for (let i = 1; i <= a.length; i++) {
+        const cur = [i];
+        for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = cur;
+      }
+      return prev[b.length];
+    };
+    const out = [];
+    for (const v of p.visuals) {
+      if (typeof v.visualType !== "string" || !v.visualType) continue;
+      const t = v.visualType.replace(/_OrgStore$/i, "").toLowerCase();
+      for (const g of AUTHORING) {
+        const d = dist(t, g.toLowerCase());
+        if (d >= 1 && d <= 2) { out.push({ location: `${v.rel}:visual.visualType`, detail: `'${v.visualType}' is ${d} character(s) from '${g}'` }); break; }
+      }
+    }
+    return out;
+  },
+
+  /**
+   * A property literal's `Value` is always a string. An encoder's `literal` is already the whole
+   * `{expr:{Literal:{Value}}}`; wrapped a second time, `Value` becomes an object, the visual reads the
+   * property as absent, and for comments the panel says "No comments match this view".
+   */
+  "literal-value-must-be-a-string"(p) {
+    const out = [];
+    const walk = (x, at, v) => {
+      if (!x || typeof x !== "object") return;
+      if (Array.isArray(x)) { x.forEach((e, i) => walk(e, `${at}[${i}]`, v)); return; }
+      for (const [k, val] of Object.entries(x)) {
+        if (k === "Literal" && val && typeof val === "object" && !Array.isArray(val) && "Value" in val && typeof val.Value !== "string") {
+          out.push({ location: `${v.rel}:${at}.Literal.Value`, detail: `Value is ${describeValue(val.Value)}` });
+          continue;
+        }
+        walk(val, `${at}.${k}`, v);
+      }
+    };
+    for (const v of p.visuals) {
+      walk(v.parsed?.visual?.objects, "visual.objects", v);
+      walk(v.parsed?.visual?.visualContainerObjects, "visual.visualContainerObjects", v);
+    }
+    return out;
+  },
+
+  /**
+   * A visual binds Values and a time-intelligence PreviousYear and nothing on it or around it sets a
+   * period: no time field in any of its roles, no filter on a time field at visual, page or report
+   * level, and no slicer on a time field on the page (or synced from another). Values then sums every
+   * period in the model while the prior-year measure shifts that whole window back a year, so the two
+   * cover different spans and the variance compares them.
+   *
+   * Narrow on purpose, because a measure can pin the period itself (`YEAR([Last data date])`) and such
+   * a page is correct with no slicer. It fires only when the Values measure is a plain aggregation (SUM,
+   * AVERAGE, COUNT, MIN, MAX, DISTINCTCOUNT, COUNTROWS or a SUMX over a table, reached through bare
+   * measure references) or an aggregated column, and the PreviousYear measure, through the same
+   * references, calls SAMEPERIODLASTYEAR, DATEADD, PARALLELPERIOD or PREVIOUSYEAR. Plan is not judged:
+   * whether a plan covers fewer periods than the actuals is a fact about the data, which no file shows.
+   */
+  "time-comparison-needs-a-period"(p) {
+    if (!p.model || !p.model.present || !p.model.tables.length) return [];
+    const key = (s) => String(s).trim().toLowerCase();
+    const measures = new Map();
+    for (const t of p.model.tables) for (const m of t.measures) measures.set(`${key(t.name)}\u0000${key(m.name)}`, m);
+    const byName = new Map();
+    for (const t of p.model.tables) for (const m of t.measures) if (!byName.has(key(m.name))) byName.set(key(m.name), m);
+    const daxOf = (m) => daxOnly(String(m.expression || "")).join("\n").trim();
+    // Follow `= [Other]` or `= Table[Other]` to the measure that does the work.
+    const follow = (m, depth = 0) => {
+      const s = daxOf(m);
+      const ref = /^(?:'[^']+'|[A-Za-z_][\w ]*)?\[([^\]]+)\]$/.exec(s);
+      if (!ref || depth > 5) return s;
+      const next = byName.get(key(ref[1]));
+      return next ? follow(next, depth + 1) : s;
+    };
+    const measureOf = (field) => {
+      const ms = field?.Measure;
+      const e = ms?.Expression?.SourceRef?.Entity;
+      return typeof e === "string" && typeof ms.Property === "string" ? measures.get(`${key(e)}\u0000${key(ms.Property)}`) : null;
+    };
+    const PLAIN = /^(?:SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|DISTINCTCOUNT|COUNTROWS)\s*\(\s*(?:'[^']+'|[\w ]+)?(?:\[[^\]]+\])?\s*\)$|^SUMX\s*\(\s*(?:'[^']+'|[\w ]+)\s*,[^()]*(?:\([^()]*\)[^()]*)*\)$/i;
+    const SHIFT = /\b(?:SAMEPERIODLASTYEAR|DATEADD|PARALLELPERIOD|PREVIOUSYEAR)\s*\(/i;
+    // Wider than fieldIsTime on purpose, because here a time field only ever SUPPRESSES the finding: any
+    // column of a calendar-like table (marked Time, or keyed on a dateTime column) and any column named
+    // like a period counts, so a Month Name axis on an unmarked calendar is a time axis.
+    const PERIOD_NAME = /^(?:date|year|years|month|month name|monthname|month start|quarter|period|week|day|fy|fiscal year|fiscal month|fiscal quarter|year ?month|yearmonth)$/i;
+    const calendarLike = new Set(p.model.tables.filter((t) => (t.dataCategory || "").trim() === "Time"
+      || t.columns.some((c) => c.isKey && /^datetime$/i.test((c.dataType || "").trim()))).map((t) => key(t.name)));
+    const isTime = (field) => {
+      if (fieldIsTime(p.model, field) || fieldIsTime(p.model, field?.Aggregation?.Expression)) return true;
+      const col = field?.Column || field?.Aggregation?.Expression?.Column;
+      const hl = field?.HierarchyLevel;
+      if (hl) return calendarLike.has(key(entityOf(hl.Expression) || "")) || PERIOD_NAME.test(String(hl.Level || "").trim());
+      if (!col) return false;
+      return calendarLike.has(key(entityOf(col.Expression) || "")) || PERIOD_NAME.test(String(col.Property || "").trim());
+    };
+    const filterHasTime = (fc) => (Array.isArray(fc?.filters) ? fc.filters : []).some((f) => isTime(f?.field));
+    const pageOf = (rel) => { const m = /definition\/pages\/([^/]+)\//.exec(rel); return m ? m[1] : null; };
+    const report = p.files.get("definition/report.json");
+    if (report && !report.parseError && filterHasTime(report.parsed?.filterConfig)) return [];
+    const timeSlicer = (v) => v.visualType && /slicer/i.test(v.visualType)
+      && Object.values(v.parsed?.visual?.query?.queryState || {}).some((r) => (r?.projections || []).some((x) => isTime(x?.field)));
+    const slicedPages = new Set();
+    let synced = false;
+    for (const v of p.visuals) {
+      if (!timeSlicer(v)) continue;
+      slicedPages.add(pageOf(v.rel));
+      if (v.parsed?.visual?.syncGroup) synced = true;
+    }
+    if (synced) return [];
+    const out = [];
+    for (const v of p.visuals) {
+      const qs = v.parsed?.visual?.query?.queryState;
+      if (!qs || typeof qs !== "object") continue;
+      const values = projections(v.parsed, "Values"), py = projections(v.parsed, "PreviousYear");
+      if (!values.length || !py.length) continue;
+      if (slicedPages.has(pageOf(v.rel))) continue;
+      if (Object.values(qs).some((r) => (Array.isArray(r?.projections) ? r.projections : []).some((x) => isTime(x?.field)))) continue;
+      if (filterHasTime(v.parsed?.filterConfig)) continue;
+      const page = p.pages.find((pg) => pg.pageName === pageOf(v.rel));
+      if (!page || page.parseError || filterHasTime(page.parsed?.filterConfig)) continue;
+      const plain = values.every((x) => {
+        if (x?.field?.Aggregation) return true;
+        const m = measureOf(x?.field);
+        return Boolean(m) && PLAIN.test(follow(m).replace(/\s+/g, " "));
+      });
+      const shifts = py.some((x) => { const m = measureOf(x?.field); return Boolean(m) && SHIFT.test(follow(m)); });
+      if (plain && shifts) out.push({ location: `${v.rel}:query.queryState.PreviousYear` });
+    }
+    return out;
+  },
 };
 
 module.exports = { checkers, ZEBRA, isZebra, isTable, isCards, obj, lit, blob, projections };

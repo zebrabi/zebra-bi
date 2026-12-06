@@ -85,6 +85,16 @@ function project(mutate = () => {}) {
             visual: { visualType: GUID.tables, objects: {}, query: { queryState: {} } } },
     },
     bom: false,
+    // The model text, one line per entry. Tests that need another table or measure push lines here.
+    model: [
+      "table Calendar", "\tdataCategory: Time", "", "\tcolumn Date", "\t\tisKey", "",
+      "table Financials",
+      "\tmeasure 'Value AC' = 1", "\t\tformatString: #,0",
+      "\tmeasure 'Value PL' = 1", "\t\tformatString: #,0", "",
+    ],
+    // Optional files a project may carry: `.platform` in the report folder, report-level measures.
+    platform: null,
+    reportExtensions: null,
   };
   mutate(state, GUID);
 
@@ -92,17 +102,14 @@ function project(mutate = () => {}) {
   // one, "clean" would mean "we could not read the model", which is a different thing.
   const md = path.join(root, "Demo.SemanticModel", "definition");
   fs.mkdirSync(md, { recursive: true });
-  fs.writeFileSync(path.join(md, "model.tmdl"), [
-    "table Calendar", "\tdataCategory: Time", "", "\tcolumn Date", "\t\tisKey", "",
-    "table Financials",
-    "\tmeasure 'Value AC' = 1", "\t\tformatString: #,0",
-    "\tmeasure 'Value PL' = 1", "\t\tformatString: #,0", "",
-  ].join("\n"));
+  fs.writeFileSync(path.join(md, "model.tmdl"), state.model.join("\n"));
+  if (state.platform !== null) fs.writeFileSync(path.join(report, ".platform"), JSON.stringify(state.platform));
   const w = (p, o) => fs.writeFileSync(p, (state.bom ? "﻿" : "") + JSON.stringify(o, null, 2));
   fs.writeFileSync(path.join(root, "Demo.pbip"), JSON.stringify(state.pbip));
   if (state.pbism !== null) fs.writeFileSync(path.join(root, "Demo.SemanticModel", "definition.pbism"), JSON.stringify(state.pbism));
   w(path.join(def, "definition.pbir"), state.pbir);
   w(path.join(def, "report.json"), state.reportJson);
+  if (state.reportExtensions !== null) w(path.join(def, "reportExtensions.json"), state.reportExtensions);
   // definition/version.json is REQUIRED by Desktop's packaging layer -- a project without it will
   // not open at all. The fixture lacked it, so "a clean project" described one that cannot be
   // opened; added 2026-08-15 with the rule that catches its absence.
@@ -277,6 +284,113 @@ rule("interaction-target-missing", "an interaction naming a visual not on disk",
 
 rule("interaction-target-missing", "a declared page with no page.json", (s) => {
   s.pagesJson.pageOrder = ["P1", "P2"];
+});
+
+// --- added 6 Dec 2026 ---------------------------------------------------------------------------
+
+// activePageName naming a deleted page: Desktop stops on "ActivePageName not found".
+rule("active-page-not-found", "activePageName naming a page with no folder", (s) => { s.pagesJson.activePageName = "Gone"; });
+check("active-page-not-found: silent when no activePageName is written", () => {
+  assert.ok(!codes(project((s) => { delete s.pagesJson.activePageName; })).has("active-page-not-found"));
+});
+
+// A projection naming a field the model lacks: "Something's wrong with one or more fields".
+const M = (entity, prop) => ({ field: { Measure: { Expression: { SourceRef: { Entity: entity } }, Property: prop } } });
+const C = (entity, prop) => ({ field: { Column: { Expression: { SourceRef: { Entity: entity } }, Property: prop } } });
+rule("visual-field-not-in-model", "a Values measure the model does not declare", (s) => {
+  s.visuals.V1.visual.query.queryState = { Values: { projections: [M("Financials", "Value AC"), M("Financials", "Value PY")] } };
+});
+rule("visual-field-not-in-model", "a Category column on a table the model does not declare", (s) => {
+  s.visuals.V1.visual.query.queryState = { Category: { projections: [C("Dates", "Date")] } };
+});
+rule("visual-field-not-in-model", "a hierarchy level the hierarchy does not have", (s) => {
+  s.model.push("table Geo", "\tcolumn Country", "\thierarchy Place", "\t\tlevel Country", "\t\t\tcolumn: Country", "");
+  s.visuals.V1.visual.query.queryState = { Category: { projections: [{ field: { HierarchyLevel: {
+    Expression: { Hierarchy: { Expression: { SourceRef: { Entity: "Geo" } }, Hierarchy: "Place" } }, Level: "City" } } }] } };
+});
+check("visual-field-not-in-model: silent on fields the model declares, in any case, and on report-level measures", () => {
+  const root = project((s) => {
+    s.model.push("table Geo", "\tcolumn Country", "\thierarchy Place", "\t\tlevel Country", "\t\t\tcolumn: Country", "");
+    s.reportExtensions = { name: "extension", entities: [{ name: "Financials", measures: [{ name: "Value PY", expression: "1" }] }] };
+    s.visuals.V1.visual.query.queryState = {
+      Category: { projections: [C("calendar", "date"), { field: { HierarchyLevel: {
+        Expression: { Hierarchy: { Expression: { SourceRef: { Entity: "Geo" } }, Hierarchy: "Place" } }, Level: "Country" } } }] },
+      Values: { projections: [M("Financials", "Value AC"), { field: { Aggregation: { Expression: { Column: C("Calendar", "Date").field.Column }, Function: 3 } } }] },
+      PreviousYear: { projections: [{ field: { Measure: { Expression: { SourceRef: { Schema: "extension", Entity: "Financials" } }, Property: "Value PY" } } }] },
+    };
+  });
+  assert.ok(!codes(root).has("visual-field-not-in-model"));
+});
+check("visual-field-not-in-model: silent when the report reads no local model", () => {
+  const root = project((s) => {
+    s.pbir.datasetReference = { byConnection: { connectionString: "Data Source=powerbi://x" } };
+    s.visuals.V1.visual.query.queryState = { Values: { projections: [M("Financials", "Not There")] } };
+  });
+  assert.ok(!codes(root).has("visual-field-not-in-model"));
+});
+
+// queryGroup named and never declared: Desktop refuses the model.
+const QG = ["", "expression Folder = \"C:\\\\data\" meta [IsParameterQuery=true, Type=\"Text\", IsParameterQueryRequired=true]", "\tqueryGroup: Parameters", ""];
+rule("tmdl-query-group-not-declared", "an expression naming an undeclared queryGroup", (s) => { s.model.push(...QG); });
+check("tmdl-query-group-not-declared: silent when the group is declared, quoted or not", () => {
+  assert.ok(!codes(project((s) => { s.model.unshift("queryGroup Parameters", ""); s.model.push(...QG); })).has("tmdl-query-group-not-declared"));
+  assert.ok(!codes(project((s) => { s.model.unshift("queryGroup 'Parameters'", ""); s.model.push(...QG); })).has("tmdl-query-group-not-declared"));
+});
+
+// .platform logicalId must parse as a GUID.
+const PLATFORM = (id) => ({ $schema: "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  metadata: { type: "Report", displayName: "Demo" }, config: { version: "2.0", logicalId: id } });
+rule("platform-logical-id-not-a-guid", "a logicalId with a non-hex character", (s) => { s.platform = PLATFORM("11111111-2222-3333-4444-55555555555r"); });
+check("platform-logical-id-not-a-guid: silent on every GUID form and on no .platform", () => {
+  for (const id of ["11111111-2222-3333-4444-555555555555", "AAAAAAAABBBBCCCCDDDDEEEEEEEEEEEE", "{11111111-2222-3333-4444-555555555555}"]) {
+    assert.ok(!codes(project((s) => { s.platform = PLATFORM(id); })).has("platform-logical-id-not-a-guid"), id);
+  }
+  assert.ok(!codes(project()).has("platform-logical-id-not-a-guid"));
+});
+
+// A Zebra-looking type one character off, registered under the same typo.
+rule("zebra-visual-type-near-miss", "a Tables GUID with one character changed, registered as written", (s, G) => {
+  const typo = G.tables.slice(0, -1) + "6";
+  s.visuals.V1.visual.visualType = typo;
+  s.reportJson.publicCustomVisuals = [typo];
+});
+check("zebra-visual-type-near-miss: silent on the five authoring types, an _OrgStore copy and other Zebra GUIDs", () => {
+  for (const t of [...Object.values(GUID), GUID.charts + "_OrgStore", "ZebraBITables1C5C3E8A6E3B4E4D9F2A5B7C8D9E0F1A", "waterfallChart"]) {
+    assert.ok(!codes(project((s) => { s.visuals.V1.visual.visualType = t; s.reportJson.publicCustomVisuals = [t]; })).has("zebra-visual-type-near-miss"), t);
+  }
+});
+
+// An encoder literal wrapped a second time.
+rule("literal-value-not-a-string", "a literal whose Value is itself a literal", (s, G) => {
+  s.visuals.V1.visual.visualType = G.tablesPlus;
+  s.visuals.V1.visual.objects.annotations = [{ properties: { comments: { expr: { Literal: { Value: W("[]") } } } } }];
+});
+check("literal-value-not-a-string: silent on string literals, including numbers and booleans", () => {
+  const root = project((s) => { s.visuals.V1.visual.objects.chartSettings = [{ properties: { a: W("x"), b: N(3), c: { expr: { Literal: { Value: "true" } } } } }]; });
+  assert.ok(!codes(root).has("literal-value-not-a-string"));
+});
+
+// Values (a plain sum) against a time-intelligence PreviousYear, with no period anywhere.
+const PERIOD_MODEL = (s) => s.model.push("table Sales", "\tmeasure AC = SUM ( Sales[Amount] )", "\tmeasure 'AC copy' = [AC]",
+  "\tmeasure PY = CALCULATE ( [AC], SAMEPERIODLASTYEAR ( Calendar[Date] ) )",
+  "\tmeasure 'AC pinned' = CALCULATE ( [AC], Calendar[Date] >= DATE ( 2025, 1, 1 ) )", "\tcolumn Amount", "\t\tdataType: double", "");
+const PERIOD_VISUAL = (s, values = "AC") => {
+  PERIOD_MODEL(s);
+  s.visuals.V1.visual.query.queryState = { Values: { projections: [M("Sales", values)] }, PreviousYear: { projections: [M("Sales", "PY")] } };
+};
+rule("time-comparison-has-no-period", "AC vs a SAMEPERIODLASTYEAR PY with no period on the page", (s) => PERIOD_VISUAL(s));
+rule("time-comparison-has-no-period", "the same, with Values reaching the sum through a measure reference", (s) => PERIOD_VISUAL(s, "AC copy"));
+check("time-comparison-has-no-period: silent once anything sets the period, or the measure pins it", () => {
+  const silent = (name, mutate) => assert.ok(!codes(project((s) => { PERIOD_VISUAL(s); mutate(s); })).has("time-comparison-has-no-period"), name);
+  const dateFilter = { filters: [{ name: "f", field: C("Calendar", "Date").field, type: "Advanced" }] };
+  silent("time on the axis", (s) => { s.visuals.V1.visual.query.queryState.Category = { projections: [C("Calendar", "Date")] }; });
+  silent("page filter", (s) => { s.page.filterConfig = dateFilter; });
+  silent("visual filter", (s) => { s.visuals.V1.filterConfig = dateFilter; });
+  silent("report filter", (s) => { s.reportJson.filterConfig = dateFilter; });
+  silent("period slicer", (s) => { s.visuals.S1 = { name: "S1", position: { x: 0, y: 0, width: 100, height: 60 },
+    visual: { visualType: "slicer", query: { queryState: { Values: { projections: [C("Calendar", "Date")] } } } } }; });
+  silent("measure pins the period", (s) => { s.visuals.V1.visual.query.queryState.Values.projections = [M("Sales", "AC pinned")]; });
+  silent("PreviousYear is not time intelligence", (s) => { s.visuals.V1.visual.query.queryState.PreviousYear.projections = [M("Financials", "Value PL")]; });
 });
 
 rule("visual-object-not-an-array", "a bare object under visual.objects", (s) => {

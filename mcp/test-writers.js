@@ -935,7 +935,8 @@ function projectFrom(files) {
   fs.writeFileSync(path.join(md, "database.tmdl"), "database\n\tcompatibilityLevel: 1606\n");
   fs.writeFileSync(path.join(md, "m.tmdl"), [
     "table Calendar", "\tdataCategory: Time", "", "\tcolumn Date", "\t\tisKey", "",
-    "table Sales", "\tmeasure 'Value AC' = 1", "\t\tformatString: #,0",
+    // Every column the generated pages bind, so the cross-check judges the report and not the fixture.
+    "table Sales", "\tcolumn Account", "\tcolumn Region", "\tmeasure 'Value AC' = 1", "\t\tformatString: #,0",
     "\tmeasure 'Value PL' = 1", "\t\tformatString: #,0", "",
   ].join("\n"));
   fs.writeFileSync(path.join(root, "D.pbip"), JSON.stringify({ $schema:

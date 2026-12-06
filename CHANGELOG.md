@@ -23,6 +23,12 @@ though they shipped would misrepresent what anyone could have installed.
   `FORMAT ( [Date], "mmm" )` in a model with an English culture holds `Sep`, so a slicer selecting
   `September` filters the page to nothing while still showing September as selected. Both stay silent
   when the files do not fix the column's values or the model's culture.
+- Seven more checks: a visual bound to a field the model does not declare; an `activePageName` with no
+  page folder; a `queryGroup:` with no declared group; a `.platform` `logicalId` that is not a GUID; a
+  `visualType` one or two characters from a Zebra BI type; a literal whose `Value` is not a string; and,
+  as a warning, a plain-sum `Values` against a time-intelligence `PreviousYear` with no period set.
+- The pre-flight script no longer flags a complete one-line `VAR ... RETURN` measure or valid non-ASCII
+  such as `·` and `Δ`; it still flags a `VAR` whose body continues below and double-encoded text.
 - The authoring skill's slicer guidance now says what a selection naming a value the field lacks does:
   the slicer still shows it as selected and the page is filtered to nothing.
 - `write_project` takes `order`: the members of a text column in the order its rows take, such as the
@@ -270,7 +276,7 @@ thing you can do is tell us when it does not.
 | **`setup-doctor`** | Ten checks on the machine, each with a fix. Two are about your model — scenario measures and a marked date table — and they are the ones that decide whether the report comes out right |
 | **`report-authoring`** | Planning, data binding, IBCS variance semantics, formatting, small multiples, comments, and page layouts proven against real Zebra BI templates |
 | **`report-publishing`** | The Zebra-specific parts of publishing. Microsoft's own skill does the upload; this covers the visual-track choice and the refresh without which the report arrives empty |
-| **The checker** | 79 rules over an unopened `.pbip`. Optional — needs Node.js, no dependencies to install |
+| **The checker** | 86 rules over an unopened `.pbip`. Optional — needs Node.js, no dependencies to install |
 | **18 MCP tools** | Profiling, page proposal, the encoders for the property blobs that cannot be written by hand, and the report writers |
 
 Ten on-demand reference layers sit behind the authoring skill and load only when they are needed:

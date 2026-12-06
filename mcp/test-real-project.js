@@ -112,7 +112,16 @@ const EXPECTED = {
   // all 20 shipped templates (17 register through resourcePackages, 3 through both mechanisms).
   "zebra-visual-type-not-registered": "report.json registers none of the three Zebra BI visual types "
     + "the pages use, so Desktop has no visual to resolve them to",
+  // Pinned 2026-12-06 as a TRUE defect, three visuals. The fixture's rows hold 2024 and 2025. AC is
+  // SUM(Sales[Amount]) and PY is CALCULATE([AC], SAMEPERIODLASTYEAR(Calendar[Date])); the Overview
+  // and P&L pages carry no slicer, no filter and no time axis, so AC sums both years while PY shifts
+  // the window back one year and covers 2024 only. The Trends visual is silent: Month Name is its axis.
+  "time-comparison-has-no-period": { times: 3, why: "AC sums 2024 and 2025 while PY covers 2024 "
+    + "only, on the three visuals whose page sets no period" },
 };
+// A pin is one finding unless it says how many.
+const timesOf = (pin) => (typeof pin === "object" ? pin.times : 1);
+const whyOf = (pin) => (typeof pin === "object" ? pin.why : pin);
 
 // Neither a missing manifest nor an override that points nowhere is a reason to report success
 // quietly -- reporting success quietly is the exact shape of the eight-day silence. Both fail.
@@ -183,15 +192,15 @@ check.pinned("no rule fires that is not pinned", () => {
     + `those shipped once already.`);
 });
 
-check.pinned("every pinned finding still fires exactly once", () => {
-  for (const [code, why] of Object.entries(EXPECTED)) {
-    assert.strictEqual(counts[code], 1, `${code} fired ${counts[code] ?? 0}x, expected 1 (${why})`);
+check.pinned("every pinned finding fires as often as pinned", () => {
+  for (const [code, pin] of Object.entries(EXPECTED)) {
+    assert.strictEqual(counts[code], timesOf(pin), `${code} fired ${counts[code] ?? 0}x, expected ${timesOf(pin)} (${whyOf(pin)})`);
   }
 });
 
 check.pinned("the total is exactly the pinned set", () => {
-  assert.strictEqual(out.findings.length, Object.keys(EXPECTED).length,
-    `${out.findings.length} findings, pinned ${Object.keys(EXPECTED).length}`);
+  const pinned = Object.values(EXPECTED).reduce((n, pin) => n + timesOf(pin), 0);
+  assert.strictEqual(out.findings.length, pinned, `${out.findings.length} findings, pinned ${pinned}`);
 });
 
 check("notChecked is populated even on a real project", () => {
