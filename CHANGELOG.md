@@ -14,12 +14,6 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
-- Changed: `microsoft-365/build.js` fails when the connector's OAuth reference id is still the converter's
-  placeholder, which registers no sign-in: a package built that way passed `atk validate` and its
-  connection could never verify. Pass `--auth-reference-id`, or `--allow-placeholder-auth` for a build
-  that is only a test. The package staging test (`test-build.js` in that folder) now runs in the `checker` jobs on every pull request.
-  Text files are checked out with LF on every platform (`.gitattributes`); on a Windows checkout with
-  `core.autocrlf=true` the staging suite and the `report-authoring` checksum failed before.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
@@ -199,6 +193,12 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- Changed: `microsoft-365/build.js` fails when the connector's OAuth reference id is still the converter's
+  placeholder, which registers no sign-in: a package built that way passed `atk validate` and its
+  connection could never verify. Pass `--auth-reference-id`, or `--allow-placeholder-auth` for a build
+  that is only a test. The package staging test (`test-build.js` in that folder) now runs in the `checker` jobs on every pull request.
+  Text files are checked out with LF on every platform (`.gitattributes`); on a Windows checkout with
+  `core.autocrlf=true` the staging suite and the `report-authoring` checksum failed before.
 
 ## 0.3.2 — 2026-11-04
 
