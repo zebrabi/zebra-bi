@@ -151,6 +151,10 @@ though they shipped would misrepresent what anyone could have installed.
 - `profile_project` ranks a fact table's measures by the columns of dimension tables related to it,
   and no longer ranks a relationship's key columns as amounts. A model with no relationships ranks
   as before.
+- Report-authoring design guidance for the reader: one page size and view mode per report and when 1920 x 1080
+  applies (the grid and font sizes scale by 1.5), one type scale in px for Zebra visuals and pt for textboxes,
+  alt text through `write_visual`'s `altText`, keyboard order left to the writers, and text contrast
+  (design.md 8.1). The executive-summary recipe and SKILL.md now use the design.md page grid.
 - Previous year counts 29 February. The `write_project` PY measure keeps the prior dates whose
   next-year date is selected (a `Next year date` Calendar column, 29 February going to 28 February),
   so a February after a leap year no longer loses its leap day, or the whole month with month-end

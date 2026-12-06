@@ -222,11 +222,11 @@ categorySettings:  { axisLabelDensity: num(2), axisLabelDensityEveryNthLabel: in
                      displayOptions: num(1), gapBetweenColumnsPercent: int(25) }
 differenceHighlightSettings: { show: bool(true), differenceLabelType: num(2),
                                showDifferenceHighlightSubtotals: bool(true) }
-dataLabelSettings: { decimalPlaces: int(1), varianceLabelType: num(1), fontSize: num(14) }
+dataLabelSettings: { decimalPlaces: int(1), varianceLabelType: num(1), fontSize: num(15) }
 // Title: text takes [Measure] tokens; fontSize is NUMERIC (Zebra BI's own templates write 16D on
-// every titled visual, 15 of 15). The design layer asks for 12 on a dense page.
+// every titled visual, 15 of 15). Sizes are px; the size per role is design.md §8.1.
 titleSettings:   { show: bool(true), text: word('Net sales by month · [Period label]'),
-                   fontSize: num(12), alignment: word('left'), wrapLongTitle: bool(false) }
+                   fontSize: num(16), alignment: word('left'), wrapLongTitle: bool(false) }
 // labelDisplayUnits is a NATIVE Power BI property (native visuals, columnFormatting, totals), not a
 // Zebra one: 0 Auto · 1 None · 1000 Thousands · 1000000 Millions, D-suffixed. Zebra visuals take
 // their units from the model's formatString and from the units keys in their own blobs.
