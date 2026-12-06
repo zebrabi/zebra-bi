@@ -187,7 +187,7 @@ check("per-row invert from the skill is writable through properties, gate includ
   assert.strictEqual(at(f, "categoriesMetadata.invertCalculationCategoriesValues").expr.Literal.Value, invert);
   assert.strictEqual(at(f, "previewSettings.migrationsLog").expr.Literal.Value, gate);
   assert.deepStrictEqual(Object.keys(f.visual.objects.previewSettings[0].properties), ["migrationsLog"]);
-  assert.ok((r.companions ?? []).some((x) => /preview feature/.test(x) && /hierarchical calculations/.test(x)),
+  assert.ok((r.companions ?? []).some((x) => /preview feature/.test(x) && /Hierarchical calculations/.test(x)),
     "writing the gate was not announced in companions");
   assert.ok(!(r.warnings ?? []).some((x) => /preview feature|migrationsLog/.test(x)),
     "the disclosure is in warnings, which a correct report should leave free of it");
@@ -255,7 +255,7 @@ check("the gate is refused outside a visual's own objects", () => {
 check("the gate is refused on visuals that do not read it, admitted on Tables and Charts", () => {
   for (const visualType of ["cards", "cards-appsource", "slicer"]) {
     refuses(w.writeVisual, { ...MIN, visualType, properties: { "previewSettings.migrationsLog": GATE } },
-      "previewSettings is preview-feature activation state");
+      "previewSettings is the visual's Preview features toggles");
   }
   for (const visualType of ["tables", "tables+", "tables-appsource", "charts", "charts+", "charts-appsource"]) {
     const f = emit({ visualType, properties: { "previewSettings.migrationsLog": GATE } });
@@ -301,6 +301,37 @@ check("the rest of previewSettings stays refused, on both routes", () => {
     migrationsLog: lit(`'${GATE}'`) } }] } }, "previewSettings");
   // the other bookkeeping groups are unaffected
   refuses(w.writeVisual, { ...MIN, properties: { "version.anything": true } }, "version");
+});
+
+check("calculationCorrectionFeature, the declared Hierarchical calculations toggle, is refused and points at the gate", () => {
+  const lit = (v) => ({ expr: { Literal: { Value: v } } });
+  for (const visualType of ["tables", "tables+", "charts", "charts+"]) {
+    for (const v of [true, false]) {
+      refuses(w.writeVisual, { ...MIN, visualType,
+        properties: { "previewSettings.calculationCorrectionFeature": v } }, "Hierarchical calculations");
+      refuses(w.writeVisual, { ...MIN, visualType,
+        properties: { "previewSettings.calculationCorrectionFeature": v } }, "migrationsLog.*isMigrationCompleted");
+    }
+    refuses(w.writeVisual, { ...MIN, visualType, rawObjects: { previewSettings: [{ properties: {
+      calculationCorrectionFeature: lit("true") } }] } }, "previewSettings.migrationsLog");
+    // beside a correct gate it is still refused, on both routes
+    refuses(w.writeVisual, { ...MIN, visualType, rawObjects: { previewSettings: [{ properties: {
+      migrationsLog: lit(`'${GATE}'`), calculationCorrectionFeature: lit("true") } }] } },
+      "Hierarchical calculations");
+    refuses(w.writeVisual, { ...MIN, visualType, properties: {
+      "previewSettings.migrationsLog": GATE, "previewSettings.calculationCorrectionFeature": true } },
+      "Hierarchical calculations");
+  }
+  refuses(w.writeVisual, { ...MIN, visualContainerObjects: {
+    "previewSettings.calculationCorrectionFeature": true } }, "Hierarchical calculations");
+  // the other declared preview properties stay refused, with the gate named as the one exception
+  for (const prop of ["brandImagesFeature", "suppressEmptyColumnsInGroupsFeature", "activationLog",
+    "featureMigrationLog", "featureActivationLog"]) {
+    refuses(w.writeVisual, { ...MIN, properties: { [`previewSettings.${prop}`]: true } },
+      "previewSettings.migrationsLog");
+    refuses(w.writeVisual, { ...MIN, rawObjects: { previewSettings: [{ properties: {
+      [prop]: lit("true") } }] } }, "previewSettings");
+  }
 });
 
 // --- licence information ------------------------------------------------------------------------
