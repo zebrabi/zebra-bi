@@ -420,7 +420,11 @@ function applyEncoders(spec, objects, seen, warnings, companions, visualType = "
   if (spec.tableColumns) {
     // The calculations decide which column keys are legal, so when both are in one spec the key
     // set is handed over automatically. Two separate tool calls could not do that for the caller.
-    put(enc.encodeTableColumns({ legalKeys: legalColumnKeys, ...spec.tableColumns }), "tableColumns");
+    // The bindings go along as `roles` too, as for tableCalculations, so the encoder can tell when
+    // the hidden columns cover every numeric Values column. Roles or valueKeys the caller passes win.
+    const roles = visualType.startsWith("ZebraBITables") && spec.bindings ? spec.bindings : undefined;
+    put(enc.encodeTableColumns({ legalKeys: legalColumnKeys, ...(roles ? { roles } : {}),
+      ...spec.tableColumns }), "tableColumns");
   }
   if (spec.addedFormulas) put(enc.encodeAddedFormulas(spec.addedFormulas), "addedFormulas");
   // Highlights go BEFORE annotations so a comment can hang on one by the caller's own key: the

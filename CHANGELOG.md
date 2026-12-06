@@ -19,8 +19,12 @@ though they shipped would misrepresent what anyone could have installed.
   `inCellChart` still writes 0, so the visual keeps its own default. `hidden` and `hiddenFromGroups` are
   written inside the view object (`tableView` or `chartView`, whichever the mode names) as well as at column
   level: a column-level `hidden` left a percent comparison column on screen in two renders, and which
-  placement the visual reads in every mode is not yet settled. The encoder warns when the hidden columns
-  cover every numeric Values column (pass `roles` or `valueKeys`), since Tables+ then draws nothing.
+  placement the visual reads in every mode is not yet settled. The computed-rows sort warning now treats a
+  column as an order column when it is hidden at column level or in the view object the mode reads
+  (`tableView` when `chartSettings.showAsTable` is true, `chartView` otherwise). The encoder warns when the
+  hidden columns cover every numeric Values column (pass `roles` or `valueKeys`; the writers pass a Tables
+  visual's bindings), and counts the value column hidden by its header name too. Tables+ drew nothing with a
+  single numeric Values column hidden on 30 Nov; several scenarios hidden together were not rendered.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

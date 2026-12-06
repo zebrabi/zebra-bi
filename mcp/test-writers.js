@@ -588,6 +588,25 @@ check("tableCalculations hands its legal key set to tableColumns automatically",
     `the key set was not handed over: ${JSON.stringify(r.warnings)}`);
 });
 
+// The bindings reach encode_table_columns as roles, so hiding the only numeric Values column warns
+// through write_visual too, and the file is still written.
+const blankedWarned = (r) => (r.warnings || []).some((x) => /cover every numeric Values column/.test(x));
+check("write_visual warns when tableColumns hides the only numeric Values column", () => {
+  for (const key of ["actual", "Value AC"]) {
+    const r = w.writeVisual({ ...MIN, visualType: "tables+",
+      bindings: { Category: ["Sales.Account"], Values: ["Sales.Value AC"] },
+      tableColumns: { mode: "chart", columns: [{ key, hidden: true }] } });
+    assert.ok(blankedWarned(r), `${key}: ${JSON.stringify(r.warnings)}`);
+    assert.ok(r.content, "the file was not written");
+  }
+});
+check("write_visual stays silent with one Values measure and its column visible", () => {
+  const r = w.writeVisual({ ...MIN, visualType: "tables+",
+    bindings: { Category: ["Sales.Account"], Values: ["Sales.Value AC"] },
+    tableColumns: { mode: "chart", columns: [{ key: "actual", bold: true }] } });
+  assert.ok(!blankedWarned(r), JSON.stringify(r.warnings));
+});
+
 // Surfaced, never satisfied. Emitting commentBoxSettings would be writing a property group the
 // caller did not ask for; refusing would be a false positive on an author who sets it next.
 check("an encoder companion is reported, and its group is NOT emitted for you", () => {

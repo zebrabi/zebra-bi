@@ -145,18 +145,73 @@ check("valueKeys names measure-name columns for the same warning", () => {
   assert.ok(!none.warnings, "without roles or valueKeys the encoder cannot know which columns are numeric");
 });
 
+check("the value column hidden by its header-name key warns when Values is a binding array", () => {
+  for (const Values of [[{ entity: "Sales", property: "Revenue" }],
+                        [{ entity: "Sales", property: "Rev AC", displayName: "Revenue" }],
+                        [{ entity: "Sales", property: "Rev AC", nativeQueryRef: "Revenue" }],
+                        ["Sales.Revenue"]]) {
+    const r = e.encodeTableColumns({ mode: "chart", roles: { Values },
+      columns: [{ key: "Revenue", hidden: true }] });
+    assert.ok(r.warnings && r.warnings.some((w) => /every numeric Values column \(Revenue\)/.test(w)),
+      `${JSON.stringify(Values)}: ${JSON.stringify(r.warnings)}`);
+  }
+});
+
+check("a header-name key does not warn while the value column or a scenario stays visible", () => {
+  const Values = [{ entity: "Sales", property: "Revenue" }];
+  const other = e.encodeTableColumns({ mode: "chart", roles: { Values },
+    columns: [{ key: "Notes", hidden: true }, { key: "Revenue" }] });
+  assert.ok(!other.warnings, JSON.stringify(other.warnings));
+  const plan = e.encodeTableColumns({ mode: "chart",
+    roles: { Values, Plan: [{ entity: "Sales", property: "Revenue PL" }] },
+    columns: [{ key: "Revenue", hidden: true }, { key: "plan" }] });
+  assert.ok(!plan.warnings, JSON.stringify(plan.warnings));
+});
+
+check("a second Values measure left visible keeps the warning silent; hiding it too warns", () => {
+  const hideAll = (Values, extraKeys) => e.encodeTableColumns({ mode: "chart", roles: { Values, Plan: 1 },
+    columns: ["actual", "plan", ...extraKeys].map((key) => ({ key, hidden: true })) });
+  for (const Values of [["Sales.A", "Sales.B"], [{ entity: "Sales", property: "A" },
+    { entity: "Sales", property: "B AC", displayName: "B" }], 2]) {
+    const r = hideAll(Values, []);
+    assert.ok(!r.warnings, `${JSON.stringify(Values)}: ${JSON.stringify(r.warnings)}`);
+  }
+  const all = hideAll(["Sales.A", "Sales.B"], ["B"]);
+  assert.ok(all.warnings && all.warnings.length === 1, JSON.stringify(all.warnings));
+});
+
 check("a column hidden only inside its view object still counts as an order column for the sort rule", () => {
   const lit = (o) => ({ expr: { Literal: { Value: `'${JSON.stringify(o)}'` } } });
-  const mk = (settings) => ({
+  const mk = (settings, asTable) => ({
     categoriesMetadata: [{ properties: { addedFormulas: lit([{ identity: "GM", expression: "[a]/[b]" }]) } }],
     sortSettings: [{ properties: { categorySort: { expr: { Literal: { Value: "1D" } } },
       columnName: { expr: { Literal: { Value: "'Row order'" } } } } }],
-    chartSettings: [{ properties: { columnSettings: lit(settings) } }] });
+    chartSettings: [{ properties: { columnSettings: lit(settings),
+      ...(asTable === undefined ? {} : { showAsTable: { expr: { Literal: { Value: String(asTable) } } } }) } }] });
   assert.ok(e.computedRowsSortedByValue(mk({}), []), "sorted by a visible value column is reported");
-  for (const s of [{ "Row order": { hidden: true } }, { "Row order": { chartView: { hidden: true } } },
-                   { "Row order": { tableView: { hidden: true } } }]) {
+  for (const s of [{ "Row order": { hidden: true } }, { "Row order": { chartView: { hidden: true } } }]) {
     assert.strictEqual(e.computedRowsSortedByValue(mk(s), []), null, JSON.stringify(s));
   }
+  assert.strictEqual(e.computedRowsSortedByValue(mk({ "Row order": { tableView: { hidden: true } } }, true), []),
+    null, "table mode reads tableView");
+});
+
+check("the sort rule reads only the view object the mode selects", () => {
+  const lit = (o) => ({ expr: { Literal: { Value: `'${JSON.stringify(o)}'` } } });
+  const mk = (settings, asTable) => ({
+    categoriesMetadata: [{ properties: { addedFormulas: lit([{ identity: "GM", expression: "[a]/[b]" }]) } }],
+    sortSettings: [{ properties: { categorySort: { expr: { Literal: { Value: "1D" } } },
+      columnName: { expr: { Literal: { Value: "'Row order'" } } } } }],
+    chartSettings: [{ properties: { columnSettings: lit(settings),
+      ...(asTable === undefined ? {} : { showAsTable: { expr: { Literal: { Value: String(asTable) } } } }) } }] });
+  // Chart mode (showAsTable false or unset) reads chartView: a tableView-only hidden leaves the column on screen.
+  for (const asTable of [undefined, false]) {
+    assert.ok(e.computedRowsSortedByValue(mk({ "Row order": { tableView: { hidden: true } } }, asTable), []),
+      `chart mode (showAsTable ${asTable}) with only tableView.hidden was silenced`);
+  }
+  // Table mode reads tableView: a chartView-only hidden leaves the column on screen.
+  assert.ok(e.computedRowsSortedByValue(mk({ "Row order": { chartView: { hidden: true } } }, true), []),
+    "table mode with only chartView.hidden was silenced");
 });
 
 check("mode is required, because it picks which view object is read", () => {

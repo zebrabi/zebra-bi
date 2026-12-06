@@ -97,7 +97,7 @@ function stableId(seed) {
  *
  * `hidden` and `hiddenFromGroups` are written in TWO places, the column object and the view
  * object (see the comment where they are written). `valueKeys` (or `roles`, from which the
- * scenario columns are derived) lets the encoder warn when the hidden columns cover every numeric
+ * scenario columns and the value column's header names are derived) lets the encoder warn when the hidden columns cover every numeric
  * Values column, which leaves Tables+ with nothing to draw.
  */
 function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {}) {
@@ -161,15 +161,29 @@ function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {})
   }
 
   // Tables+ draws nothing, comment box included, when every numeric Values column is hidden.
+  // Each numeric column is listed with every key that addresses it; it counts as hidden when any
+  // of those keys is hidden.
   let numeric = null;
-  if (Array.isArray(valueKeys)) numeric = valueKeys;
+  if (Array.isArray(valueKeys)) numeric = valueKeys.map((k) => [k]);
   else if (roles != null) {
     need(typeof roles === "object", "roles must be an object of role counts or binding arrays, keyed by role");
     const { value, references } = tableReferences(roles);
-    numeric = [value, ...references].filter(Boolean);
+    // The value column can also be keyed by its header name. When Values is a binding array, the
+    // first binding's displayName, nativeQueryRef and property all name that column.
+    const namesOf = (b) => (typeof b === "string" ? [b.slice(b.lastIndexOf(".") + 1)]
+      : b && typeof b === "object" ? [b.displayName, b.nativeQueryRef, b.property] : [])
+      .filter((n) => typeof n === "string" && n !== "");
+    const valuesBound = value === "actual" ? roleCount(roles.Values) : 0;
+    const bindings = Array.isArray(roles.Values) ? roles.Values : [];
+    // Further Values measures are numeric columns too, keyed only by their names. Given as a bare
+    // count they have no key at all, so they never count as hidden and the warning stays silent.
+    const extra = Array.from({ length: Math.max(0, valuesBound - 1) }, (_, i) => namesOf(bindings[i + 1]));
+    numeric = [...(value ? [[...new Set([value, ...namesOf(valuesBound ? bindings[0] : null)])]] : []),
+      ...extra, ...references.map((r) => [r])];
   }
-  if (numeric && numeric.length && numeric.every((k) => out[k] && out[k].hidden === true)) {
-    warnings.push(`The hidden columns cover every numeric Values column (${numeric.join(", ")}). `
+  const hiddenKey = (keys) => keys.find((k) => out[k] && out[k].hidden === true);
+  if (numeric && numeric.length && numeric.every(hiddenKey)) {
+    warnings.push(`The hidden columns cover every numeric Values column (${numeric.map(hiddenKey).join(", ")}). `
       + `Tables+ draws nothing when its numeric Values column is hidden. Keep one visible, drawn `
       + `in a colour that matches the background if it must not show, or drop the comparison instead.`);
   }
@@ -929,11 +943,14 @@ function computedRowsSortedByValue(objects, categoryNames) {
     .map((n) => n.toLowerCase()));
   const named = typeof columnName === "string" && columnName !== "";
   if (named && own.has(columnName.toLowerCase())) return null;
-  const settings = blobOf(groupProps(objects, "chartSettings").columnSettings);
-  // `hidden` is written at column level and inside the view objects; either one counts.
+  const chartSettings = groupProps(objects, "chartSettings");
+  const settings = blobOf(chartSettings.columnSettings);
+  // `hidden` is written at column level and inside the view object. Only the view the visual reads
+  // counts: tableView when chartSettings.showAsTable is true, chartView otherwise.
+  const asTable = plainLiteral(chartSettings.showAsTable);
+  const view = asTable === true || asTable === "true" ? "tableView" : "chartView";
   const hiddenCol = named && settings && typeof settings === "object" ? settings[columnName] : null;
-  if (hiddenCol && (hiddenCol.hidden === true || hiddenCol.tableView?.hidden === true
-      || hiddenCol.chartView?.hidden === true)) return null;
+  if (hiddenCol && (hiddenCol.hidden === true || hiddenCol[view]?.hidden === true)) return null;
   const byValue = categorySort === 1 || categorySort === 2
     || (categorySort === 0 && named && chartSort === undefined);
   return byValue ? { columnName: named ? columnName : null, categorySort, chartSort: chartSort ?? null,
