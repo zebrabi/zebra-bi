@@ -173,7 +173,7 @@ the settings apply and falls back to the scenario name `AC` when they do not.
 
 ```js
 // Charts — small multiples
-multipleLayout:  { layoutType: word('Rows'),           // or 'Auto' — Zebra picks the grid
+multipleLayout:  { layoutType: word('Rows'),           // 'Auto' draws the same grid
                    showMultiplesGrid: bool(true),
                    gridlineStyle: num(1), multiplesAxisLabelsOptions: num(3), sort: num(0),
                    // Top N PANELS (needs a Group). 0 Off / 1 Items / 2 Percentage; the count is a
@@ -237,6 +237,7 @@ titleSettings:   { show: bool(true), text: word('Net sales by month · [Period l
 // below; Charts not tested; Cards take dataLabels.numberFormat instead.
 //   'Auto'    the default. Picks a unit VALUE BY VALUE, so one column reads 37M beside 517K and a
 //             total row reads 3K beside rows of 640 and 930: subtotals stop adding on screen.
+//             Set the unit explicitly.
 //   'None'    raw values (3,080 and 2,730 in that table). A ratio row whose percent format came
 //             from a dynamic format string printed 0.0 (one render, Tables).
 //   'K' 'M' 'G'  one fixed scale for every cell. 'G' printed 516.4bn on Tables+; 'K' appears in a
@@ -247,7 +248,8 @@ titleSettings:   { show: bool(true), text: word('Net sales by month · [Period l
 //             column can carry % rows and number rows (-1.63% beside #,0.0). Rendered once, on
 //             Tables. On Tables+ the one session that tried it got 7.0 from a +0;-0;0 format
 //             (neither sign nor decimals applied; licence state not recorded): read the render
-//             before relying on it there.
+//             before relying on it there. Licensed, with a #,0.0 measure, it printed the same as
+//             'None', rows and total alike.
 //   'P'       percent. On a measure already formatted as a percent it scales twice.
 // A locked Tables+ and a Free-mode Charts+ both ignored units: if a change does nothing, check
 // the licence first.
@@ -274,6 +276,7 @@ chartSettings:   { showGridlines: bool(true), showMajorGridlines: bool(true),
 // `height` is read by 5 ALONE. Choosing a value is design.md §15.1; 16 is the legible floor.
 categorySettings: { rowHeight: num(3), height: num(24),
                     displayOptions: num(2), width: num(120),   // 0 Auto · 1 Full · 2 Fixed
+                    // a Fixed category width that does not fit drops value columns, it does not shrink them
                     gapBetweenColumnsPercent: int(25) }        // in-cell bar thickness
 // SORTING A TABLE NEEDS TWO KEYS. columnName says WHICH column; categorySort says SORT AT ALL.
 // columnName ALONE does nothing visible -- the table renders in model/alphabetical order and looks
@@ -314,17 +317,19 @@ card:       { cardDefaultInvert: bool(true), cardDefaultAxisBreak: bool(true),
             //   cardDefaultInvert is ALL cards. For ONE card, write kpiInvert into the
             //   customData.uniformData blob
             //   suppressChart is Zebra BI's own dominant setting on KPI rows; it hides the chart
-            //   without reclaiming its height, so size the container for the number alone.
+            //   without reclaiming its height: the card stays square, so size for width / cardsInRow.
 legend:     { actual: word('2024'), previousYear: word('2023'), plan: word('Budget') }
             //   Cards' scenario headers: legend.show · actual · previousYear · plan · forecast ·
             //   actualPreviousYear(Percent) · actualPlan(Percent) · actualForecast(Percent) ·
             //   forecastPreviousYear(Percent) -- camelCase, where Charts/Tables write
             //   legendHeaderSettings.actual-plan-percent
 dataLabels: { numberFormat: word('P') }                 // raw fraction -> "32.6%"
+//   'P' is the only format lever on Cards: the measure's formatString and
+//   dataLabels.decimalPlaces do not change the printed digits.
 // cardSize DOES NOT SIZE CARDS. An authored
 //   customData.uniformData with an empty cards{} is accepted and silently ignored.
-//   Card height comes from the CONTAINER (the card auto-sizes to content: ~264px with
-//   Values + PreviousYear).
+//   Card height comes from the container WIDTH: on the default grid each card is square,
+//   about width / cardsInRow, with or without a comparison (no Category bound).
 ```
 
 `chartSettings.types` (Tables) is the clean control that proves enum encoding works: every one of
@@ -367,6 +372,7 @@ errors and none of them looks wrong in the JSON — the visual simply keeps the 
 | Written | Read only when | Otherwise |
 |---|---|---|
 | `categorySettings.height` | `categorySettings.rowHeight` is **`5D`** (Fixed) | ignored, in both views. One vendor template ships it beside `rowHeight: 0D`, where it does nothing |
+| `columnWidthOption: 1` + `columnFixedWidth` in a column's `chartView` | never, with a licence too | ignored; the column keeps its width. The category column's width is `categorySettings.displayOptions: 2` + `width` |
 | `showGridlinesTable` · `gridlineDensityTable` | `chartSettings.showAsTable` is **`true`** | ignored |
 | `showGridlines` · `gridlineDensity` | `chartSettings.showAsTable` is **false or absent** | ignored. Three vendor templates ship them on table-view visuals, where they do nothing |
 | every `designSettings` colour, incl. `gridlineColor` · `majorGridlineColor` | `designSettings.style` is **`4D`** | ignored — the colour gate, in its own section |

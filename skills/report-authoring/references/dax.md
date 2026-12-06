@@ -119,9 +119,11 @@ All measured. None of it is intuitive, and every one changes a rendered number.
 | `MAX('Calendar'[MONTH])` on month **names** | `"September"` | alphabetical, not latest — aggregate the month **number** |
 | keyword and identifier **casing** | case-insensitive | `evaluate row(… OPPORTUNITIES[value])` runs. Casing is style, not syntax |
 
-☠️ **Return `BLANK()`, not `0`, for a scenario with no data.** A zero draws a bar and a 0% variance
-as if the reference existed. `CALCULATE(SUM(…), Status="NoSuch")` is already blank — adding `+ 0` or
-`COALESCE(…, 0)` is what breaks it.
+☠️ **Return `BLANK()`, not `0`, for a scenario with no data.** A zero is data to the visual: it enters
+every variance as a real reference. On Tables+ a row where every bound measure is 0 is not drawn at
+all; whether one zero beside a non-zero value drops the row is untested.
+`CALCULATE(SUM(…), Status="NoSuch")` is already blank — adding `+ 0` or `COALESCE(…, 0)` is what
+breaks it.
 
 ☠️ **A blank reference still gets a variance on Tables+.** On a row whose `FC` or `PL` is blank
 (confirmed by `EVALUATE`), Tables+ leaves the reference cell empty and draws ΔFC or ΔPL as AC − 0:

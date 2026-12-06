@@ -197,6 +197,14 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- Authoring skill corrections: a Tables+ row where every bound measure is 0 is not drawn; Cards on the
+  default grid are square, so a row's height follows its width and `cardsInRow`; Cards ignore the
+  measure's format string and `dataLabels.decimalPlaces` ('P' is the format lever); small-multiple
+  `layoutType` 'Auto' draws the same grid as 'Rows'; with `CategoryClass` bound the visual computes `=`
+  parent rows, and an `=` row with no children and no value is not drawn; the step-3 PY form points to
+  the mid-period over-reach note; the edge % with only `Values` bound is last point against previous
+  point; Tables+ units 'Auto' prints a total like 3.2K beside rows like 640.0, so set the unit; and
+  `columnFixedWidth` does not change a column's width (the category width does).
 
 ## 0.3.2 — 2026-11-04
 

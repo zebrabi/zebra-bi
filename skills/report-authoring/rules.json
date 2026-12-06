@@ -437,7 +437,7 @@
       "id": "cards-size-written-into-data",
       "severity": "looks-fine",
       "check": "cards-sizing-not-settable-in-card-data",
-      "message": "Size cards with `cardsInRow` and the container height, not with a size written into the card\ndata. Cards size themselves from their content and their container, so a size in the data has no\neffect on the render.",
+      "message": "Size cards with `cardsInRow` and the container width and height, not with a size written into the card\ndata. On the default grid a card is square, its width the container's divided by `cardsInRow`,\nso a size in the data has no effect on the render.",
       "source": "validator",
       "held": true
     },

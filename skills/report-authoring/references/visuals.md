@@ -200,15 +200,16 @@ dump. Set `displayName`.
 ### `CategoryClass` (Tables)
 
 Carries the IBCS row semantics — which rows are results (`=`), which are subtractive (`-`), which
-invert. Bound as `Max(Accounts[Category Class])`. Bind it and the `+ / − / =` prefixes, subtotal
-rules and sign handling come out right with no further configuration.
+invert. Bound as `Max(Accounts[Category Class])`. Bind it and the `+ / − / =` prefixes and sign
+handling come out right with no further configuration.
 
 **The value domain is the three plain text characters, `+`, `-` and `=`**, held in a text column on
 the scheme dimension and projected with the `Max` aggregation (function code 4). A `-` row draws with a `−` prefix and **inverts its polarity** —
 Operating Expenses up 5M renders red with nothing else set — and an `=` row draws bold as a result
 row (Operating Profit, Net Income). Store the amounts positive, as the ledger holds them; the class
-carries the sign. The `=` rows' values are the model's job: compute them with the signed roll-up in
-`references/model-layer.md`, the visual only styles them.
+carries the sign. **The visual computes an `=` row that has children**: it prints the preceding
+sibling rows plus its own children, whatever the measure returns there. An `=` row with no children and no value (a result account with
+no data) is not drawn at all, not even as an empty row.
 
 ### `Filters`
 
@@ -311,7 +312,8 @@ name, no error when you guess by analogy — the property is simply ignored. Ass
 name is different until you have checked the catalog.
 
 `dataLabels.numberFormat: 'P'` is what turns a raw fraction into `32.6%` on a Card. Charts and
-Tables take their format from the model's `formatString` instead; Cards does not.
+Tables take their format from the model's `formatString` instead; Cards does not, and
+`dataLabels.decimalPlaces` does not change its digits either.
 
 **Cards: `Category` bound but `Group` unbound → exactly ONE card**, stretched full width.
 `grid.cardsInRow` + a `Group` binding is what makes Cards a KPI row.
@@ -331,8 +333,8 @@ both are traps if you reason from the catalog alone:
   objects will show it.
 - **Cards layout is NOT set by that blob's `globalCardSize`.** An authored blob with an empty
   `cards{}` is accepted and silently ignored. Cards-per-row comes from `grid.cardsInRow`; card
-  height comes from the **container**, because the card auto-sizes to its content (≈264px with
-  `Values` + `PreviousYear`).
+  height comes from the container's **width**: on the default grid each card is square, about the
+  width / `cardsInRow` (≈264px at five across 1272).
 
 ## What Zebra does for free
 
