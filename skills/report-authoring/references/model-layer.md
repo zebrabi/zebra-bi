@@ -219,11 +219,15 @@ clear, zero clicks):
 ```powershell
 # 1. Find the right Desktop instance. msmdsrv is a CHILD process of its PBIDesktop,
 #    so the mapping is exact even with several Desktops open.
-#    Match on the .pbip path in the command line: window titles repeat when two projects share a name.
-$pbi  = Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'" |
-        Where-Object { $_.CommandLine -like '*<full path to your .pbip>*' }
-$msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe'" |
-        Where-Object { $_.ParentProcessId -eq $pbi.ProcessId }
+#    Pick YOUR Desktop by the .pbip path on its command line (window titles repeat when two
+#    projects share a name), then its msmdsrv by parent PID. A project opened from inside Desktop
+#    is not on the command line: then match MainWindowTitle, and stop if two windows share it.
+$pbip = '<full path to your .pbip>'
+$pbi  = @(Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'" |
+          Where-Object { $_.CommandLine -and
+                         $_.CommandLine.IndexOf($pbip, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+if ($pbi.Count -ne 1) { throw "Found $($pbi.Count) PBIDesktop processes with $pbip on the command line; expected 1." }
+$msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$($pbi[0].ProcessId)"
 $srv  = Get-Process -Id $msm.ProcessId
 $port = (Get-NetTCPConnection -OwningProcess $msm.ProcessId -State Listen |
          Where-Object { $_.LocalAddress -eq '127.0.0.1' } | Select-Object -First 1).LocalPort

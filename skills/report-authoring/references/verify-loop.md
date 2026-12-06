@@ -93,7 +93,9 @@ optional accelerator, never a prerequisite.
 
   **And match `msmdsrv` to the right PID:** find `PBIDesktop.exe` whose `CommandLine` contains the
   full `.pbip` path (`Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'"`), then
-  `Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$pbiPid"`. A bare
+  `Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$pbiPid"` (a
+  project opened from inside Desktop is not on the command line; fall back to the window title and
+  stop if two windows share it). A bare
   `Get-Process msmdsrv` returns every instance, and a window title is not unique when two projects
   share a name, so with two Desktop windows open you connect to the wrong model and read someone
   else's numbers.
@@ -122,7 +124,12 @@ optional accelerator, never a prerequisite.
     $cond = New-Object System.Windows.Automation.OrCondition(   # a hidden page is "Hidden <name>"
               (New-Object System.Windows.Automation.PropertyCondition($name, $pageDisplayName)),
               (New-Object System.Windows.Automation.PropertyCondition($name, "Hidden $pageDisplayName")))
-    $tab  = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    $isTab = New-Object System.Windows.Automation.PropertyCondition(   # the page navigator shares the Name
+              [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+              [System.Windows.Automation.ControlType]::TabItem)
+    $scope = [System.Windows.Automation.TreeScope]::Descendants
+    $tab  = $root.FindFirst($scope, (New-Object System.Windows.Automation.AndCondition($cond, $isTab)))
+    if (-not $tab -and $tries -ge 4) { $tab = $root.FindFirst($scope, $cond) }   # caption-only fallback
     if (-not $tab) { Start-Sleep -Milliseconds 250; $tries++ }
   }
   $tab.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
@@ -249,7 +256,9 @@ Desktop through secure local APIs", **on by default** since the June 2026 releas
   The same three steps clear Desktop 2.159's *"This project's files were changed externally. Apply
   to view the latest changes."* banner, which it shows when files change under an open project; they
   cleared it every time they were tried. Run them before anything saves from that instance:
-  a save from a stale instance can write its old model and pages back over your edits.
+  a save from a stale instance can write its old model and pages back over your edits. If the
+  reload is refused or raises a modal, close Desktop answering Don't save and cold-open; never save
+  from that instance.
 
   With the refresh in place, a warm instance takes a **wholly new model plus a new report layer**
   and renders correctly — write, reload, refresh and two checked pages in **19.2 s** against ~40 s
@@ -286,7 +295,7 @@ for applying edits; for these three it shows a state the file does not hold:
   modal and let the ink plateau settle while every Zebra visual on a page is absent: not grey boxes,
   not errors, just gone. Seen in three sessions — once after `visual.json` files were rewritten in
   place, twice after a model reload plus TMSL refresh — and a second capture seconds later stays
-  blank. Reload once more, and if the page is still missing its visuals, cold-open the identical
+  blank. Run one report-only reload, and if the page is still missing its visuals, cold-open the identical
   bytes before you record anything: in those sessions a plain reload or a cold open rendered every
   visual. A blank after a reload is not evidence that a property or a binding failed. The cause is
   not known.
@@ -297,10 +306,10 @@ for applying edits; for these three it shows a state the file does not hold:
 - **Comment text and title tokens after a model reload** — run the full sequence above, ending in
   the report-only reload, before you capture.
 
-Two more symptoms have each been seen once and not reproduced. After a model reload the Data pane
-read *"You haven't loaded any data yet"* while a DAX query returned rows; a cold restart plus TMSL
-refresh recovered it. And a Zebra `titleSettings.text` did not update on a reload, while the same
-property rendered on another visual after a cold open.
+One more symptom has been seen once and not reproduced: after a model reload on a Power Query
+model (Desktop 2.160) the Data pane read *"You haven't loaded any data yet"* while a DAX query
+returned rows and the page's Zebra visual stayed blank; a cold restart plus TMSL refresh recovered
+it.
 
 **What still needs a cold restart: `definition/report.json`, and a model reload that Desktop
 refused.** A registration change is only read at open. A model change is **not** a restart case:
@@ -397,10 +406,14 @@ and that step is yours, never the user's.
 # 1. msmdsrv only exists while Desktop has the model open. Its own path gives you the bin dir,
 #    so never hard-code the version number (it changes on every Desktop update).
 #    Pick YOUR Desktop by the .pbip path on its command line (window titles repeat when two
-#    projects share a name), then its msmdsrv by parent PID. Empty means Desktop isn't open.
-$pbi  = Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'" |
-        Where-Object { $_.CommandLine -like '*<full path to your .pbip>*' }
-$msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$($pbi.ProcessId)"
+#    projects share a name), then its msmdsrv by parent PID. A project opened from inside Desktop
+#    is not on the command line: then match MainWindowTitle, and stop if two windows share it.
+$pbip = '<full path to your .pbip>'
+$pbi  = @(Get-CimInstance Win32_Process -Filter "Name='PBIDesktop.exe'" |
+          Where-Object { $_.CommandLine -and
+                         $_.CommandLine.IndexOf($pbip, [StringComparison]::OrdinalIgnoreCase) -ge 0 })
+if ($pbi.Count -ne 1) { throw "Found $($pbi.Count) PBIDesktop processes with $pbip on the command line; expected 1." }
+$msm  = Get-CimInstance Win32_Process -Filter "Name='msmdsrv.exe' AND ParentProcessId=$($pbi[0].ProcessId)"
 $srv  = Get-Process -Id $msm.ProcessId
 $dll  = Join-Path (Split-Path $srv.Path) 'Microsoft.PowerBI.AdomdClient.dll'
 $port = (Get-NetTCPConnection -OwningProcess $srv.Id -State Listen |
