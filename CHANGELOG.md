@@ -14,12 +14,6 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
-- The publishing skill names Microsoft's report skill by its current name, `powerbi-report-cli`.
-  Microsoft merged its report skills into it and removed `powerbi-report-management`, so an agent
-  sent to the old name found nothing.
-- The Power BI semantic model adapter of `data-source` now sets `maxRows` on Fabric IQ's
-  `ExecuteQuery`, whose default is 250 rows, and compares the rows returned with a `COUNTROWS` of the
-  same query, so a cut-off result is never charted.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
@@ -199,6 +193,12 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- The publishing skill names Microsoft's report skill by its current name, `powerbi-report-cli`.
+  Microsoft merged its report skills into it and removed `powerbi-report-management`, so an agent
+  sent to the old name found nothing.
+- The Power BI semantic model adapter of `data-source` now sets `maxRows` on Fabric IQ's
+  `ExecuteQuery`, whose default is 250 rows, and compares the rows returned with a `COUNTROWS` of the
+  same query, so a cut-off result is never charted.
 
 ## 0.3.2 — 2026-11-04
 
