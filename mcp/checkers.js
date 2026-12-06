@@ -1406,6 +1406,8 @@ const checkers = {
       const t = obj(v.parsed, "titleSettings") ?? obj(v.parsed, "title");
       const text = lit(t?.text);
       if (!text || !/\[[^\]]+\]/.test(text)) continue;
+      // Tables+ from 8.4.2 draws a title from its delta when one is there, and never from `text`.
+      if (String(v.visualType ?? "").startsWith("ZebraBITablesPlus") && lit(t?.delta)) continue;
       const objects = v.parsed?.visual?.objects ?? {};
       if ("version" in objects && "previewSettings" in objects) {
         out.push({ location: `${v.rel}:visual.objects.version + previewSettings` });

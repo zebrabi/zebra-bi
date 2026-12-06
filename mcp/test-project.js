@@ -327,6 +327,11 @@ check("the proposed page opens on one window, and AC, PL and PY under its slicer
   assert.ok(r1.assumptions.some((a) => /^Period: each proposed page opens on Jan 2025 to Jun 2025 .* PL and PY are read over the same months/.test(a)), r1.assumptions.join(" | "));
   const table = JSON.parse(files["Sales.Report/definition/pages/p1/visuals/p1Table/visual.json"].toString("utf8"));
   assert.ok(/Jan 2025 to Jun 2025'$/.test(table.visual.objects.titleSettings[0].properties.text.expr.Literal.Value), "title");
+  // Tables+ draws its title from the delta, so the delta carries the same text, window included.
+  assert.ok(table.visual.visualType.startsWith("ZebraBITablesPlus"), table.visual.visualType);
+  const tp = table.visual.objects.titleSettings[0].properties;
+  assert.strictEqual(JSON.parse(tp.delta.expr.Literal.Value.slice(1, -1)).ops[0].insert,
+    tp.text.expr.Literal.Value.slice(1, -1), "the delta does not follow the windowed title");
   assert.ok(!r1.validation.findings.some((x) => x.code === "page-filter-hardcodes-the-period" || x.code === "slicer-filter-double-nested"), JSON.stringify(r1.validation.findings));
 });
 

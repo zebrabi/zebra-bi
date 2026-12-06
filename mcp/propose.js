@@ -298,12 +298,6 @@ function proposePages(profile, opts = {}) {
       + "comparison. Add a measure per column (for example SUM, named like AC and PL), run again, and the "
       + "pages bind the variance.");
   }
-  if (usePlus && pages.length) {
-    notes.push("TITLES ON Tables+. Tables+ has been seen to draw its own automatic title instead of the "
-      + "authored titleSettings.text, while Charts+ draws the authored text. These pages author the "
-      + "title text, so check a render. titleSettings.show: false hides the automatic title, and a "
-      + "text box above the visual carries a title that draws.");
-  }
 
   return {
     ok: true,
