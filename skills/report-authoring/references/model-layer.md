@@ -213,6 +213,12 @@ Three rules, each of which replaces a failure that actually shipped:
 - **After every cold open of a PQ-backed model, run the TMSL refresh yourself**, then verify through
   the engine — the whole loop is ~5s and needs no human.
 
+If a person refreshes from the banner instead, it takes **two** clicks. *Refresh now* populates some
+visuals and raises a second banner, *"There are pending changes in your queries that haven't been
+applied"*, while the rest show *"Error fetching data for this visual"* until *Apply changes* is
+clicked. Do not capture between the two: a half-populated page reads as a partial success. A capture
+script that relaunches Desktop throws a banner refresh away.
+
 The complete recipe, in-box PowerShell (cold open → refresh → visuals repaint on their own, banners
 clear, zero clicks):
 
@@ -248,6 +254,13 @@ data in `cache.abf`, and a full refresh throws that away trying to fetch it agai
 only added measures, calculated columns or a calculated table, use `"type":"calculate"` instead: it
 recomputes the calculated objects against the data already loaded and touches no source. Measured at
 1.4s materialising two new calculated columns on an import table with a dead SharePoint source.
+
+**A table whose M reads no external source can take `full` on its own.** After an edit to M that
+touches no source (a generated calendar function, say), a cold open leaves only the tables built from
+it unprocessed, and the source-backed tables keep their cached data. Scope the refresh to that table:
+`{"refresh":{"type":"full","objects":[{"database":"<db>","table":"<table>"}]}}`. It raises no
+modal; confirm it with the table's `COUNTROWS`, which goes from blank to its full count. Never scope `full`
+to a table whose M reads the unreachable source: that throws its cache away, as above.
 
 Measured 5–6.7s for the refresh at 720 and at 47,040 fact rows; budget more for a genuinely large
 fact. On an **unprocessed** table the count comes back **blank (DBNull), not 0** — that is the
@@ -418,6 +431,12 @@ assumption, stated where the reader will see it, is the analyst's answer.
 
 ## Want a `.pbip` that opens anywhere? Embed the fact table as a `DATATABLE`
 
+**First ask whether the source is a live feed.** A shared folder, a repository of files, an export
+that gets replaced: if the reader will want the report to re-read it, keep it linked, as a Power
+Query partition (`tmdl.md`, *`partition`*, kind `m`) with the folder path in a parameter
+(*`expression`*), and say so in the plan. Embed when there is no source worth re-reading: a one-off spreadsheet, a hand-off. The table
+below argues for that second case; it is not a default.
+
 A new model from flat files, with every table embedded as a `DATATABLE`, is created with `write_project`.
 Writing the model by hand is for reading, repairing or extending an existing model.
 
@@ -533,6 +552,15 @@ and the statement draws itself.
 Zebra's own KB (`help.zebrabi.com/kb/power-bi/basic-measures/`) names measures
 `<metric> AC | PL | FC | PY` — *Revenues AC*, *Costs PL*, *Revenues PY*. The **binding** drives the
 variance, not the name, but **the name renders on the visual**, so it is what the reader sees.
+
+**Rename a measure in the model when the project holds it.** With `definition.pbir` →
+`datasetReference.byPath`, change the name in TMDL and every reference to it: each visual's
+`field.Measure.Property`, `queryRef` and `nativeQueryRef`, `[Measure]` title tokens, and other
+measures' DAX. Then run the pre-flight. A name changed only in a projection's `displayName` leaves
+the old name in the model, and the next report built on it starts from that. When the report
+connects to a published model (`byConnection`), the model is not yours to edit: set `displayName`
+(`visuals.md`, *What a projection's four keys do*) and say in the delivery that the model keeps its
+names.
 
 ```dax
 Sales AC = SUM(financials[Sales Amt])

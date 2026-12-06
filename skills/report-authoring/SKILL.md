@@ -1,7 +1,7 @@
 ---
 name: report-authoring
 description: >-
-  Plan, author and verify Zebra BI reports (Tables+, Charts+, Cards, certified Tables and Charts)
+  Plan, author and verify Zebra BI reports (Tables+, Charts+ and certified Tables, Charts, Cards)
   in PBIP/PBIR from the terminal: frame the reader and the comparison (analyst layer), choose
   visual form, size, scale and sort (IBCS design layer), write the TMDL model, bindings,
   variance semantics, formatting, comment layers, pre-flight and the screenshot
@@ -113,12 +113,11 @@ silently when the deepest path passes about 260 characters, and embedded custom 
 4b. **No plan does NOT mean no variance.** Before concluding a report can't show variance, check for
    a **prior period**. Actuals-only across two or more years still gives AC vs PY, which is a
    first-class Zebra well and is the product's core value. Shipping an actuals-only report when a
-   comparative exists is the most expensive miss available — it silently omits the USP.
+   comparative exists is the most expensive miss available.
 
-   **And an unusable prior period does not mean no variance either — that is the second half of the
-   same mistake.** Having correctly ruled out AC-vs-PY, it is very easy to conclude "no comparison is
-   honest here" and ship a report with no variance anywhere, throwing away the product's core value
-   to avoid one bad comparison. When the time axis will not carry it, **compare each member against
+   **And an unusable prior period does not mean no variance either.** Having ruled out AC-vs-PY, it
+   is easy to ship a report with no variance anywhere to avoid one bad comparison. When the time axis
+   will not carry it, **compare each member against
    the population**: the segment's measure in `Values`, a selection-wide benchmark of the same
    measure in `Plan`. Zebra draws ΔPL with IBCS colour for free, and it is immune to the period
    problems that killed PY.
@@ -139,12 +138,11 @@ silently when the deepest path passes about 260 characters, and embedded custom 
    headcount must invert — `chartSettings.invert` on Charts/Tables, `card.cardDefaultInvert` on
    Cards — or beating the benchmark on discounting renders green when over-discounting is the thing
    you are warning about.
-5. **Scope.** Build **one page** first and show it. The loop is slower than clicking for a single
-   visual and pays off on the third page; a one-page first attempt tells everyone whether the whole
-   thing works before anyone invests. **This is about increment size, not approval** — build the
+5. **Scope.** Build **one page** first and show it: it tells everyone whether the whole thing works
+   before anyone invests. **This is about increment size, not approval** — build the
    page, don't ask whether to build it. See the three modes in the next section.
 
-   ⚠️ **One page FIRST is not one page TOTAL** — the sentence that gets misread. It licenses showing
+   ⚠️ **One page FIRST is not one page TOTAL.** It licenses showing
    your work early, not stopping. Deliver the first page, then keep going to the count step 3b
    derived. Handing over a single page has to be because the *enumeration* came back thin, not
    because the increment did its job.
@@ -214,7 +212,8 @@ copy them into the plan and the delivery.
 **From flat files (CSV, JSON), create the project with `write_project`; write no project file,
 model or DATATABLE by hand.** Given the source folder it writes a new folder, never overwriting: `.pbip`, report and
 model files, every table with its data, a marked Calendar and the AC / PL / FC / PY measures. Then change
-pages with `write_page` / `write_report` and run `validate_report`.
+pages with `write_page` / `write_report` and run `validate_report`. It embeds a snapshot: if the source
+is a live feed the reader will re-read, say so and offer Power Query (`references/model-layer.md`).
 
 **Then look for joins.** A column with the same name and member set in two files is a
 shared dimension and usually the report: a budget and a ledger by department are one subject;
@@ -992,6 +991,7 @@ Power BI instinct expects.
 |---|---|
 | **Check it before you launch — BOM, mojibake, bad JSON, missing theme, dead title tokens, TMDL killers** | **`references/preflight.md`** — run after every write, whole project |
 | Read or repair a project's five files (a new project comes from `write_project`) | `references/project-files.md` |
+| Restyle an existing report into Zebra visuals, keeping its model | `references/recipes.md` §8 |
 | **Write the model — measures, calendar, relationships, TMSL refresh** | **`references/model-layer.md`** — the write gate is open |
 | **TMDL itself — grammar, every object and property, exact load errors, constructs that load** | **`references/tmdl.md`** |
 | **Writing or debugging DAX — engine messages, blank/zero, variance sign, house style** | **`references/dax.md`** — check measures with `EVALUATE` before you launch |

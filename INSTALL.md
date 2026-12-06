@@ -21,6 +21,20 @@ them.
 
 There is one bundle. Every route installs the same Power BI files; none of them is a cut-down version. The marketplace routes install the whole Zebra BI plugin, charts and data stories included. The skills folder and release zip routes cover the three Power BI skills and the checker.
 
+**Upgrading from the 0.3.x plugin?** If `/plugin` (or `copilot plugin list`) shows
+`zebra-bi@zebra-bi-collection`, uninstall it before installing this one:
+
+```
+/plugin uninstall zebra-bi@zebra-bi-collection
+/reload-plugins
+```
+
+On Copilot CLI: `copilot plugin uninstall zebra-bi@zebra-bi-collection`. Both plugins register an
+MCP server named `zebra-bi`, and only one survives. With the 0.3.x plugin beside the 1.0 plugin,
+`/mcp` listed a single `zebra-bi` server carrying the old checker's tools, the chart server was gone,
+and uninstalling the old plugin brought it back (seen once in Claude Code and once in Copilot CLI).
+The current plugin uses the same server name, so expect the same.
+
 ## 1. Claude Code (marketplace)
 
 ```
