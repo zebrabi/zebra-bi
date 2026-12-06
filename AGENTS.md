@@ -87,8 +87,9 @@ skill content.
   read 24 while `rules.json` carried 31. That is why two of them are now a gate.
 - Retiring a rule is a normal outcome, not a failure — a check that fires on a correct report is
   worse than no check. But the rule message may be the only place a true fact reaches the customer,
-  because held files never ship as prose. Before removing one, find where the knowledge lands
-  afterwards, and if the answer is nowhere, write it into a shipping file first.
+  because a rule marked `"held": true` in `rules.json` has no sentence in the skill's prose. Before
+  removing one, find where the knowledge lands afterwards, and if the answer is nowhere, write it
+  into a shipping file first.
 - Run the real-project test. Its fixture is vendored, so it always runs. A new finding requires
   human judgement: pin it with a reason only when it is a real defect; otherwise fix the false
   positive.
@@ -182,7 +183,7 @@ and *instructions with no referent*.
    `<something>.<method>()` in shipped prose. For each: does the thing ship? If not, is the sentence
    still an *instruction*? A named tool inside a clearly-labelled "you do not have this" section is
    fine; an imperative inside one is the ADOMD bug again.
-2. **Check every stated count against its source.** `rules.json` versus the three prose sites; the
+2. **Check every stated count against its source.** `rules.json` versus the two prose sites; the
    property and template counts in the references. Numbers in prose have no owner and no check.
 3. **Then read it front to back, in order, for the leak lens.** Statements that our own products are
    defective, colleagues' names, the vendor speaking in the first person about its own catalogue
@@ -426,7 +427,11 @@ What that puts on every pull request that touches it:
   questions under "Disclosure" of each new or changed one. `check-public-surface.js` reads the skill
   for paths a reader cannot open and for private-audience wording. It does not know what is
   internal, and must not: a list of what is protected names it.
-- **The `bundle` job checks structure, not sentences.** `rules.json` parses and every rule carries
-  its fields, every reference `SKILL.md` names exists and every reference is named, and the
-  checker's server entry resolves.
+- **The `bundle` job checks structure, not what a sentence discloses.** `rules.json` parses and
+  every rule carries its fields, rule ids are unique, every stated rule sentence matches its
+  `rules.json` message, every reference `SKILL.md` names exists and every reference is named, and
+  the checker's server entry resolves.
 - **`SKILL.md` stays inside its budget** in `perf/context-budget.json`; references may grow.
+- **`held` and `source` in `rules.json`.** `"held": false` means the sentence is also stated word for
+  word in the file `source` names, and the `bundle` job checks it. `"held": true` means the message
+  is the only place the fact is stated, and `source` is `validator`.

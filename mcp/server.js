@@ -5,8 +5,8 @@
  * Zebra BI report-authoring MCP server.
  *
  * Reads an unopened PBIP project and reports what is wrong with it. The rules come from
- * rules.json beside the skill, the one place a rule's wording lives, so the server never carries a
- * second copy of a message.
+ * rules.json beside the skill, so the server never carries a second copy of a message. 36 of the
+ * sentences are also stated in the skill's prose; the `bundle` job fails when the two differ.
  *
  * Three things about the response shape, each of which exists because of a specific failure:
  *

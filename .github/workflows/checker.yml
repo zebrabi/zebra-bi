@@ -128,6 +128,25 @@ jobs:
             console.log(`${r.rules.length} rules, all fields present`);
           '
 
+      # A rule marked "held": false states its sentence twice: in rules.json and in the skill.
+      - name: Rule ids are unique and every stated rule sentence matches rules.json
+        run: |
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const dir = "skills/report-authoring";
+            const { rules } = JSON.parse(fs.readFileSync(path.join(dir, "rules.json"), "utf8"));
+            const norm = (s) => s.replace(/\s+/g, " ");
+            const prose = norm(["SKILL.md", ...fs.readdirSync(path.join(dir, "references")).map((f) => "references/" + f)]
+              .map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n"));
+            const ids = rules.map((r) => r.id);
+            const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
+            const lost = rules.filter((r) => r.held === false && !prose.includes(norm(r.message))).map((r) => r.id);
+            if (dup.length || lost.length) {
+              throw new Error(`duplicate ids: ${dup.join(", ") || "none"}; sentence not in the prose: ${lost.join(", ") || "none"}`);
+            }
+            console.log(`${rules.length} unique ids; ${rules.filter((r) => r.held === false).length} sentences found in the prose`);
+          '
+
       # Claude Code starts the checker from .mcp.json. The entry and the file it names move
       # together or the installed plugin lists a server that cannot start.
       - name: The checker's server entry names a file that exists

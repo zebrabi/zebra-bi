@@ -51,8 +51,7 @@ Two things it does on purpose:
   material landed. A large fake ceiling was the alternative and was rejected: it would have read
   as coverage while catching nothing.
 - **Any markdown under `skills/` with no budget entry fails the build.** A gate
-  that only checks the files it was told about has the same blind spot as `sha256sum -c`, which is
-  why the `bundle` job counts files as well as verifying them.
+  that only checks the files it was told about says nothing about a file that was added.
 
 **`target` is not a ceiling.** `report-authoring/SKILL.md` carries `"target": 10700` — where a
 relocation-only restructuring should land it, with 8,300 as the eventual goal. The script prints
@@ -209,8 +208,8 @@ false positives too, so a green tick is not evidence. Three links, each tested s
 
 The third is the one that is easy to assume and easy to get wrong, and the first two do not imply
 it. **Re-run it if you ever change how a gate is invoked** — lowering a ceiling on a throwaway
-branch is the cheapest version, because it leaves the bundle checksum valid and so proves the
-failure is *discriminating* rather than a blanket red.
+branch is the cheapest version, because nothing else changes, which shows the failure is
+*discriminating* rather than a blanket red.
 
 <details><summary>How this briefly ran from somewhere else, and why the patch file is still here</summary>
 

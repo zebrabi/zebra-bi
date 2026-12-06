@@ -44,7 +44,7 @@ const AUDIENCE = [
   { re: /\bwhile (this|the) (repo|repository) is private\b/i, why: "the repository is public" },
   { re: /\bnothing here is announced publicly\b/i, why: "it is announced" },
   { re: /\binternal use only\b/i, why: "this repository is not internal" },
-  { re: /\bnot (yet )?(for|reviewed by) (public|legal)/i, why: "a public repository cannot ship an unreviewed statement of its own status" },
+  { re: /\bnot (yet )?(for public (release|use|view|distribution)|reviewed by legal)\b/i, why: "a public repository cannot ship an unreviewed statement of its own status" },
   { re: /\bearly release for .*\bcolleagues\b/i, why: "the audience is no longer colleagues" },
   { re: /\bping (\w+|the team) (for|to get) access\b/i, why: "no access step exists any more" },
   { re: /\bnine org teams\b|\b56 (distinct )?people\b/i, why: "an access list is meaningless once public" },
@@ -55,7 +55,7 @@ const AUDIENCE = [
   // (a capitalised possessive before a decision noun), not as a list of names -- a list of
   // colleagues in a public file would be the leak it exists to catch.
   { re: /\b(?:templates?|reports?) (?:we|Zebra BI) sells?\b|\bwe sell\b/i, why: "first-person sales framing; say 'reference template' or 'shipped template'" },
-  { re: /\b[A-Z][a-z]+'s (?:instruction|approval|revert|retraction|call|decision)\b/, why: "a colleague's decision cited by name; name the role, not the person" },
+  { re: /\b(?!(?:Desktop|Microsoft|Zebra|Fabric|Excel|Copilot|Windows|Office)')[A-Z][a-z]+'s (?:instruction|approval|revert|retraction|call|decision)\b/, why: "a colleague's decision cited by name; name the role, not the person" },
 ];
 
 function walk(dir, out = []) {
@@ -121,6 +121,16 @@ function selfTest() {
     ["the authoring skill citing a script the repo does not ship",
      { "README.md": "Nothing here cites anything.\n",
        "skills/report-authoring/SKILL.md": "Run `tools/render-loop/server.js` first.\n" }, true],
+    // Ordinary skill sentences that share a shape with the framing classes and must stay green.
+    ["'not for legal entities' is not private-audience framing",
+     { "README.md": "Nothing here cites anything.\n",
+       "skills/report-authoring/references/design.md": "Use this page for segments, not for legal entities.\n" }, false],
+    ["a product's decision is not a colleague's",
+     { "README.md": "Nothing here cites anything.\n",
+       "skills/report-authoring/references/design.md": "Whether the file opens is Desktop's decision.\n" }, false],
+    // The exemption route: a cited file with a matching ALLOWED entry passes, and the entry is used.
+    ["a cited file with a matching ALLOWED entry",
+     { "AGENTS.md": "Search shipped prose for `build.js`.\n" }, false],
   ];
   let failed = 0;
   for (const [name, files, shouldFail] of cases) {
@@ -175,14 +185,14 @@ const authored = all.filter((p) => {
 // the reason, because an unexplained exemption is how a real leak gets waved through later.
 //
 // The alternative was a semantic test -- "is this sentence an imperative?" -- and it is not worth
-// attempting. The generator tried four versions of that question for a neighbouring check and every
-// one passed on a faithful reproduction of the bug it was written for. A short reviewed list beats a
-// clever test that reads as coverage and is not.
+// attempting. An earlier private build check tried four versions of that question for a
+// neighbouring check and every one passed on a faithful reproduction of the bug it was written for.
+// A short reviewed list beats a clever test that reads as coverage and is not.
 //
 // Entries are checked for rot: if the citation is gone from the file, the entry has to go too, or
 // the list decays into a set of exemptions for text nobody has read in a year. Rot is only judged
 // when the FILE is present, because a partial tree cannot tell "the line was removed" from "the
-// file is not here" -- the exact defect that made 12 of the generator's own tests unpassable for
+// file is not here" -- the exact defect that made 12 of that build's own tests unpassable for
 // three weeks.
 const ALLOWED = [
   { file: "AGENTS.md", cite: "build.js",
@@ -218,8 +228,8 @@ for (const file of authored) {
       if (!resolves) {
         problems.push(
           `${rel}:${i + 1}: cites \`${m[1]}\`, which this repository does not contain.\n` +
-          `      A reader cannot open it. If it is ours and internal, do not name it; if it is ` +
-          `theirs, say so in the sentence.`);
+          `      A reader cannot open it. If it is ours and internal, do not name it; if the reader ` +
+          `or the agent creates it, add an \`ALLOWED\` entry with the reason.`);
       }
     }
     for (const a of AUDIENCE) {
