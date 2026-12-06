@@ -14,6 +14,13 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- `encode_table_columns` fixes. `inCellChart: "none"` writes `showAsTable: 1` (the number alone) instead of
+  `0`: 0 means not set, and a column left at 0 can still draw bars or pins in chart view. A column with no
+  `inCellChart` still writes 0, so the visual keeps its own default. `hidden` and `hiddenFromGroups` are
+  written inside the view object (`tableView` or `chartView`, whichever the mode names) as well as at column
+  level: a column-level `hidden` left a percent comparison column on screen in two renders, and which
+  placement the visual reads in every mode is not yet settled. The encoder warns when the hidden columns
+  cover every numeric Values column (pass `roles` or `valueKeys`), since Tables+ then draws nothing.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

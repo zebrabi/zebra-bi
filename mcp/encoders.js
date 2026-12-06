@@ -91,9 +91,16 @@ function stableId(seed) {
  *
  * `showAsTable` is never exposed. The same name is a BOOLEAN at `chartSettings` and an INTEGER
  * ENUM here, and the wrong type is silently ignored. The caller says `inCellChart` and the
- * encoder picks the type for the position it is writing.
+ * encoder picks the type for the position it is writing. The enum is 0 not set, 1 number, 2
+ * in-cell chart. 0 is the visual's default and a column left at 0 can still draw bars or pins, so
+ * `inCellChart: "none"` writes 1 (the number alone) and `"bar"` writes 2.
+ *
+ * `hidden` and `hiddenFromGroups` are written in TWO places, the column object and the view
+ * object (see the comment where they are written). `valueKeys` (or `roles`, from which the
+ * scenario columns are derived) lets the encoder warn when the hidden columns cover every numeric
+ * Values column, which leaves Tables+ with nothing to draw.
  */
-function encodeTableColumns({ columns, mode, legalKeys } = {}) {
+function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {}) {
   need(Array.isArray(columns) && columns.length, "columns is required and needs at least one entry");
   need(mode === "table" || mode === "chart",
     "mode must be 'table' or 'chart'. tableView is read only when chartSettings.showAsTable is "
@@ -126,21 +133,45 @@ function encodeTableColumns({ columns, mode, legalKeys } = {}) {
                      "pbiFormatString"]) {
       if (k in c) col[k] = c[k];
     }
+    // REQUIREMENT: `hidden` and `hiddenFromGroups` are written at column level AND inside the view
+    // object. Its column view defaults carry both keys, and
+    // renders showed a column-level `hidden: true` leaving a percent comparison column on screen
+    // while `<view>.hidden: true` removed it. Other renders showed the column-level copy working, and
+    // this repository holds no source that settles which the visual honours in every mode. Writing
+    // both makes the encoder correct either way. Revisit once a render separates the two placements.
     if (c.hidden === true) col.hidden = true;
-    if (Array.isArray(c.hideFromGroups)) {
+    const hiddenFromGroups = Array.isArray(c.hideFromGroups)
       // Preserve the caller's JS types. Stringifying a numeric group value is the suspected
       // cause of hiddenFromGroups working on one scenario and not another.
-      col.hiddenFromGroups = c.hideFromGroups;
-    }
-    // The full key set, always. Absent is not the same as empty here.
+      ? { hiddenFromGroups: c.hideFromGroups } : {};
+    Object.assign(col, hiddenFromGroups);
+    // The full key set, always. Absent is not the same as empty here. `showAsTable` is the integer
+    // enum: "none" is 1 (number only), because 0 (not set) can still draw bars or pins. With no
+    // `inCellChart` the key stays 0, so the visual keeps its own default for that column.
     col[view] = {
-      showAsTable: c.inCellChart === "bar" ? 2 : 0,
+      showAsTable: c.inCellChart === "bar" ? 2 : c.inCellChart === "none" ? 1 : 0,
       backgroundFill: c.backgroundFill ?? "",
       textColor: c.textColor ?? "",
       markerStyle: c.markerStyle ?? "",
       bold: c.bold === true,
+      ...(c.hidden === true ? { hidden: true } : {}),
+      ...hiddenFromGroups,
     };
     out[c.key] = col;
+  }
+
+  // Tables+ draws nothing, comment box included, when every numeric Values column is hidden.
+  let numeric = null;
+  if (Array.isArray(valueKeys)) numeric = valueKeys;
+  else if (roles != null) {
+    need(typeof roles === "object", "roles must be an object of role counts or binding arrays, keyed by role");
+    const { value, references } = tableReferences(roles);
+    numeric = [value, ...references].filter(Boolean);
+  }
+  if (numeric && numeric.length && numeric.every((k) => out[k] && out[k].hidden === true)) {
+    warnings.push(`The hidden columns cover every numeric Values column (${numeric.join(", ")}). `
+      + `Tables+ draws nothing when its numeric Values column is hidden. Keep one visible, drawn `
+      + `in a colour that matches the background if it must not show, or drop the comparison instead.`);
   }
 
   return emit("chartSettings.columnSettings", out, {
@@ -899,8 +930,10 @@ function computedRowsSortedByValue(objects, categoryNames) {
   const named = typeof columnName === "string" && columnName !== "";
   if (named && own.has(columnName.toLowerCase())) return null;
   const settings = blobOf(groupProps(objects, "chartSettings").columnSettings);
-  if (named && settings && typeof settings === "object" && settings[columnName]
-      && settings[columnName].hidden === true) return null;
+  // `hidden` is written at column level and inside the view objects; either one counts.
+  const hiddenCol = named && settings && typeof settings === "object" ? settings[columnName] : null;
+  if (hiddenCol && (hiddenCol.hidden === true || hiddenCol.tableView?.hidden === true
+      || hiddenCol.chartView?.hidden === true)) return null;
   const byValue = categorySort === 1 || categorySort === 2
     || (categorySort === 0 && named && chartSort === undefined);
   return byValue ? { columnName: named ? columnName : null, categorySort, chartSort: chartSort ?? null,

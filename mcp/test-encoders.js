@@ -72,7 +72,91 @@ check("inCellChart becomes an integer enum, never a boolean", () => {
     columns: [{ key: "actual", inCellChart: "none" }] })).actual.tableView.showAsTable;
   assert.strictEqual(typeof bar, "number");
   assert.strictEqual(bar, 2);
-  assert.strictEqual(none, 0);
+  assert.strictEqual(none, 1, "'none' must print the number only: 0 (not set) can still draw bars");
+});
+
+check("inCellChart none writes 1 and bar writes 2 in both views; with the key omitted it stays 0 so the visual keeps its default", () => {
+  for (const mode of ["table", "chart"]) {
+    const v = (col) => decode(e.encodeTableColumns({ mode, columns: [{ key: "actual", ...col }] }))
+      .actual[mode === "table" ? "tableView" : "chartView"].showAsTable;
+    assert.strictEqual(v({ inCellChart: "none" }), 1, mode);
+    assert.strictEqual(v({}), 0, `${mode}: an unspecified column keeps the visual default`);
+    assert.strictEqual(v({ inCellChart: "bar" }), 2, mode);
+  }
+});
+
+// --- hidden and hiddenFromGroups: column level and inside the view object -----------------------
+
+check("hidden and hiddenFromGroups are written inside the view object for the mode, and at column level", () => {
+  for (const mode of ["table", "chart"]) {
+    const view = mode === "table" ? "tableView" : "chartView";
+    const other = mode === "table" ? "chartView" : "tableView";
+    const col = decode(e.encodeTableColumns({ mode, columns: [
+      { key: "actual-plan-percent", hidden: true, hideFromGroups: ["Full year", 2025] }] }))["actual-plan-percent"];
+    assert.strictEqual(col[view].hidden, true, `${mode}: ${view}.hidden`);
+    assert.deepStrictEqual(col[view].hiddenFromGroups, ["Full year", 2025], `${mode}: types are kept`);
+    assert.strictEqual(col.hidden, true, `${mode}: column-level copy`);
+    assert.deepStrictEqual(col.hiddenFromGroups, ["Full year", 2025]);
+    assert.ok(!(other in col), `${mode}: the unread view object is not written`);
+    for (const k of ["backgroundFill", "textColor", "markerStyle", "showAsTable", "bold"]) {
+      assert.ok(k in col[view], `${k} must stay in the view object`);
+    }
+  }
+});
+
+check("a column that is not hidden carries no hidden or hiddenFromGroups key anywhere", () => {
+  const col = decode(e.encodeTableColumns({ mode: "chart",
+    columns: [{ key: "actual", hidden: false, hideFromGroups: "not a list" }] })).actual;
+  for (const o of [col, col.chartView]) {
+    assert.ok(!("hidden" in o) && !("hiddenFromGroups" in o), JSON.stringify(o));
+  }
+});
+
+// --- hiding the only numeric Values column --------------------------------------------------------
+
+check("hiding the only numeric Values column warns; hiding a comparison column does not", () => {
+  const only = { Values: 1 };
+  const r = e.encodeTableColumns({ mode: "chart", roles: only,
+    columns: [{ key: "actual", hidden: true }] });
+  assert.ok(r.warnings && r.warnings.some((w) => /draws nothing when its numeric Values column is hidden/.test(w)),
+    JSON.stringify(r.warnings));
+  const ok = e.encodeTableColumns({ mode: "chart", roles: only,
+    columns: [{ key: "actual-plan-percent", hidden: true }, { key: "actual" }] });
+  assert.ok(!ok.warnings, JSON.stringify(ok.warnings));
+});
+
+check("hiding one of several numeric Values columns does not warn; hiding all of them does", () => {
+  const roles = { Values: 1, PreviousYear: 1, Plan: 1 };
+  const one = e.encodeTableColumns({ mode: "table", roles, columns: [{ key: "actual", hidden: true }] });
+  assert.ok(!one.warnings, JSON.stringify(one.warnings));
+  const all = e.encodeTableColumns({ mode: "table", roles, columns: ["actual", "previousYear", "plan"]
+    .map((key) => ({ key, hidden: true })) });
+  assert.ok(all.warnings && all.warnings.length === 1, JSON.stringify(all.warnings));
+});
+
+check("valueKeys names measure-name columns for the same warning", () => {
+  const hide = e.encodeTableColumns({ mode: "chart", valueKeys: ["Revenue"],
+    columns: [{ key: "Revenue", hidden: true }, { key: "Notes" }] });
+  assert.ok(hide.warnings && /Revenue/.test(hide.warnings[0]), JSON.stringify(hide.warnings));
+  const keep = e.encodeTableColumns({ mode: "chart", valueKeys: ["Revenue"],
+    columns: [{ key: "Revenue" }, { key: "Notes", hidden: true }] });
+  assert.ok(!keep.warnings, JSON.stringify(keep.warnings));
+  const none = e.encodeTableColumns({ mode: "chart", columns: [{ key: "Revenue", hidden: true }] });
+  assert.ok(!none.warnings, "without roles or valueKeys the encoder cannot know which columns are numeric");
+});
+
+check("a column hidden only inside its view object still counts as an order column for the sort rule", () => {
+  const lit = (o) => ({ expr: { Literal: { Value: `'${JSON.stringify(o)}'` } } });
+  const mk = (settings) => ({
+    categoriesMetadata: [{ properties: { addedFormulas: lit([{ identity: "GM", expression: "[a]/[b]" }]) } }],
+    sortSettings: [{ properties: { categorySort: { expr: { Literal: { Value: "1D" } } },
+      columnName: { expr: { Literal: { Value: "'Row order'" } } } } }],
+    chartSettings: [{ properties: { columnSettings: lit(settings) } }] });
+  assert.ok(e.computedRowsSortedByValue(mk({}), []), "sorted by a visible value column is reported");
+  for (const s of [{ "Row order": { hidden: true } }, { "Row order": { chartView: { hidden: true } } },
+                   { "Row order": { tableView: { hidden: true } } }]) {
+    assert.strictEqual(e.computedRowsSortedByValue(mk(s), []), null, JSON.stringify(s));
+  }
 });
 
 check("mode is required, because it picks which view object is read", () => {

@@ -433,8 +433,10 @@ const ENCODERS = {
             textColor: { type: "string", description: "Plain hex, e.g. #0078D4. Inside a blob "
               + "colour is a bare hex string, not a nested literal." },
             backgroundFill: { type: "string" },
-            hidden: { type: "boolean" },
-            hideFromGroups: { type: "array", items: {} },
+            hidden: { type: "boolean", description: "Written at column level and inside the view "
+              + "object, where Tables+ reads it. Hiding every numeric Values column blanks the visual." },
+            hideFromGroups: { type: "array", items: {}, description: "Written as hiddenFromGroups "
+              + "at column level and inside the view object. Keep the group values' own types." },
           },
           required: ["key"],
         } },
@@ -444,6 +446,12 @@ const ENCODERS = {
         legalKeys: { type: "array", items: { type: "string" },
           description: "Optional. Pass legalColumnKeys from encode_table_calculations to have "
             + "unknown keys warned about instead of silently ignored." },
+        roles: { type: "object", description: "Optional. The bound roles, as for "
+            + "encode_table_calculations. Lets the encoder warn when the hidden columns cover every "
+            + "numeric Values column, which leaves Tables+ with nothing to draw." },
+        valueKeys: { type: "array", items: { type: "string" },
+          description: "Optional. The keys of the numeric Values columns (scenario roles or measure "
+            + "names), for the same warning when roles do not name them." },
       },
       required: ["columns", "mode"],
     },
