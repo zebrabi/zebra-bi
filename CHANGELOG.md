@@ -17,9 +17,9 @@ though they shipped would misrepresent what anyone could have installed.
 - Changed: `microsoft-365/build.js` fails when the connector's OAuth reference id is still the converter's
   placeholder, which registers no sign-in: a package built that way passed `atk validate` and its
   connection could never verify. Pass `--auth-reference-id`, or `--allow-placeholder-auth` for a build
-  that is only a test. `microsoft-365/test-build.js` now runs in the `checker` jobs on every pull request.
+  that is only a test. The package staging test (`test-build.js` in that folder) now runs in the `checker` jobs on every pull request.
   Text files are checked out with LF on every platform (`.gitattributes`); on a Windows checkout with
-  `core.autocrlf=true` three of the staging tests and the `report-authoring` checksum failed before.
+  `core.autocrlf=true` the staging suite and the `report-authoring` checksum failed before.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
