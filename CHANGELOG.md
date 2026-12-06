@@ -14,6 +14,11 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- `profile_source` adds a `BLANK COMPARISON` gap when a comparison scenario (plan, forecast, previous year) is
+  blank for some but not all members of a category that have an actual (inside the scenario's own months), in the long form (no rows for the
+  member) and the wide form (a blank cell on every row of the member). Tables+ draws the variance for such rows
+  as the full actual; the line names the scenario, the category and the members, and says to filter those
+  members out or give them a value. Silent when the scenario is complete or blank for every member.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

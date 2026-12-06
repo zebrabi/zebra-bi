@@ -520,6 +520,32 @@ function driftDetail(dates, months, perMonth) {
   };
 }
 
+/** A cell the profiler counts as blank: empty, NULL or NaN (the same test profileColumns applies). */
+function isBlankCell(v) {
+  const s = (v === undefined || v === null ? "" : String(v)).trim();
+  return s === "" || s.toUpperCase() === "NULL" || s === "NaN";
+}
+
+// Columns whose name says they hold free text, not a category a visual would put on an axis.
+const FREE_TEXT_HINT = /comment|note|remark/i;
+// A category is only worth warning about while a visual could still show its members.
+const MAX_CATEGORY_MEMBERS = 500;
+const MAX_BLANK_WARNINGS_PER_SCENARIO = 3;
+const BLANK_FIX_NOUN = { plan: "plan", forecast: "forecast", previousYear: "previous-year" };
+
+/**
+ * One warning line for a comparison scenario that is blank on some, but not all, of the members
+ * that have an actual. Tables+ computes the variance of such a row against zero, so it draws the
+ * full actual as the variance.
+ */
+function blankComparisonNote(scenario, column, category, blank, total, where) {
+  const scenarioLabel = `${WIDE_LABEL[scenario]} (${column})`;
+  const sample = blank.slice(0, 3).join(", ") + (blank.length > 3 ? ", ..." : "");
+  return `${scenarioLabel} is blank for ${blank.length} of ${total} ${category} members${where ? ` in ${where}` : ""} (${sample}): `
+    + "Tables+ draws the variance for those rows as the full actual. "
+    + `Filter those members out of the visual, or give them a ${BLANK_FIX_NOUN[scenario]} value.`;
+}
+
 /** Scenario coverage: declared members, rows per scenario, first/last period, entity coverage. */
 function scenarioSignal(tables, joins) {
   const facts = tables.filter((t) => t.role === "fact");
@@ -584,7 +610,50 @@ function scenarioSignal(tables, joins) {
       if (a.first && b.first && (a.last < b.first || b.last < a.first)) notes.push(`${a.name} (${a.first} to ${a.last}) and ${b.name} (${b.first} to ${b.last}) never overlap in time — they cannot be compared on one page.`);
       else if (a.first && b.first && (a.first !== b.first || a.last !== b.last)) notes.push(`${a.name} runs ${a.first} to ${a.last}; ${b.name} runs ${b.first} to ${b.last}. A variance exists only where both have rows; print the window in the title.`);
     }
-    return { table: f.table, column: col.name, declared, withRows, empty, notes };
+    // A comparison scenario with no row for a member that has an actual reads as blank there. Only
+    // actuals inside the scenario's own window count: a member whose actuals all fall before a plan
+    // starts is not on a page restricted to the plan's window, so nothing is misdrawn for it.
+    const isActual = (n) => { const m = wideScenarioOf(n); return !!m && m.scenario === "actual"; };
+    const actualNames = new Set(withRows.map((x) => x.name).filter(isActual));
+    const blankComparison = [];
+    if (actualNames.size) {
+      const categories = f.columns.filter((c) => c.name !== col.name && c.type !== "date" && c.type !== "dateKey"
+        && (c.type === "text" || otherKeys.includes(c)) && !c.unique && c.distinct !== null && c.distinct >= 2
+        && c.distinct <= MAX_CATEGORY_MEMBERS && !FREE_TEXT_HINT.test(c.name));
+      const monthOf = (r) => {
+        if (di < 0) return null;
+        const v = (r[di] || "").trim();
+        const iso = isKey ? (isDateKey(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : null) : toIsoDate(v, false);
+        return iso ? iso.slice(0, 7) : null;
+      };
+      const reported = new Map();
+      for (const cat of categories) {
+        const ki = f.header.indexOf(cat.name);
+        const members = new Map(); // member -> { scenarios, actualMonths (null = an actual row with no readable date) }
+        for (const r of f.rows) {
+          const member = String(r[ki] === undefined ? "" : r[ki]).trim();
+          const sn = labelOf(String(r[ci] || "").trim());
+          if (!member || !sn) continue;
+          if (!members.has(member)) members.set(member, { scenarios: new Set(), actualMonths: new Set(), undated: false });
+          const e = members.get(member);
+          e.scenarios.add(sn);
+          if (actualNames.has(sn)) { const mo = monthOf(r); if (mo) e.actualMonths.add(mo); else e.undated = true; }
+        }
+        for (const sc of withRows) {
+          const m = wideScenarioOf(sc.name);
+          if (!m || m.scenario === "actual" || (reported.get(sc.name) || 0) >= MAX_BLANK_WARNINGS_PER_SCENARIO) continue;
+          const lo = sc.first ? sc.first.slice(0, 7) : null, hi = sc.last ? sc.last.slice(0, 7) : null;
+          const inWindow = (e) => e.undated || (e.actualMonths.size && (!lo || [...e.actualMonths].some((mo) => mo >= lo && mo <= hi)));
+          const withActual = [...members.entries()].filter(([, e]) => inWindow(e)).map(([name]) => name);
+          const blank = withActual.filter((name) => !members.get(name).scenarios.has(sc.name));
+          if (blank.length && blank.length < withActual.length) {
+            blankComparison.push(blankComparisonNote(m.scenario, sc.name, cat.name, blank, withActual.length, f.table));
+            reported.set(sc.name, (reported.get(sc.name) || 0) + 1);
+          }
+        }
+      }
+    }
+    return { table: f.table, column: col.name, declared, withRows, empty, notes, ...(blankComparison.length ? { blankComparison } : {}) };
   }
   return null;
 }
@@ -651,11 +720,48 @@ function wideScenarioSignal(tables) {
     if (!best || cols.length > best.columns.length) best = found;
   }
   if (!best) return null;
+  const blankComparison = wideBlankComparisons(tables.find((t) => t.table === best.table), best.pairs);
+  if (blankComparison.length) best.blankComparison = blankComparison;
   const say = (c) => `${c.column} is ${WIDE_LABEL[c.scenario]}${c.implied ? " (the plain measure beside its scenario columns)" : ""}`;
   best.note = `${best.table} carries its scenarios as numeric columns (wide form): ${best.columns.map(say).join("; ")}. `
     + `Pairs: ${best.pairs.map((p) => `${p.actual} vs ${p.against.map((a) => a.column).join(" and ")}`).join("; ")}. `
     + "A variance is read column against column, so each column needs its own measure; there is no scenario column to filter on.";
   return best;
+}
+
+/**
+ * Wide form: a comparison column that is blank on every row of some members of a category but filled
+ * for others, where the actual is filled. The member's comparison then sums to blank, not to zero.
+ */
+function wideBlankComparisons(t, pairs) {
+  const out = [];
+  const categories = t.columns.filter((c) => c.type === "text" && c.distinct !== null && c.distinct >= 2
+    && c.distinct <= MAX_CATEGORY_MEMBERS && !FREE_TEXT_HINT.test(c.name));
+  for (const pair of pairs) {
+    const ai = t.header.indexOf(pair.actual);
+    for (const against of pair.against) {
+      const bi = t.header.indexOf(against.column);
+      let reported = 0;
+      for (const cat of categories) {
+        if (reported >= MAX_BLANK_WARNINGS_PER_SCENARIO) break;
+        const ki = t.header.indexOf(cat.name);
+        const seen = new Map();
+        for (const r of t.rows) {
+          const member = String(r[ki] === undefined ? "" : r[ki]).trim();
+          if (!member || isBlankCell(r[ai])) continue;
+          const e = seen.get(member) || { filled: false };
+          if (!isBlankCell(r[bi])) e.filled = true;
+          seen.set(member, e);
+        }
+        const blank = [...seen.entries()].filter(([, e]) => !e.filled).map(([m]) => m);
+        if (blank.length && blank.length < seen.size) {
+          out.push(blankComparisonNote(against.scenario, against.column, cat.name, blank, seen.size, t.table));
+          reported++;
+        }
+      }
+    }
+  }
+  return out;
 }
 
 function joinSignals(tables) {
@@ -918,6 +1024,7 @@ function profileSource(args = {}) {
   }
   if (fiscal && fiscal.namedBy === "inconsistent") gaps.push(`FISCAL YEAR COLUMN INCONSISTENT: ${fiscal.note}`);
   if (scenarios) for (const n of scenarios.notes) gaps.push(`SCENARIO COVERAGE: ${n}`);
+  for (const n of (scenarios ? scenarios.blankComparison : wideScenarios && wideScenarios.blankComparison) || []) gaps.push(`BLANK COMPARISON: ${n}`);
   for (const d of duplicates) gaps.push(`DUPLICATES: ${d.note}`);
   const single = [];
   for (const t of tables) for (const c of t.columns) if (c.distinct === 1 && c.type === "text" && t.rows.length > 1) single.push(`${t.table}[${c.name}]`);
