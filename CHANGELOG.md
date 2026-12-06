@@ -23,12 +23,6 @@ though they shipped would misrepresent what anyone could have installed.
   `FORMAT ( [Date], "mmm" )` in a model with an English culture holds `Sep`, so a slicer selecting
   `September` filters the page to nothing while still showing September as selected. Both stay silent
   when the files do not fix the column's values or the model's culture.
-- Seven more checks: a visual bound to a field the model does not declare; an `activePageName` with no
-  page folder; a `queryGroup:` with no declared group; a `.platform` `logicalId` that is not a GUID; a
-  `visualType` one or two characters from a Zebra BI type; a literal whose `Value` is not a string; and,
-  as a warning, a plain-sum `Values` against a time-intelligence `PreviousYear` with no period set.
-- The pre-flight script no longer flags a complete one-line `VAR ... RETURN` measure or valid non-ASCII
-  such as `·` and `Δ`; it still flags a `VAR` whose body continues below and double-encoded text.
 - The authoring skill's slicer guidance now says what a selection naming a value the field lacks does:
   the slicer still shows it as selected and the page is filtered to nothing.
 - `write_project` takes `order`: the members of a text column in the order its rows take, such as the
@@ -154,6 +148,16 @@ though they shipped would misrepresent what anyone could have installed.
   year checked against it and any gap stated. The proposal uses columns of related dimension tables
   on a star schema, and sorts a statement by its order column (`sortByColumn`) when the source has
   one.
+- Seven more checks: a visual bound to a field the model does not declare; an `activePageName` with no
+  page folder; a `queryGroup:` with no declared group; a `.platform` `logicalId` that is not a GUID; a
+  `visualType` one or two characters from a Zebra BI type; a literal whose `Value` is not a string; and,
+  as a warning, a plain-sum `Values` against a time-intelligence `PreviousYear` with no period set.
+- The pre-flight script no longer flags a complete one-line `VAR ... RETURN` measure or valid non-ASCII
+  such as `·` and `Δ`; it still flags a `VAR` whose body continues below and double-encoded text.
+- Two more checks for a colour written as a plain string such as `"#0000ff"` instead of the solid-colour
+  object. On Tables+ the visual draws nothing, so `tables-plus-colour-is-a-plain-string` is a `blank`
+  finding; on the other Zebra BI visuals `colour-is-a-plain-string` is a warning. The skill now says colours
+  are written as the solid-colour object.
 - `profile_project` ranks a fact table's measures by the columns of dimension tables related to it,
   and no longer ranks a relationship's key columns as amounts. A model with no relationships ranks
   as before.
@@ -200,10 +204,6 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
-- Two more checks for a colour written as a plain string such as `"#0000ff"` instead of the solid-colour
-  object. On Tables+ the visual draws nothing, so `tables-plus-colour-is-a-plain-string` is a `blank`
-  finding; on the other Zebra BI visuals `colour-is-a-plain-string` is a warning. The skill now says colours
-  are written as the solid-colour object.
 
 ## 0.3.2 — 2026-11-04
 
