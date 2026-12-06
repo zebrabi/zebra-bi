@@ -14,6 +14,11 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- `dax-var-named-after-a-function` now also catches a variable named `id` or `rows`, in any case.
+  Neither is a function name, and the engine refuses both: a measure using one publishes, then every
+  query that touches it fails with *"Failed to resolve name 'SYNTAXERROR'"*. Names that only contain
+  them, such as `idValue` or `RowsCount`, stay silent. The finding's detail now says "reserved name"
+  rather than "function name", since these two are not functions.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

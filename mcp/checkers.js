@@ -909,6 +909,13 @@ const checkers = {
       // is accepted and a non-existent name gives "Failed to resolve" instead. `CalculationGroup`
       // is NOT reserved, so the family is not guessable either.
       "CALCULATIONS", "MEASURE",
+      // ID and ROWS are not function names either, and they are reached for naturally (a key, a
+      // row count). Each was refused in a query against a published model, in any case, with the
+      // same generic message: `VAR id = 1 RETURN id` gives "The syntax for 'id' is incorrect".
+      // In a stored measure the message is worse: the model publishes, and every query touching
+      // the measure fails with "Failed to resolve name 'SYNTAXERROR'". The controls in the same
+      // probe were accepted: idValue, idx, RowsCount, rs, total.
+      "ID", "ROWS",
       "ADDCOLUMNS", "ALL", "ALLEXCEPT", "ALLNOBLANKROW", "ALLSELECTED", "AND", "ASC", "AVERAGE",
       "AVERAGEA", "AVERAGEX", "BLANK", "CALCULATE", "CALCULATETABLE", "CLOSINGBALANCEMONTH",
       "CONTAINS", "COUNT", "COUNTA", "COUNTAX", "COUNTBLANK", "COUNTROWS", "COUNTX", "CROSSJOIN",
@@ -934,7 +941,7 @@ const checkers = {
         let m;
         while ((m = re.exec(lines[i])) !== null) {
           if (RESERVED.has(m[1].toUpperCase())) {
-            out.push({ location: `${src.rel}:${i + 1}`, detail: `VAR '${m[1]}' is a DAX function name` });
+            out.push({ location: `${src.rel}:${i + 1}`, detail: `VAR '${m[1]}' is a reserved name in DAX` });
           }
         }
       }
