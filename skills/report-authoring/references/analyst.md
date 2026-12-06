@@ -278,8 +278,8 @@ sums; a Zebra Table computes a ratio row from its own rows through `categoriesMe
 do is aggregate a column that is already a percentage.
 
 **A per-unit ratio cut by a dimension that also sets its numerator's mix moves with the mix.** An
-average selling price by discount band rendered one band up +59%, which reads as a price rise; the
-band's product composition had changed. Show units, or the rate × mix decomposition above, instead.
+average selling price by discount band can show a band up 59%, which reads as a price rise, when
+only the band's product composition has changed. Show units, or the rate × mix decomposition above, instead.
 
 ## 7. From finding to message — materiality, cause, rank
 

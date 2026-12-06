@@ -91,10 +91,10 @@ unforced default on a monthly comparison must be checked against the message bef
 
 ☠️ **A bridge adds its steps, so bind only an additive measure** — a sum or a row count (a distinct
 count does not add across categories). An average, a rate or a ratio with a comparison bound makes
-both end totals sums of averages, and the chart still looks finished: an average of about 49.5 bridged from PL 247.3 to AC 248.5 (five band averages added up),
-and an unset `chartType` with PY bound cascaded a goals-per-match rate from 64.76 to 67.45 across 22
-periods. With PY on a time axis, `chartType: 3D` (Variance) drew AC columns instead (one session).
-With Plan bound the type did not help (below), so show a non-additive measure against plan in a table.
+both end totals sums of averages, and the chart still looks finished: five band averages of about
+49.5 bridge from a total near 247 to one near 249. `chartType` does not reliably fix it: with PY on a
+time axis, `chartType: 3D` (Variance) may draw AC columns instead, and with Plan bound the type does
+not help (below), so show a non-additive measure against plan in a table.
 
 **Stacked columns and bars** have two hard gates: every value must have the same sign, and more than
 about five parts only works when the parts barely vary. Put the part that matters most on the
@@ -365,11 +365,11 @@ with numbers and no highlighted element is a statistic, not a report; if you can
 sentence, the page has no message yet and is a lookup table — label it as one rather than dress it up.
 
 ⚠️ **A total-level token in the title of a Category-bound Charts+ can resolve per category.** A
-key-message measure in a Charts+ title, `Category` = cost centre, rendered one cost centre's figures
-(*"1 of 1 over plan"*) while `EVALUATE` at the page total returned the total (*"6 of 6"*). Wrapping
-the measure's inputs in `CALCULATE(…, ALLSELECTED(<category column>))` made the title show the total;
+key-message measure in a Charts+ title, `Category` = cost centre, can render one cost centre's figures
+(*"1 of 1 over plan"*) while `EVALUATE` at the page total returns the total (*"6 of 6"*). Wrap
+the measure's inputs in `CALCULATE(…, ALLSELECTED(<category column>))` to show the total;
 a category column that is sorted by another column needs that column cleared too
-(`references/model-layer.md`). Seen in one session (render and oracle). A period label hides it, because it is the same in every
+(`references/model-layer.md`). It may not happen on every build. A period label hides it, because it is the same in every
 category, so check a total-level token in the render, not only with `EVALUATE`.
 
 **Comments** are numbered, anchored to the element they explain, few (two or three per page), and

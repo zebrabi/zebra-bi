@@ -233,25 +233,23 @@ titleSettings:   { show: bool(true), text: word('Net sales by month · [Period l
 
 // Tables
 // dataLabelSettings.units -- a WORD enum. Declared values: Auto · None · K (thousands) ·
-// M (millions) · G (billions) · P (percent) · PowerBI. Rendered on Tables and Tables+ as noted
-// below; Charts not tested; Cards take dataLabels.numberFormat instead.
+// M (millions) · G (billions) · P (percent) · PowerBI. The notes below are for Tables and
+// Tables+; on Charts, check them in the render; Cards take dataLabels.numberFormat instead.
 //   'Auto'    the default. Picks a unit VALUE BY VALUE, so one column reads 37M beside 517K and a
 //             total row reads 3K beside rows of 640 and 930: subtotals stop adding on screen.
 //             Set the unit explicitly.
 //   'None'    raw values (3,080 and 2,730 in that table). A ratio row whose percent format came
-//             from a dynamic format string printed 0.0 (one render, Tables).
-//   'K' 'M' 'G'  one fixed scale for every cell. 'G' printed 516.4bn on Tables+; 'K' appears in a
-//             Desktop-saved report; 'M' is declared and was not rendered here. On a Tables+ whose
-//             Values[0] is a percent, 'G' printed every cell 0.0 where 'Auto' printed 26.1% (one
-//             session): do not put a scale unit on a visual whose first measure is a percent.
+//             from a dynamic format string can print 0.0 (Tables).
+//   'K' 'M' 'G'  one fixed scale for every cell ('G' prints 516.4bn on Tables+). On a Tables+
+//             whose Values[0] is a percent, 'G' can print every cell 0.0 where 'Auto' prints
+//             26.1%: do not put a scale unit on a visual whose first measure is a percent.
 //   'PowerBI' applies the measure's format string, dynamic formatStringDefinition included, so one
-//             column can carry % rows and number rows (-1.63% beside #,0.0). Rendered once, on
-//             Tables. On Tables+ the one session that tried it got 7.0 from a +0;-0;0 format
-//             (neither sign nor decimals applied; licence state not recorded): read the render
-//             before relying on it there. Licensed, with a #,0.0 measure, it printed the same as
-//             'None', rows and total alike.
+//             column can carry % rows and number rows (-1.63% beside #,0.0) on Tables. On
+//             Tables+ it may not apply the format (7.0 from a +0;-0;0 format, neither sign nor
+//             decimals), and with a #,0.0 measure it can print the same as 'None': read the
+//             render before relying on it there.
 //   'P'       percent. On a measure already formatted as a percent it scales twice.
-// A locked Tables+ and a Free-mode Charts+ both ignored units: if a change does nothing, check
+// A locked Tables+ or a Free-mode Charts+ may ignore units: if a change does nothing, check
 // the licence first.
 dataLabelSettings: { units: word('K') }   // ONE unit per table, chosen so a cell carries at most four
                                           // digits: 'None' when raw values already fit, else a scale
