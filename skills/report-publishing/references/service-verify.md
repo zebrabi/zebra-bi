@@ -70,14 +70,13 @@ your own judgement, and delete what you created only when the user says so.
    and column by column. Read them and compare each with the same cell from an
    `executeQueries` result for the visual's bindings (the measures grouped by the category), after
    applying the visual's display unit and decimals: with no display unit and one decimal, a drawn
-   `95.0` matches a query result of `95`. This was run on Tables+ across seven pages in three
-   reports, opening each page at
+   `95.0` matches a query result of `95`. Open each page at
    `https://app.powerbi.com/reportEmbed?reportId=<id>&autoAuth=true&ctid=<tenant id>&pageName=<page>&filterPaneEnabled=false&navContentPaneEnabled=false`
-   in the signed-in profile, and every drawn number matched the query. The same read also shows
+   in the signed-in profile. The same read also shows
    what a glance misses, such as which columns drew and which cells are empty. The frame's element
    structure belongs to the visual, so the reader is written for one visual type and does not carry
-   over to another. The run was a Free render, so polarity colours, titles, units and totals were
-   not covered by it. To tell a Free render apart in the frame's text, look for the footer (*"Free"*
+   over to another; it is confirmed on Tables+ only. On a Free render it does not cover polarity
+   colours, titles, units and totals. To tell a Free render apart in the frame's text, look for the footer (*"Free"*
    with *"Enter license key"*): *"Feature Limit Reached"* is also present as hidden template text
    when the visual has drawn in full.
 
@@ -86,28 +85,27 @@ your own judgement, and delete what you created only when the user says so.
 Both changes below use `updateDefinition` on the existing item, with the same `definition` shape as
 step 3.
 
-- **A model with calculated tables.** In one run of four publishes to an existing model whose
-  tables are `DATATABLE` calculated tables, the update itself recalculated the changed and the new
-  tables. `executeQueries` returned the new rows after every publish, with no mismatch against the
-  source files, while the refresh call was throttled (HTTP 429) each time. So a refresh that
-  returns 429 after an update is not by itself a failed publish: query the data and judge by that.
-  A second, smaller run agrees: two existing models updated this way answered a query before any
-  refresh, where the same models had failed that query right after being created. A model published
+- **A model with calculated tables.** When an existing model's tables are `DATATABLE` calculated
+  tables, the update itself may recalculate the changed and the new tables, so `executeQueries`
+  returns the new rows while the refresh call is throttled (HTTP 429). So a refresh that returns
+  429 after an update is not by itself a failed publish: query the data and judge by that. An
+  existing model updated this way may answer a query before any refresh, where a model just
+  created does not. A model published
   new needs its refresh (section 3 of the skill), so refresh a new model rather than rely on this.
   Refresh an updated one too whenever the call is accepted, and prove the data with
   `executeQueries` either way.
-- **The comment workbook link on a report.** Adding the storage link to a published report worked
-  as a report-only update: `getDefinition` on the report, add the literal `encode_storage_config`
+- **The comment workbook link on a report.** Add the storage link to a published report as a
+  report-only update: `getDefinition` on the report, add the literal `encode_storage_config`
   returns to the one visual's `visual.json`, then `updateDefinition` with every part except
-  `.platform`. No model update, no refresh and no Desktop were involved, and the visual then
-  resolved the workbook in the service. This has been seen once. A comment save by a viewer against
-  a link written this way has not been tested. Check the result as a user who has not saved a
+  `.platform`. No model update, refresh or Desktop is needed, and the visual then resolves the
+  workbook in the service. This is not confirmed on every report, and a comment save by a viewer
+  against a link written this way is not confirmed either. Check the result as a user who has not saved a
   personal view of that page; whether a saved view hides a link added later is not settled.
 
 ## The Fabric CLI on a managed Windows machine
 
 Where the Azure CLI cannot be installed, the Fabric CLI stands in for it (the skill's "If the Azure CLI is missing").
-Three things have each cost a cycle on a managed laptop:
+Three things can block it on a managed laptop:
 
 - **A blocked executable.** Endpoint protection can refuse the `fab` program in the user `Scripts`
   folder (*"Access is denied"*) while the package itself is intact. Run it through the Python the

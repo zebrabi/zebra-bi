@@ -79,16 +79,16 @@ fallback**: the GitHub provider is commonly off at tenant level while Azure DevO
 Items API rejects a `byPath` dataset reference, so a PBIP pushed through git arrives as a report
 with no model it can bind to.
 
-Two things block the GitHub connection before that, so do not retry it blind. Fabric refused the
+Two things block the GitHub connection before that, so do not retry it blind. Fabric refuses the
 GitHub CLI's OAuth token for the connection (*"Unexpected PAT detected"*, asking for a classic or
-fine-grained personal access token) and accepted a classic personal access token, which the person
-has to create. With that token, `git/connect` answered `403` *"The tenant administrator has not
+fine-grained personal access token) and accepts a classic personal access token, which the person
+has to create. With that token, `git/connect` can answer `403` *"The tenant administrator has not
 enabled the specified Git provider type"*. The tenant setting behind it is **Users can sync
 workspace items with GitHub repositories**, which Microsoft documents as off by default and as
 delegable to capacity and workspace admins, so a narrower grant may be enough. The same call with
-the Azure DevOps provider got past that gate, so the `403` names the provider, not git integration
-as a whole. Nothing past `git/connect` was run: that the setting clears the `403`, and whether git
-sync keeps a `byPath` reference, are both untested.
+the Azure DevOps provider gets past that gate, so the `403` names the provider, not git integration
+as a whole. That the setting clears the `403`, and whether git sync keeps a `byPath` reference, are
+not confirmed; check both before relying on this route.
 
 ## Two things to say when you hand over the URL
 

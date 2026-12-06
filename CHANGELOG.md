@@ -19,10 +19,6 @@ though they shipped would misrepresent what anyone could have installed.
   API with a `byConnection` report, refresh, check every measure with `executeQueries` against the
   published model, render each page in a signed-in headless browser, and what that route does not
   prove (Desktop's stricter file checks, interactions, other viewers' licences, export).
-- Publishing references: `service-verify.md` now covers reading the drawn values from the visual's frame and
-  comparing them with `executeQueries`, changing an already published model or report with `updateDefinition`, and
-  the Fabric CLI on a managed Windows machine (blocked executable, BOM in request bodies, sign-in menu);
-  `unreachable-source.md` names what blocks the GitHub git-integration route.
 - Changed: the setup skill's check 1 (Power BI Desktop present) is now a capability, not a fail.
   On macOS and Linux it no longer says there is no headless renderer; it names the service route.
   `POWER-BI.md`, `README.md` and `INSTALL.md` now name a Power BI workspace as the alternative to
@@ -196,6 +192,10 @@ though they shipped would misrepresent what anyone could have installed.
   or `categorySort` 0 with a value `columnName` and no `chartSort`. The fix is `categorySort` and
   `chartSort` 0 with `columnName` left out or `category`, or an order column that is hidden in
   `columnSettings`. The file is written as asked. `propose_pages` never writes computed rows.
+- Publishing references: `service-verify.md` now covers reading the drawn values from the visual's frame and
+  comparing them with `executeQueries`, changing an already published model or report with `updateDefinition`, and
+  the Fabric CLI on a managed Windows machine (blocked executable, BOM in request bodies, sign-in menu);
+  `unreachable-source.md` names what blocks the GitHub git-integration route.
 - New check `computed-rows-sorted-by-value` (severity `looks-fine`: the numbers are right) for an
   existing project with that combination. It stays silent on the 20 shipped templates and on every
   further project it was measured on. The `categorySort` 0 branch rests on one Power BI Desktop
