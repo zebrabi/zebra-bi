@@ -226,7 +226,11 @@ try {
     if (r.status === 0) assert.strictEqual(r.stdout.trim(), "");
   });
 } finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
+  // On Windows a folder a child process or a scanner still holds open can refuse removal for a moment.
+  // Retry, and never let a failed cleanup stop the results from printing: a throw here ended the run
+  // with no output at all.
+  try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+  catch (e) { console.error(`could not remove ${tmp}: ${e.message}`); }
 }
 
 for (const [s, n] of results) console.log(`  ${s}  ${n}`);
