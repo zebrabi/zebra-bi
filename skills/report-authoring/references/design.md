@@ -288,8 +288,22 @@ than half its frame should shrink. Prefer objects that combine two dimensions (t
 structure × variance) over one-dimensional objects. Related visuals only: an unrelated chart on the
 page adds nothing and costs comparability.
 
+**Page size and view mode.** The writers give every page 1280 × 720 and `displayOption: FitToPage`
+unless you pass something else, and a tooltip page `ActualSize`. Fit to page is Power BI's default
+and scales the whole page into the window, so nothing scrolls (Apply page size and settings in a
+Power BI report). Keep one size for every page of a report: each page is scaled on its own, so a
+1920 × 1080 page next to 1280 × 720 pages draws the same text a third smaller when the reader moves
+between tabs. `validate_report` notes a report whose pages differ in size. 1920 × 1080 is the right
+size when you extend a report that already uses it, or when the report starts from the Fluent 2
+base theme, which makes new pages that size (Visual defaults in Power BI reports). On a 1920 × 1080
+report multiply every number below by 1.5, font sizes included, and size textboxes from the larger
+point size: header band 0 to 96, gutters 12 to 16, right edge at 1920. Otherwise the text comes out
+two thirds of the size it would have at 1280 × 720.
+
 **The grid, on a 1280 × 720 canvas.** These are the dimensions Zebra BI's own shipped report pages
-use; start from them and change them only for a reason you can name.
+use, and the one grid every page in this skill follows: content runs edge to edge from x 0 to 1280,
+and the only gaps are the gutters in the table. Start from them and change them only for a reason
+you can name.
 
 | Role | Geometry | Notes |
 |---|---|---|
@@ -315,6 +329,48 @@ existing page's reserved regions before you place anything in the top-right corn
 **Consistency across pages.** The same slicer set in the same place on every page, the same
 dimension in the same order and colour everywhere, the same title layout, the same visual type for
 the same kind of analysis. A reader who learned page one should not have to relearn page three.
+
+### 8.1 The reader at the screen: type, alt text, keyboard and contrast
+
+Most of this is already done by the tools and the Zebra defaults. Each topic below says what is
+done for you and the one thing left to do.
+
+**Type scale.** Zebra visuals take `fontSize` in pixels; textboxes, slicers and Power BI's own
+visuals take points (1 pt is about 1.33 px). One size per role across the whole report, whatever
+the visual:
+
+| Role | Zebra `fontSize` (px) | Textbox or native (pt) |
+|---|---|---|
+| Page title | | 16 to 20, one size on every page |
+| Section title above a visual | | 12 |
+| Visual title (`titleSettings.fontSize`) | 16, what Zebra BI's own templates write | |
+| Data labels, group titles, comments | 15, one size on every Tables+ and Charts+ (§15.1) | |
+| Slicer text | | 10 |
+| Card values | 21 to 27 (16 to 20 pt) | |
+
+Nothing a reader has to read goes below 13 px or 10 pt; that floor comes from Zebra BI's own pages.
+Microsoft gives no desktop minimum, only no font under 9 pt in the phone layout (Best practices for
+creating mobile-optimized Power BI reports). Microsoft asks for the same size on every visual
+title, and likewise for data labels and axis titles (Design Power BI Reports for Accessibility).
+
+**Alt text.** A screen reader announces a visual's title and type and then its alt text, so the alt
+text says the rest: one sentence on what the visual compares and the message it carries, under 250
+characters, the limit Power BI sets (Design Power BI Reports for Accessibility). Give it as
+`altText` on `write_visual` for every visual that carries information; leave it off decorative
+shapes and images. Alt text is static, so keep numbers and periods out of it, for the same reason a
+period is never typed into a textbox: "Net sales by region against plan; the south is the only
+region below plan" stays true longer than the same sentence with the amount in it.
+
+**Keyboard order.** `write_page`, `write_report` and `write_project` number a page's visuals in
+reading order, top to bottom and then left to right, when no visual on the page carries a
+`tabOrder`. That is the order Microsoft asks for (Design Power BI Reports for Accessibility). Leave
+`tabOrder` out: one value on one visual hands the whole page's order to you.
+
+**Colour and contrast.** §11 already keeps colour from being the only cue, and the Zebra visuals
+carry the sign and the hatching with every variance colour; Microsoft asks for the same (Design
+Power BI Reports for Accessibility). Text needs a contrast of at least 4.5:1 against its background
+(WCAG 2.1 success criterion 1.4.3, cited on the same page). If you recolour text or a background
+away from the defaults, check that pair once.
 
 ## 9. Titles, the key message, comments and footnotes
 
@@ -377,9 +433,8 @@ where the date comes from the data.
 - **Legends inside the plot, or none.** One series: the name is the title. Several: label the line at
   its end, the segment beside the stack. No external legend box.
 - **Type.** One family (the theme's; Segoe UI in Zebra's own pages), plain weight, bold only for the
-  measure in a title and for totals. Sizes that match the vendor's pages: 12 pt for a visual title,
-  11–12 pt data labels, 10 pt slicer text and card chart labels, 16–20 pt card values, a page title
-  around 16–20 pt in a 55 px box. Nothing under 9–10 pt on a screen report.
+  measure in a title and for totals. The size for each role, in px for Zebra visuals and pt for
+  textboxes and slicers, is the table in §8.1.
 - **A textbox clips from the bottom, and it does it silently.** The measured floor is
   **`ceil(pt × 1.45 + 12)`** px for a single line — 26 at 9 pt, 30 at 12, 33 at 14, 36 at 16, 41 at
   20, 44 at 22. Below it the descenders go first, so the text still reads at a glance and looks

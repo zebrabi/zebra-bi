@@ -419,17 +419,19 @@ collapses the year axis to a single bar.
 *Built end to end from a flat spreadsheet with no human Desktop step.
 Use when someone hands you one flat table and asks for "an executive report".*
 
-**Canvas 1280×720. Align everything to x=4, w=1272** — Cards need that width for 5 across.
+**Canvas 1280×720, on the design.md §8 grid: everything from x=0 to 1280, 8 px gutters** — Cards
+need at least w=1272 for 5 across. (The page was rendered at x=4, w=1272 with a 24 px gutter between
+the tables; these numbers move it onto the grid and have not been rendered since.)
 (The title moved from `y=16 h=40` to `y=8 h=56` when the textbox-height rule was established — 40px
 clipped a 22pt title, and the taller box has to start higher to clear the Cards row at y=68.)
 
 | Visual | Box | Binding |
 |---|---|---|
-| Title (`textbox`) | 24,**8** 900×**56** | static report name only — **never a period, see below**. 56, not 40: a 22pt title in a 40px box gets Power BI's own scrollbar and clips (`h >= pt × 1.333 × 1.3 + 16`) |
-| Cards KPI row | 4,68 **1272×264** | `Group`=dimension · `Values`=AC · `PreviousYear`=PY · `grid.cardsInRow:"5D"` · **no title** · **no `cardSize`** · **no `Category`** (that makes it a chart-per-card and 264 no longer holds) |
-| Variance bridge (Charts) | 4,340 1272×160 | `Category`=`Calendar[Month]` · `Values`=AC(year-pinned) · `PreviousYear`=PY · `differenceHighlightSettings.show:false` |
-| Variance table (Tables) | 4,508 624×186 | `Category`=dimension · `Values`=AC · `PreviousYear`=PY · `columnSettings` for column order |
-| Structure table (Tables) | 652,508 624×186 | `Category`=dimension · `Values`=AC,Profit · `Group`=Year |
+| Title (`textbox`) | 0,**8** 900×**56** | static report name only — **never a period, see below**. 56, not 40: a 22pt title in a 40px box gets Power BI's own scrollbar and clips (`h >= pt × 1.333 × 1.3 + 16`) |
+| Cards KPI row | 0,68 **1280×264** | `Group`=dimension · `Values`=AC · `PreviousYear`=PY · `grid.cardsInRow:"5D"` · **no title** · **no `cardSize`** · **no `Category`** (that makes it a chart-per-card and 264 no longer holds) |
+| Variance bridge (Charts) | 0,340 1280×160 | `Category`=`Calendar[Month]` · `Values`=AC(year-pinned) · `PreviousYear`=PY · `differenceHighlightSettings.show:false` |
+| Variance table (Tables) | 0,508 636×186 | `Category`=dimension · `Values`=AC · `PreviousYear`=PY · `columnSettings` for column order |
+| Structure table (Tables) | 644,508 636×186 | `Category`=dimension · `Values`=AC,Profit · `Group`=Year |
 
 ### The three things that make it executive rather than merely correct
 

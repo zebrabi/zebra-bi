@@ -520,8 +520,8 @@ it just quietly disagrees with the numbers beside it.
 **Check for overlap before you render, and know what the check misses.** Two visuals must not
 intersect and nothing may run past the canvas — that is cheap arithmetic over `position`. But
 **geometric non-overlap is necessary, not sufficient**: a 48px slicer passes the arithmetic while its
-*rendered* dropdown still overflows past its own box and crowds whatever sits under it. Leave a real
-gutter (16px) and give native controls their full height.
+*rendered* dropdown still overflows past its own box and crowds whatever sits under it. Keep
+design.md §8 gutters and give native controls their full height.
 
 ☠️ **The arithmetic cannot see the theme, and the theme owns real estate.** A report theme paints
 furniture of its own — a logo, a watermark, a banner strip — and **none of it appears in any page's

@@ -14,6 +14,10 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- Report-authoring design guidance for the reader: one page size and view mode per report and when 1920 x 1080
+  applies (the grid and font sizes scale by 1.5), one type scale in px for Zebra visuals and pt for textboxes,
+  alt text through `write_visual`'s `altText`, keyboard order left to the writers, and text contrast
+  (design.md 8.1). The executive-summary recipe and SKILL.md now use the design.md page grid.
 - The report-authoring skill is now edited in this repository by pull request; `.bundle-sha256` is gone and the `bundle` job checks the skill's structure instead. The skill gains one text size and row rhythm per report, Charts+ header tokens that print literally, and the no-licence render claim limited to the certified Table it was tested on; the sentence on a refused reload keeping the last good model is withdrawn.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
