@@ -125,11 +125,13 @@ as if the reference existed. `CALCULATE(SUM(…), Status="NoSuch")` is already b
 
 ☠️ **A blank reference still gets a variance on Tables+.** On a row whose `FC` or `PL` is blank
 (confirmed by `EVALUATE`), Tables+ leaves the reference cell empty and draws ΔFC or ΔPL as AC − 0:
-the whole actual as a full-length favourable bar. `chartSettings.suppressNulls: true` does not change
-it. Rendered with Forecast and with Plan bound, licensed and in Free mode, across several sessions.
-When a comparison exists for only some rows, give those rows a visual of their own (or filter the
-others out), or supply the reference for every row; then check each variance cell against its
-reference in the render.
+the whole actual as the variance, a full-length bar in the actual's own sign (green on a positive
+row with no invert). Rendered with Forecast and with Plan bound, licensed and in Free mode, across
+several sessions. `chartSettings.suppressNulls: true` did not change it in the one session that
+tried it (both arms). When a comparison exists for only some rows, give those rows a visual of
+their own (or filter the others out). If the missing reference exists in the source, load it; never
+fill it with 0 or with the actual. Then check each variance cell against its reference in the
+render.
 
 ## 6. The six measured wrong-number traps
 
@@ -160,20 +162,24 @@ difference is the trap and agreement refutes it.
 
    The same fault on a chart: a **bridge adds its steps**, so a ratio bound to a Charts waterfall
    makes both end totals sums of ratios — `references/design.md` §2.
-5. **A share-of-total denominator removes the axis column, not the fact table.**
+5. **A share-of-total denominator clears the axis, not the fact table.**
    `DIVIDE([x], CALCULATE([x], REMOVEFILTERS(Fact)))` also clears every filter that reaches `Fact`
    through a relationship, so a slicer on a dimension stops applying to the denominator. Measured:
-   15.9% where the oracle said 21.3%, and seven bands summing to **74.9%**. Remove the column on the
-   axis instead — `CALCULATE([x], REMOVEFILTERS(Fact[Band]))` — and check that the shares sum to 100%
-   with a slicer set.
+   15.9% where the oracle said 21.3%, and seven bands summing to **74.9%**. Clear what the visual
+   groups by instead: the axis column **and the column it is sorted by**, because Zebra sends both
+   in its query, and the parent level on a hierarchy (`references/model-layer.md`):
+   `CALCULATE([x], REMOVEFILTERS(Fact[Band], Fact[Band order]))`. Clearing the axis column alone
+   leaves the sort column filtered, and every row then reads 100%. Check with a slicer set, querying
+   the shape Zebra sends (`references/verify-loop.md`): the shares sum to 100%, and no row reads
+   100% unless it is the only row.
 6. **A selection-wide benchmark must be computed at the member's grain.** The benchmark is the same
    measure over the whole selection (the `ALLSELECTED` pattern in `SKILL.md` 4b), so its denominator
    counts whatever the measure counts. On a fact at team-match grain, a rate divided by
    `DISTINCTCOUNT(Fact[MatchID])` gives the league per **match** (4.17 cards, both teams' cards) while
    each team sits near 2.08 per **team-match**: every member rendered green against a bar none of them
    could reach, and the same fault on points rendered every member red. Dividing by the rows at member
-   grain (`COUNTROWS(Fact)` here) gave 2.09 and 1.39, both matching the source. **Check: the benchmark
-   must fall inside the range of the members' values.**
+   grain (`COUNTROWS(Fact)` here) gave 2.09 and 1.39, both matching the source. **Check: for a rate
+   or an average, the benchmark must fall inside the range of the members' values.**
 
 ☠️ **A variance % against a NEGATIVE base flips sign.** Measured twice independently:
 

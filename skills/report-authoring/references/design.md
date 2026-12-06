@@ -89,9 +89,9 @@ vertical (accounts top to bottom) because accounts are structure. Anything else 
 is wrong: a plain trend is not a waterfall, and Zebra's default chart type is the waterfall, so an
 unforced default on a monthly comparison must be checked against the message before it ships.
 
-☠️ **A bridge adds its steps, so bind only an additive measure** — a sum or a count. An average, a
-rate or a ratio with a comparison bound makes both end totals sums of averages, and the chart still
-looks finished: an average of about 49.5 bridged from PL 247.3 to AC 248.5 (five band averages added up),
+☠️ **A bridge adds its steps, so bind only an additive measure** — a sum or a row count (a distinct
+count does not add across categories). An average, a rate or a ratio with a comparison bound makes
+both end totals sums of averages, and the chart still looks finished: an average of about 49.5 bridged from PL 247.3 to AC 248.5 (five band averages added up),
 and an unset `chartType` with PY bound cascaded a goals-per-match rate from 64.76 to 67.45 across 22
 periods. With PY on a time axis, `chartType: 3D` (Variance) drew AC columns instead (one session).
 With Plan bound the type did not help (below), so show a non-additive measure against plan in a table.
@@ -364,8 +364,9 @@ sentence, the page has no message yet and is a lookup table — label it as one 
 ⚠️ **A total-level token in the title of a Category-bound Charts+ can resolve per category.** A
 key-message measure in a Charts+ title, `Category` = cost centre, rendered one cost centre's figures
 (*"1 of 1 over plan"*) while `EVALUATE` at the page total returned the total (*"6 of 6"*). Wrapping
-the measure's inputs in `CALCULATE(…, ALLSELECTED(<category column>))` made the title show the total.
-Seen in one session (render and oracle). A period label hides it, because it is the same in every
+the measure's inputs in `CALCULATE(…, ALLSELECTED(<category column>))` made the title show the total;
+a category column that is sorted by another column needs that column cleared too
+(`references/model-layer.md`). Seen in one session (render and oracle). A period label hides it, because it is the same in every
 category, so check a total-level token in the render, not only with `EVALUATE`.
 
 **Comments** are numbered, anchored to the element they explain, few (two or three per page), and
@@ -380,8 +381,9 @@ where the date comes from the data.
 
 - **Three digits in a chart label, four in a table cell.** Choose the unit — k, M, bn — so that
   holds, once per visual, and name it in the title. Never mix units on one axis or in one column.
-  Zebra's default units (`Auto`) pick a unit value by value, so set `dataLabelSettings.units` on any
-  table whose rows and totals differ by an order of magnitude (`references/formatting.md`).
+  Zebra's default units (`Auto`) pick a unit value by value, so on a table whose rows and totals
+  differ by an order of magnitude set one unit for the whole table with `dataLabelSettings.units`
+  (`references/formatting.md`), chosen so the four-digit rule still holds.
 - **Same decimals down a column and across a KPI row**; zero or one decimal for amounts, one for
   percentages unless the differences are in the second decimal. Two *effective* digits — the first two
   that vary across the numbers being compared — are what a reader can hold; 3.8M, never 3,848,306.

@@ -232,23 +232,27 @@ titleSettings:   { show: bool(true), text: word('Net sales by month · [Period l
 // their display unit from their own units keys, below, not from the native property.
 
 // Tables
-// dataLabelSettings.units -- a WORD enum. Rendered on Tables and Tables+; Charts not tested; Cards
-// take dataLabels.numberFormat instead.
+// dataLabelSettings.units -- a WORD enum. Declared values: Auto · None · K (thousands) ·
+// M (millions) · G (billions) · P (percent) · PowerBI. Rendered on Tables and Tables+ as noted
+// below; Charts not tested; Cards take dataLabels.numberFormat instead.
 //   'Auto'    the default. Picks a unit VALUE BY VALUE, so one column reads 37M beside 517K and a
 //             total row reads 3K beside rows of 640 and 930: subtotals stop adding on screen.
-//   'None'    raw values (3,080 and 2,730 in that table). Ignores a percent format string: a
-//             ratio row with a dynamic format printed 0.0.
+//   'None'    raw values (3,080 and 2,730 in that table). A ratio row whose percent format came
+//             from a dynamic format string printed 0.0 (one render, Tables).
+//   'K' 'M' 'G'  one fixed scale for every cell. 'G' printed 516.4bn on Tables+; 'K' appears in a
+//             Desktop-saved report; 'M' is declared and was not rendered here. On a Tables+ whose
+//             Values[0] is a percent, 'G' printed every cell 0.0 where 'Auto' printed 26.1% (one
+//             session): do not put a scale unit on a visual whose first measure is a percent.
 //   'PowerBI' applies the measure's format string, dynamic formatStringDefinition included, so one
 //             column can carry % rows and number rows (-1.63% beside #,0.0). Rendered once, on
-//             Tables; another session saw it ignore a +0;-0;0 format, possibly while locked.
-//   'K' 'G'   a fixed scale ('K' appears in a Desktop-saved report). 'G' on a
-//             Tables+ whose Values[0] is a percent printed every cell 0.0, where 'Auto' printed
-//             26.1%. Never put a scale unit on a visual whose first measure is a percent.
+//             Tables. On Tables+ the one session that tried it got 7.0 from a +0;-0;0 format
+//             (neither sign nor decimals applied; licence state not recorded): read the render
+//             before relying on it there.
 //   'P'       percent. On a measure already formatted as a percent it scales twice.
-//   Any other value: read it from the visual's capabilities before writing it.
 // A locked Tables+ and a Free-mode Charts+ both ignored units: if a change does nothing, check
 // the licence first.
-dataLabelSettings: { units: word('None') }   // or 'PowerBI' when the format strings carry the unit
+dataLabelSettings: { units: word('K') }   // ONE unit per table, chosen so a cell carries at most four
+                                          // digits: 'None' when raw values already fit, else a scale
 chartSettings:   { valueChart: num(5), relativeChart: num(1), absoluteChart: num(2),
                    showAsTable: bool(false),
                    calculations: word('["actual-plan","forecast-plan"]'),

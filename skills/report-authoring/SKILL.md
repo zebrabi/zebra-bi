@@ -93,7 +93,8 @@ silently when the deepest path passes about 260 characters, and embedded custom 
    ```dax
    AC = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "AC")
    PL = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "PL")
-   PY = CALCULATE([AC], DATEADD('Calendar'[Date], -1, YEAR))  // PY in the Scenario column? filter it like AC
+   PY = CALCULATE([AC], DATEADD('Calendar'[Date], -1, YEAR))
+   // PY a Scenario value instead? PY = CALCULATE(SUM(<fact>[<amount>]), <fact>[Scenario] = "PY"), never CALCULATE([AC], …)
    ```
    **On an existing model you may write these yourself** (`references/model-layer.md`: measures, a
    calendar and relationships are agent-authorable). Run **`references/preflight.md`** before you launch — it covers
