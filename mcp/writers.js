@@ -222,7 +222,34 @@ const NEVER_EMIT = {
 // procedure exists to stop.
 const CARD_DATA_GROUP = "customData";
 
-function assertEmittable(group, prop, where) {
+/**
+ * The one previewSettings entry that is authored rather than bookkeeping.
+ *
+ * Per-row invert on Tables and Tables+ (references/visuals.md, "Per-row invert on a Table") reads
+ * `categoriesMetadata.invertCalculationCategoriesValues` only while the visual's migration log
+ * says the calculation-correction feature is complete: without the gate the invert is accepted
+ * and ignored. The rest of previewSettings stays refused. This entry is admitted by exact value,
+ * not by name, so no other preview feature can be switched on through it, and no `visualVersion`
+ * can ride along (a matched version string would stop working on a visual release).
+ */
+const PREVIEW_GATE_PROP = "migrationsLog";
+const PREVIEW_GATE_VALUE = { calculationCorrectionFeature: { isMigrationCompleted: true } };
+const isPreviewGate = (group, prop) => group === "previewSettings" && prop === PREVIEW_GATE_PROP;
+
+function assertPreviewGateValue(literal, where) {
+  const v = literal && literal.expr && literal.expr.Literal && literal.expr.Literal.Value;
+  let parsed;
+  if (typeof v === "string" && v.length >= 2 && v.startsWith("'") && v.endsWith("'")) {
+    try { parsed = JSON.parse(v.slice(1, -1)); } catch (_) { parsed = undefined; }
+  }
+  need(JSON.stringify(parsed) === JSON.stringify(PREVIEW_GATE_VALUE),
+    `previewSettings.${PREVIEW_GATE_PROP} cannot be written${where ? ` (${where})` : ""} with this `
+    + `value. The only previewSettings entry this writer admits is the per-row invert gate, as `
+    + `${JSON.stringify(JSON.stringify(PREVIEW_GATE_VALUE))} and nothing else in it. Anything `
+    + `else in previewSettings is preview-feature activation state the visual manages itself.`);
+}
+
+function assertEmittable(group, prop, where, literal) {
   // `group in NEVER_EMIT` also matched Object.prototype, so a group called `toString`,
   // `constructor` or `__proto__` was refused with "toString is function toString() { [native
   // code] }". It failed CLOSED, so nothing slipped through and there was no pollution; the
@@ -232,6 +259,7 @@ function assertEmittable(group, prop, where) {
   need(!(group in {}),
     `'${group}' cannot be used as a property group: the name collides with a built-in object `
     + `member, so it cannot be used as a key. Check the group name in the spec.`);
+  if (isPreviewGate(group, prop)) { assertPreviewGateValue(literal, where); return; }
   need(!Object.prototype.hasOwnProperty.call(NEVER_EMIT, group),
     `'${group}.${prop}' cannot be written${where ? ` (${where})` : ""}: ${group} is ${NEVER_EMIT[group]}. `
     + `It is not design, it is the visual's own bookkeeping, and Power BI Desktop rewrites it on `
@@ -328,7 +356,7 @@ function setObjectProperty(objects, dotted, value, seen, warnings, where) {
     + `Every Zebra property lives under exactly one object group.`);
   const group = dotted.slice(0, i);
   const prop = dotted.slice(i + 1);
-  assertEmittable(group, prop, where);
+  assertEmittable(group, prop, where, value);
 
   if (seen.has(dotted)) {
     warnings.push(`'${dotted}' was set twice — by ${seen.get(dotted)} and then by ${where}. The `
@@ -691,6 +719,13 @@ function writeVisual(spec = {}) {
     }
   }
 
+  // Unknown object and property names are NOT checked here. A warning for a name the visual does
+  // not declare needs the declared objects of each Zebra visual, and none is shipped in this
+  // repository (the visuals' capabilities are not part of it, and the skill's tables list only
+  // the properties that matter). Without that data a check would either never fire or flag valid
+  // names, and a warning on a correct report is worse than none. When per-visual declared-object
+  // data is shipped, the check belongs in setObjectProperty and the rawObjects loop below.
+  //
   // The escape hatch. Roughly 200 distinct property paths are needed to reproduce 90% of real
   // files, so this is the main road rather than a side door -- and it is applied last so that an
   // explicit path can override an encoder, with a warning saying it did.
@@ -704,11 +739,29 @@ function writeVisual(spec = {}) {
   // against the never-emit set, because a passthrough that skipped that check would be the one
   // door left open to the visual's own bookkeeping.
   for (const [group, entries] of Object.entries(spec.rawObjects ?? {})) {
-    assertEmittable(group, "*", "rawObjects");
+    if (group === "previewSettings") {
+      // Only the per-row invert gate passes: one entry, one property, the exact value.
+      const props = Array.isArray(entries) && entries.length === 1 && entries[0]
+        && Object.keys(entries[0]).join() === "properties" ? entries[0].properties : null;
+      need(props && typeof props === "object" && Object.keys(props).join() === PREVIEW_GATE_PROP,
+        `previewSettings cannot be written (rawObjects) except as one entry holding only `
+        + `${PREVIEW_GATE_PROP}, the per-row invert gate. The rest of previewSettings is `
+        + `preview-feature activation state the visual manages itself. Remove it from the spec.`);
+      assertEmittable(group, PREVIEW_GATE_PROP, "rawObjects", props[PREVIEW_GATE_PROP]);
+    } else {
+      assertEmittable(group, "*", "rawObjects");
+    }
     need(!objects[group],
       `rawObjects.${group} collides with a group already built from properties or an encoder. `
       + `Write the group once, one way.`);
     objects[group] = entries;
+  }
+
+  if (objects.previewSettings) {
+    // Only the per-row invert gate can have got here (assertEmittable admits nothing else).
+    warnings.push("previewSettings.migrationsLog switches on the calculation-correction preview "
+      + "feature for this visual, which per-row invert (categoriesMetadata."
+      + "invertCalculationCategoriesValues) needs. Say so when handing the report over.");
   }
 
   checkTableCalculations(objects, visualType, spec.bindings, warnings);

@@ -14,6 +14,12 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- `write_visual` writes the per-row invert the skill teaches on Tables and Tables+. The
+  `previewSettings.migrationsLog` gate that per-row invert needs is admitted when its value is exactly
+  `{"calculationCorrectionFeature":{"isMigrationCompleted":true}}`, through `properties` or `rawObjects`,
+  and the call warns that it switches on a preview feature. The rest of `previewSettings` is still refused.
+  Unknown object and property names are not checked yet, because no per-visual declared-object data is
+  shipped to check them against.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

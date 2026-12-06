@@ -160,6 +160,76 @@ check("every never-emit group is actively refused, not quietly dropped", () => {
   }
 });
 
+// --- per-row invert: the one previewSettings entry that is authored ------------------------------
+// The skill teaches per-row invert on a Table as two objects: the invert blob and a
+// previewSettings.migrationsLog gate. The example is read from the skill itself, so the writer
+// and the text it follows cannot drift apart.
+const taughtPerRowInvert = () => {
+  const md = fs.readFileSync(path.join(__dirname, "..", "skills", "report-authoring", "references",
+    "visuals.md"), "utf8");
+  const at0 = md.indexOf('"categoriesMetadata": [{ "properties": {');
+  assert.ok(at0 > 0, "the per-row invert example is no longer in visuals.md");
+  const body = md.slice(at0, md.indexOf("```", at0));
+  // Two bare keys of a JSON object; the skill writes the values as the quoted literal strings.
+  return JSON.parse(`{${body}}`);
+};
+const GATE = '{"calculationCorrectionFeature":{"isMigrationCompleted":true}}';
+
+check("per-row invert from the skill is writable through properties, gate included", () => {
+  const taught = taughtPerRowInvert();
+  const invert = taught.categoriesMetadata[0].properties.invertCalculationCategoriesValues;
+  const gate = taught.previewSettings[0].properties.migrationsLog;
+  assert.strictEqual(gate, `'${GATE}'`);
+  const r = w.writeVisual({ ...MIN, properties: {
+    "categoriesMetadata.invertCalculationCategoriesValues": invert.slice(1, -1),
+    "previewSettings.migrationsLog": gate.slice(1, -1) } });
+  const f = JSON.parse(r.content);
+  assert.strictEqual(at(f, "categoriesMetadata.invertCalculationCategoriesValues").expr.Literal.Value, invert);
+  assert.strictEqual(at(f, "previewSettings.migrationsLog").expr.Literal.Value, gate);
+  assert.deepStrictEqual(Object.keys(f.visual.objects.previewSettings[0].properties), ["migrationsLog"]);
+  assert.ok(r.warnings.some((x) => /preview feature/.test(x)), "writing the gate was not announced");
+});
+
+check("per-row invert from the skill is writable through rawObjects, gate included", () => {
+  const taught = taughtPerRowInvert();
+  const lit = (v) => ({ expr: { Literal: { Value: v } } });
+  const rawObjects = {
+    categoriesMetadata: [{ properties: { invertCalculationCategoriesValues:
+      lit(taught.categoriesMetadata[0].properties.invertCalculationCategoriesValues) } }],
+    previewSettings: [{ properties: { migrationsLog: lit(taught.previewSettings[0].properties.migrationsLog) } }],
+  };
+  const f = emit({ rawObjects });
+  assert.deepStrictEqual(f.visual.objects.categoriesMetadata, rawObjects.categoriesMetadata);
+  assert.deepStrictEqual(f.visual.objects.previewSettings, rawObjects.previewSettings);
+});
+
+check("without the gate nothing announces a preview feature", () => {
+  const r = w.writeVisual({ ...MIN, properties: { "chartSettings.invert": true } });
+  assert.ok(!r.warnings.some((x) => /preview feature/.test(x)));
+});
+
+check("the rest of previewSettings stays refused, on both routes", () => {
+  refuses(w.writeVisual, { ...MIN, properties: { "previewSettings.someFeature": true } }, "previewSettings");
+  // the gate name with any value other than the exact gate, including one that adds a version
+  for (const v of ["{}", '{"calculationCorrectionFeature":{"isMigrationCompleted":false}}',
+    '{"calculationCorrectionFeature":{"isMigrationCompleted":true,"visualVersion":"8.3.0.16"}}',
+    '{"otherFeature":{"isMigrationCompleted":true}}', "not json"]) {
+    refuses(w.writeVisual, { ...MIN, properties: { "previewSettings.migrationsLog": v } }, "previewSettings");
+  }
+  refuses(w.writeVisual, { ...MIN, properties: { "previewSettings.migrationsLog": true } }, "previewSettings");
+  const lit = (v) => ({ expr: { Literal: { Value: v } } });
+  refuses(w.writeVisual, { ...MIN, rawObjects: { previewSettings: [{ properties: { someFeature: lit("true") } }] } },
+    "previewSettings");
+  refuses(w.writeVisual, { ...MIN, rawObjects: { previewSettings: [{ properties: {
+    migrationsLog: lit(`'${GATE}'`), someFeature: lit("true") } }] } }, "previewSettings");
+  refuses(w.writeVisual, { ...MIN, rawObjects: { previewSettings: [{ properties: {
+    migrationsLog: lit("'{}'") } }] } }, "previewSettings");
+  refuses(w.writeVisual, { ...MIN, rawObjects: { previewSettings: [{ selector: {}, properties: {
+    migrationsLog: lit(`'${GATE}'`) } }] } }, "previewSettings");
+  // the other bookkeeping groups are unaffected
+  refuses(w.writeVisual, { ...MIN, properties: { "version.anything": true } }, "version");
+});
+
 // --- licence information ------------------------------------------------------------------------
 // Zebra BI visuals store licence information in each visual's objects and in Desktop's local
 // storage. That is normal and is left in place. The values below are placeholders, not a key.

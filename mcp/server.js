@@ -666,7 +666,10 @@ const PROPERTY_MAP_DESC =
   + "all, such as a textbox's general.paragraphs. Only the groups "
   + "you name are written — no group is present in 90% of real files, so there is no default "
   + "layer. version, visualCreatedVersion, migrationLog and previewSettings are REFUSED here: "
-  + "the visual writes them about itself. (For Charts+ the writer itself adds visualCreatedVersion "
+  + "the visual writes them about itself. The one exception is the per-row invert gate, "
+  + "previewSettings.migrationsLog with exactly {\"calculationCorrectionFeature\":"
+  + "{\"isMigrationCompleted\":true}}, which switches on a preview feature and is warned about. "
+  + "(For Charts+ the writer itself adds visualCreatedVersion "
   + "when a licence key is written; see installedVersion.) A licenseSettings.licenseKey on Tables+ "
   + "or Charts+ is written with a fresh licenseSettings.appliedTimestamp unless you give one: the "
   + "visual keeps whichever stored key has the larger timestamp, so a key without one loses to an "
@@ -726,7 +729,8 @@ const VISUAL_SPEC_SCHEMA = {
     rawObjects: { type: "object", description: "Whole object groups passed through verbatim, as "
       + "objectGroup to the raw entry array. For a group this writer has no model for: more than "
       + "one entry, a `selector` beside the properties, or a shape a future schema introduces. "
-      + "Still refused for the visual's own bookkeeping groups (version, migrationLog and so on)." },
+      + "Still refused for the visual's own bookkeeping groups (version, migrationLog and so on), "
+      + "except the per-row invert gate in previewSettings." },
     existingVisualPath: { type: "string", description: "Absolute path of the visual.json this "
       + "call replaces. Pass it whenever you rewrite an existing visual: the writer reads that file "
       + "and carries its licenseSettings and license groups through unchanged (a group your spec "
