@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 import story as S  # noqa: E402
-from hostcaps import BROAD, WINDOWS, assert_owner_and_admin_only, dacl, requires_posix_modes  # noqa: E402
+from hostcaps import BROAD, WINDOWS, assert_owner_and_admin_only, dacl  # noqa: E402
 
 
 def grant_users(path):
@@ -29,7 +29,7 @@ class PrivateDir(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    @requires_posix_modes
+    @unittest.skipIf(WINDOWS, "Windows keeps no owner/group/other mode bits; its folder list is tested below")
     def test_a_new_folder_is_for_the_user_alone(self):
         path = os.path.join(self.tmp, "data")
         S.private_dir(path)

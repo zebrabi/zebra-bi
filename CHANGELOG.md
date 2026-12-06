@@ -216,6 +216,13 @@ though they shipped would misrepresent what anyone could have installed.
   browser's whole process tree is now stopped with `taskkill` and a browser too slow to answer while
   starting counts as a failed start. `profile.py` and the Office file check closed no file handle, which
   kept a workbook locked until the process ended.
+- Changed on Windows: the folder that holds `auth.json`, `sign-in.json`, `refusal.json` and the report
+  builder's key (`$CLAUDE_PLUGIN_DATA`, else `~/.cache/zebra-bi`) is made private, as the README says of
+  those files. Windows ignores the mode that makes them `0600` elsewhere, so a data folder made by the host
+  kept the access list it inherited from its parent, which can name Users or more; Pythons before the fix
+  for CVE-2024-4030 also left a folder they made that way. The scripts now give the folder a protected
+  access list of SYSTEM, Administrators and the file's owner, passed down to the files already in it. The
+  token stays readable by administrators and the system, as a `0600` file is by root.
 
 ## 0.3.2 — 2026-11-04
 
