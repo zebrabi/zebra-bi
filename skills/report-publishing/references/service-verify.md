@@ -1,4 +1,4 @@
-<!-- Summary: Author and verify a report entirely in the Power BI service with no Desktop, from macOS or any OS: publish over REST, refresh, check numbers with executeQueries, check the render in a signed-in headless browser, and what that does and does not prove. -->
+<!-- Summary: Author and verify a report entirely in the Power BI service with no Desktop, from macOS or any OS: publish over REST, refresh, check numbers with executeQueries, check the render and read the drawn values in a signed-in headless browser, change an item already published, the Fabric CLI on a managed Windows machine, and what that does and does not prove. -->
 # Verifying in the Power BI service, with no Desktop
 
 Read this when Power BI Desktop is not available (macOS, Linux, a Windows machine without it) or
@@ -63,6 +63,61 @@ your own judgement, and delete what you created only when the user says so.
    browser. Set the window height to the page height: a page shorter than the window is centred,
    which reads as a blank band in the screenshot. Wait until the visuals have drawn (allow about
    half a minute on a first load), take one screenshot per page, and read each one.
+8. **Read the drawn numbers, not only the picture.** A screenshot shows that something drew; the
+   page says what. A Zebra BI visual draws inside its own frame, a separate document within the
+   report page, so a query on the outer page does not reach it: in a headless browser attached over
+   its debugging protocol, read that frame's own document, where the values are as drawn, row by row
+   and column by column. Read them and compare each with the same cell from an
+   `executeQueries` result for the visual's bindings (the measures grouped by the category), after
+   applying the visual's display unit and decimals: with no display unit and one decimal, a drawn
+   `95.0` matches a query result of `95`. Open each page at
+   `https://app.powerbi.com/reportEmbed?reportId=<id>&autoAuth=true&ctid=<tenant id>&pageName=<page>&filterPaneEnabled=false&navContentPaneEnabled=false`
+   in the signed-in profile. The same read also shows
+   what a glance misses, such as which columns drew and which cells are empty. The frame's element
+   structure belongs to the visual, so the reader is written for one visual type and does not carry
+   over to another; it is confirmed on Tables+ only. On a Free render it does not cover polarity
+   colours, titles, units and totals. To tell a Free render apart in the frame's text, look for the footer (*"Free"*
+   with *"Enter license key"*): *"Feature Limit Reached"* is also present as hidden template text
+   when the visual has drawn in full.
+
+## Changing something already published
+
+Both changes below use `updateDefinition` on the existing item, with the same `definition` shape as
+step 3.
+
+- **A model with calculated tables.** When an existing model's tables are `DATATABLE` calculated
+  tables, the update itself may recalculate the changed and the new tables, so `executeQueries`
+  returns the new rows while the refresh call is throttled (HTTP 429). So a refresh that returns
+  429 after an update is not by itself a failed publish: query the data and judge by that. An
+  existing model updated this way may answer a query before any refresh, where a model just
+  created does not. A model published
+  new needs its refresh (section 3 of the skill), so refresh a new model rather than rely on this.
+  Refresh an updated one too whenever the call is accepted, and prove the data with
+  `executeQueries` either way.
+- **The comment workbook link on a report.** Add the storage link to a published report as a
+  report-only update: `getDefinition` on the report, add the literal `encode_storage_config`
+  returns to the one visual's `visual.json`, then `updateDefinition` with every part except
+  `.platform`. No model update, refresh or Desktop is needed, and the visual then resolves the
+  workbook in the service. This is not confirmed on every report, and a comment save by a viewer
+  against a link written this way is not confirmed either. Check the result as a user who has not saved a
+  personal view of that page; whether a saved view hides a link added later is not settled.
+
+## The Fabric CLI on a managed Windows machine
+
+Where the Azure CLI cannot be installed, the Fabric CLI stands in for it (the skill's "If the Azure CLI is missing").
+Three things can block it on a managed laptop:
+
+- **A blocked executable.** Endpoint protection can refuse the `fab` program in the user `Scripts`
+  folder (*"Access is denied"*) while the package itself is intact. Run it through the Python the
+  package was installed into instead:
+  `python -c "from fabric_cli.main import main; main()" <the same arguments>`.
+- **A byte-order mark in a request body.** PowerShell 5.1 `Out-File -Encoding utf8` starts the file
+  with a UTF-8 BOM, and the REST API answers `InvalidJson` ("Expecting value: line 1 column 1").
+  Write request bodies as UTF-8 without a BOM, or strip a leading U+FEFF before sending; this
+  applies to any tool that writes the body, not to PowerShell alone.
+- **Sign-in.** `fab auth login` opens an arrow-key menu that an agent with no input stream cannot
+  drive. Ask the person to run it once in their own terminal; later calls reuse the cached sign-in.
+  Where the Azure CLI is available, `az account get-access-token` needs no menu.
 
 ## What to look for in the render
 
@@ -80,7 +135,8 @@ your own judgement, and delete what you created only when the user says so.
 ## What you may claim
 
 Say: *verified in the Power BI service: N pages rendered headless, M measures matched the source by
-DAX*. Do not say the project opens in Desktop.
+DAX*. Add *K drawn values matched the query result* only when step 8 was run. Do not say the project
+opens in Desktop.
 
 Not verified by this route, so say so in the hand-over:
 
