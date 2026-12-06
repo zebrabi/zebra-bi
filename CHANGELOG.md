@@ -14,6 +14,12 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- The publishing skill names Microsoft's report skill by its current name, `powerbi-report-cli`.
+  Microsoft merged its report skills into it and removed `powerbi-report-management`, so an agent
+  sent to the old name found nothing.
+- The Power BI semantic model adapter of `data-source` now sets `maxRows` on Fabric IQ's
+  `ExecuteQuery`, whose default is 250 rows, and compares the rows returned with a `COUNTROWS` of the
+  same query, so a cut-off result is never charted.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
