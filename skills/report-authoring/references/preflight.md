@@ -63,13 +63,12 @@ if ($rep) {
     #    A mangled title still renders and still looks like a title.
     #    MATCH ON BYTES, NOT LITERALS: 0xC3 0x83 is the double-encoding signature. Pasting the
     #    mojibake characters into a .ps1 breaks the PowerShell parser - learned the hard way.
-    $hi = 0; $mojibake = $false
-    for ($i = 0; $i -lt $bytes.Length; $i++) {
-      if ($bytes[$i] -gt 127) { $hi++ }
-      if ($i -lt $bytes.Length - 1 -and $bytes[$i] -eq 0xC3 -and $bytes[$i+1] -eq 0x83) { $mojibake = $true }
+    #    Other non-ASCII (a middle dot, a Delta) is valid UTF-8 without a BOM and is not an issue.
+    $mojibake = $false
+    for ($i = 0; $i -lt $bytes.Length - 1; $i++) {
+      if ($bytes[$i] -eq 0xC3 -and $bytes[$i+1] -eq 0x83) { $mojibake = $true; break }
     }
-    if     ($mojibake) { $issues += "MOJIBAKE (double-encoded): $($f.FullName)" }
-    elseif ($hi -gt 0) { $issues += "NON-ASCII ($hi bytes) - keep PBIR titles ASCII: $($f.FullName)" }
+    if ($mojibake) { $issues += "MOJIBAKE (double-encoded): $($f.FullName)" }
 
     # 3. Parses at all
     $text = [System.Text.Encoding]::UTF8.GetString($bytes)
@@ -188,9 +187,11 @@ if ($sm) {
         # renders "Something's wrong with one or more fields", so nothing connects the two.
         if ($tbl -eq 'Goal') { $issues += "RESERVED NAME: $($f.Name) - 'Goal' loads without complaint and then breaks every visual bound to it; rename it (Goals, Target)" } }
       # A multi-line expression must not start on the `=` line: the `=` is bare and the body is
-      # indented under it. Two forms continue below -- unbalanced parens, and VAR (which needs a
-      # RETURN, so it always does). Parens are counted outside string literals so a caption cannot
-      # open a phantom continuation, and ``` is skipped because that IS the legal multi-line form.
+      # indented under it. Two forms continue below -- unbalanced parens, and a VAR with no RETURN
+      # and body on the same line. A complete one-line `VAR ... RETURN ...` opens and is not flagged.
+      # Strings, [bracketed] and 'quoted' names and comments are skipped, so a caption cannot open a
+      # phantom paren and [Return on Equity] is not the RETURN keyword. ``` is skipped because that
+      # IS the legal multi-line form.
       if ($t -match "^measure\s+(?:'([^']+)'|([^\s=]+))\s*=\s*(\S.*)$") {
         $mn = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
         $expr = $Matches[3].Trim()
@@ -199,12 +200,19 @@ if ($sm) {
           if ($nx.Trim() -ne '') {
             $nxInd = (($nx -replace "`t", '    ') -replace '\S[\s\S]*$', '').Length
             if ($nxInd -gt $ind) {
-              $depth = 0; $q = $false
-              foreach ($c in $expr.ToCharArray()) {
-                if ($c -eq '"') { $q = -not $q }
-                elseif (-not $q) { if ($c -eq '(') { $depth++ } elseif ($c -eq ')') { $depth-- } } }
-              if ($depth -gt 0 -or $expr -match '^VAR\s') {
-                $issues += "MULTILINE MEASURE: $($f.Name):$($i+1) - measure '$mn' starts DAX on the '=' line and continues below. The '=' must be bare, body indented deeper. Fails with 'Unexpected line type: Other!'" } } } } }
+              $depth = 0; $q = $false; $code = ''
+              for ($k = 0; $k -lt $expr.Length; $k++) {
+                $c = $expr[$k]; $nc = if ($k + 1 -lt $expr.Length) { $expr[$k + 1] } else { [char]0 }
+                if ($c -eq '"') { $q = -not $q; continue }
+                if ($q) { continue }
+                if (($c -eq '-' -or $c -eq '/') -and $nc -eq $c) { break }
+                if ($c -eq '[') { $e = $expr.IndexOf(']', $k + 1); if ($e -lt 0) { break }; $k = $e; continue }
+                if ($c -eq "'") { $e = $expr.IndexOf("'", $k + 1); if ($e -lt 0) { break }; $k = $e; continue }
+                if ($c -eq '/' -and $nc -eq '*') { $e = $expr.IndexOf('*/', $k + 2); if ($e -lt 0) { break }; $k = $e + 1; continue }
+                $code += $c
+                if ($c -eq '(') { $depth++ } elseif ($c -eq ')') { $depth-- } }
+              if ($depth -gt 0 -or ($expr -match '^VAR\s' -and $code -notmatch '\bRETURN[ \t]+\S')) {
+                $issues += "MULTILINE MEASURE: $($f.Name):$($i+1) - measure '$mn' starts DAX on the '=' line and continues below. The '=' must be bare, body indented deeper; otherwise the model loads with zero tables and Desktop opens an empty report called Untitled" } } } } }
 
       if ($t -match "^measure\s+'?([^'=]+?)'?\s*=") { $measures["$tbl|$($Matches[1].Trim())"] = 1 }
       if ($t -match "^column\s+'?([^'\r\n]+?)'?\s*$") { $columns["$tbl|$($Matches[1].Trim())"] = 1 }

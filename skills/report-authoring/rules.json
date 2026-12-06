@@ -594,6 +594,14 @@
       "held": true
     },
     {
+      "id": "calendar-bound-reads-a-power-query-table",
+      "severity": "wont-open",
+      "check": "calendar-bounds-must-not-read-an-unrefreshed-power-query-table",
+      "message": "A calculated calendar must not take a bound straight from `MIN`, `MAX`, `FIRSTDATE` or `LASTDATE` over a\ntable loaded by Power Query. That table holds no rows until it is refreshed, so the bound is blank and\nCALENDAR fails with *\"The start and end date in calendar function cannot be Blank value.\"* The\ncalculated table takes the whole model with it, and Desktop opens an empty Untitled report with no\ndialog. Give each bound a fallback date, `IF ( ISBLANK ( MaxD ), DATE ( <y>, <m>, <d> ), MaxD )`, or\nwrite fixed dates.",
+      "source": "validator",
+      "held": true
+    },
+    {
       "id": "tmdl-column-name-property-not-a-plain-name",
       "severity": "wont-open",
       "check": "tmdl-column-name-property-must-be-a-plain-name",
@@ -630,6 +638,86 @@
       "severity": "blank",
       "check": "slicer-selection-is-not-a-value-of-its-column",
       "message": "A slicer's saved selection must name a value its column holds, written as the model produces it. A\ncolumn the model defines with `FORMAT ( [Date], \"mmm\" )` holds `Sep`, not `September`, so a slicer\nthat selects `September` matches no row: the page is filtered to nothing, its visuals draw empty, and\nthe slicer still shows the value as selected. Select `Sep` for `mmm`, `September` for `mmmm`, `Mon`\nfor `ddd` and `Monday` for `dddd`, or change the model column to the format the selection uses.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "visual-field-not-in-model",
+      "severity": "blank",
+      "check": "visual-field-must-exist-in-the-model",
+      "message": "Every field a visual binds must exist in the model under that table and name. A projection that names a\ntable, column, measure or hierarchy level the model does not declare opens, and the visual shows\n\"Something's wrong with one or more fields\" in place of its content. Add the measure or column to the\nmodel, or bind the name the model has.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "filter-field-not-in-model",
+      "severity": "looks-fine",
+      "check": "filter-field-must-exist-in-the-model",
+      "message": "Every field a report, page or visual filter names must exist in the model under that table and name.\nA filter left on a renamed table or column no longer resolves: the report still opens, and the filter\nno longer applies to the field it was written for. A filter reaches its table through its query's `From`\nalias (`{\"Name\": \"c\", \"Entity\": \"Sales\"}`, then `{\"SourceRef\": {\"Source\": \"c\"}}`), so set that `Entity`\nand the filter's `field` to the model's table and field names, or remove the filter.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "active-page-not-found",
+      "severity": "wont-open",
+      "check": "active-page-must-exist",
+      "message": "`activePageName` in `pages.json` must name a page that has a folder under `definition/pages/`. Otherwise\nDesktop stops on \"Your report has issues that could not be resolved ... ActivePageName not found\".\nSet it to the first page in `pageOrder`; when you delete a page, update both.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "tmdl-query-group-not-declared",
+      "severity": "wont-open",
+      "check": "tmdl-query-group-must-be-declared",
+      "message": "A `queryGroup: X` on an expression or partition needs a `queryGroup X` declared in `model.tmdl`.\nWithout it Desktop refuses the model: \"Property QueryGroup of object ... refers to an object which\ncannot be found\". Declare each group, or remove the `queryGroup:` line.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "platform-logical-id-not-a-guid",
+      "severity": "wont-open",
+      "check": "platform-logical-id-must-be-a-guid",
+      "message": "`config.logicalId` in a `.platform` file must be a GUID: 32 hexadecimal digits, usually hyphenated\n8-4-4-4-12. Any other character refuses the project with \"Error converting value ... to type\n'System.Guid'. Path 'config.logicalId'\". Generate a new GUID, or delete the `.platform` file and let\nDesktop write one.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "zebra-visual-type-near-miss",
+      "severity": "blank",
+      "check": "zebra-visual-type-must-not-be-a-near-miss",
+      "message": "This `visualType` is one or two characters away from a Zebra BI visual type. A type that resolves to\nno visual draws an empty area with no error, and registering the same string in `publicCustomVisuals`\ndoes not help. Copy the exact type from the visuals reference.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "literal-value-not-a-string",
+      "severity": "blank",
+      "check": "literal-value-must-be-a-string",
+      "message": "A property's `{\"expr\":{\"Literal\":{\"Value\": ...}}}` holds a string. An encoder's `literal` is already that\nwhole object: put it where the property value goes and do not wrap it again. Wrapped twice, `Value`\nbecomes an object, the visual reads the property as unset, and a comment layer shows \"No comments\nmatch this view\".",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "time-comparison-has-no-period",
+      "severity": "looks-fine",
+      "check": "time-comparison-needs-a-period",
+      "message": "This visual compares a plain sum in `Values` with a time-intelligence `PreviousYear`, and nothing sets a\nperiod: no time field on the visual, no time filter, no period slicer on the page. `Values` then sums\nevery period in the model while the prior-year measure shifts that whole window back one year, so the\nvariance compares two different spans. Add a period slicer or filter, or put the period on the\ncategory axis.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "tables-plus-colour-is-a-plain-string",
+      "severity": "blank",
+      "check": "tables-plus-colour-must-be-a-solid-object",
+      "message": "A colour property on Tables+ is the solid-colour object, not a string. Written as `\"#0000ff\"` the visual\ndraws nothing: a white area with no title and no rows, and no error. Write\n`{\"solid\":{\"color\":{\"expr\":{\"Literal\":{\"Value\":\"'#0000ff'\"}}}}}`, or pass `{__solid: \"#0000ff\"}` through\n`write_visual`.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "colour-is-a-plain-string",
+      "severity": "looks-fine",
+      "check": "colour-must-be-a-solid-object",
+      "message": "A colour property on a Zebra BI visual is the solid-colour object, not a string. Written as `\"#0000ff\"`\nit is not the documented form, and the visual may ignore it or draw nothing. Write\n`{\"solid\":{\"color\":{\"expr\":{\"Literal\":{\"Value\":\"'#0000ff'\"}}}}}`, or pass `{__solid: \"#0000ff\"}` through\n`write_visual`.",
       "source": "validator",
       "held": true
     }

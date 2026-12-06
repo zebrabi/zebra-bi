@@ -93,7 +93,7 @@ function walk(dir, out = []) {
 function resolveProject(projectPath) {
   const p = {
     files: new Map(), checked: [], problems: [], allFiles: [], visuals: [], pages: [],
-    pbipFiles: [], pbirFiles: [], pbismFiles: [], declaredPages: [], notCheckedExtra: [],
+    pbipFiles: [], pbirFiles: [], pbismFiles: [], platformFiles: [], declaredPages: [], notCheckedExtra: [],
   };
   if (!projectPath || !fs.existsSync(projectPath)) {
     return { ...p, fatal: `No such directory: ${projectPath}` };
@@ -216,6 +216,13 @@ function resolveProject(projectPath) {
       ...readJson(abs, `${d.name}/definition.pbism`),
       hasTmdl: fs.existsSync(path.join(projectPath, d.name, "definition")),
     });
+  }
+
+  // `.platform`, one per item folder (the first .Report and every .SemanticModel). Read for one fact:
+  // `config.logicalId`, which Desktop parses as a GUID. Absent is normal and not judged.
+  for (const d of [...reportDirs.slice(0, 1), ...modelDirs]) {
+    const abs = path.join(projectPath, d.name, ".platform");
+    if (fs.existsSync(abs) && fs.lstatSync(abs).isFile()) p.platformFiles.push(readJson(abs, `${d.name}/.platform`));
   }
 
   p.model = tmdl.readModel(projectPath);
