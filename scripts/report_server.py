@@ -37,7 +37,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 # JSON-RPC over stdio is UTF-8, one message per line. Windows would use the code page and write CRLF.
 sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-sys.stdin.reconfigure(encoding="utf-8")
+sys.stdin.reconfigure(encoding="utf-8", errors="replace")  # a bad byte reaches the parse-error reply, not the end of the server
 OUT = sys.stdout
 sys.stdout = sys.stderr  # story.py prints progress; it must never reach the JSON-RPC stream
 
@@ -66,7 +66,7 @@ def app_key():
                     with contextlib.suppress(FileExistsError):
                         os.link(tmp, path)  # only if no other process made one meanwhile
                 else:
-                    os.replace(tmp, path)  # a broken one
+                    S.replace_file(tmp, path)  # a broken one
             finally:
                 if os.path.exists(tmp):
                     os.remove(tmp)

@@ -2,7 +2,7 @@
 
 Imported by the tests that plant symbolic links or named pipes, or that check POSIX file modes. Windows cannot
 create a symbolic link without a privilege that an ordinary account lacks unless Developer Mode is on (the
-GitHub Windows runner can), has no named pipe in the file system, and keeps no owner/group/other mode bits.
+GitHub Windows runner can), has no named pipe in the file system, and keeps no owner/group/other mode bits (`private_mode` below).
 """
 import os, subprocess, unittest
 
@@ -22,7 +22,6 @@ def _poppler():
 # `pdftotext -layout` orders the lines of a page by its own rules; the tests that compare line numbers hold for
 # poppler's, not for Xpdf's (the Windows build in common use), which puts two charts of one row on different lines.
 requires_poppler = unittest.skipUnless(_poppler(), "needs poppler's pdftotext: Xpdf's -layout orders a page's lines differently")
-requires_posix_modes = unittest.skipIf(WINDOWS, "Windows keeps no owner/group/other mode bits; a directory cannot be made read-only with chmod")
 
 
 def symlink(target, link, **kw):

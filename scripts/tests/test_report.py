@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 
 import report as R  # noqa: E402
-from hostcaps import private_mode, requires_fifo, requires_poppler, requires_posix_modes, symlink  # noqa: E402
+from hostcaps import private_mode, requires_fifo, requires_poppler, symlink  # noqa: E402
 
 R._legacy_checked = True  # a test never moves the real ~/Documents reports
 import story as S  # noqa: E402
@@ -951,11 +951,14 @@ class Server(unittest.TestCase):
             finally:
                 fresh.close()
 
-    @requires_posix_modes
     def test_without_a_key_the_chat_tools_still_work(self):
         data = os.path.join(self.tmp, "data")
-        os.makedirs(data, exist_ok=True)
-        os.chmod(data, 0o500)  # the key cannot be written
+        if os.name == "nt":  # chmod makes no folder read-only there: a file where the folder belongs stops the key too
+            with open(data, "w") as f:
+                f.write("not a folder")
+        else:
+            os.makedirs(data, exist_ok=True)
+            os.chmod(data, 0o500)  # the key cannot be written
         try:
             locked = Proc(self.tmp)
             try:
@@ -966,7 +969,8 @@ class Server(unittest.TestCase):
             finally:
                 locked.close()
         finally:
-            os.chmod(data, 0o700)
+            if os.name != "nt":
+                os.chmod(data, 0o700)
 
     def test_save_pptx_refuses_while_numbers_are_flagged(self):
         slug, _ = self.drafted()

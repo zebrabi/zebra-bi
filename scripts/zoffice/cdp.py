@@ -147,7 +147,10 @@ class Chrome:
     def _exact(self, n):
         buf = bytearray()
         while len(buf) < n:
-            chunk = self.sock.recv(min(1 << 20, n - len(buf)))
+            try:
+                chunk = self.sock.recv(min(1 << 20, n - len(buf)))
+            except TimeoutError:
+                raise RuntimeError("DevTools did not answer within %d s" % self.timeout) from None
             if not chunk:
                 raise RuntimeError("DevTools closed the connection")
             buf += chunk
@@ -223,7 +226,8 @@ class Chrome:
             if POSIX:
                 os.killpg(self.proc.pid, signal.SIGTERM)
             else:  # the browser and every helper it started; terminate() would leave the helpers holding the profile
-                subprocess.run(["taskkill", "/PID", str(self.proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
+                taskkill = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "taskkill.exe")  # not found by name
+                subprocess.run([taskkill, "/PID", str(self.proc.pid), "/T", "/F"], stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, creationflags=0x08000000, timeout=10)  # CREATE_NO_WINDOW
             self.proc.wait(timeout=5)
         except Exception:

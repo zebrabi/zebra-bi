@@ -38,7 +38,7 @@ When the server cannot be used, a build stops with one line and writes no
 file: "Zebra BI is unavailable (<reason>)" or "Zebra BI needs sign-in
 (<endpoint>)". A build whose visuals are all cached needs no server.
 """
-import base64, contextlib, datetime as dt, hashlib, html, http.client, http.server, json, os, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, datetime as dt, errno, hashlib, html, http.client, http.server, json, os, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 try:
     import fcntl
@@ -555,7 +555,9 @@ def lock_file(fd, wait=30):
             try:
                 msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
                 return
-            except OSError:
+            except OSError as e:
+                if e.errno not in (errno.EACCES, errno.EDEADLK):  # held by another process: anything else is a real error
+                    raise
                 if time.time() > deadline:
                     raise TimeoutError("another process has held the lock for %d seconds" % wait)
                 time.sleep(0.02)
@@ -655,7 +657,10 @@ def sign_in_lock():
     os.makedirs(os.path.dirname(AUTH), mode=0o700, exist_ok=True)
     fd = os.open(os.path.join(os.path.dirname(AUTH), "sign-in.lock"), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600)
     try:
-        lock_file(fd)
+        try:
+            lock_file(fd)
+        except TimeoutError:
+            raise Failed("Another Zebra BI sign-in has held its lock for 30 seconds. Try again in a moment.") from None
         try:
             yield
         finally:

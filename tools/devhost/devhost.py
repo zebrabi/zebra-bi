@@ -32,7 +32,8 @@ if os.path.exists(os.path.join(DATA, "auth.json")):
 SERVER, PORT = sys.argv[1], int(sys.argv[2])
 STASH = os.path.join(os.path.dirname(os.path.abspath(REPORTS)), "devhost-stash")
 ORIGINS = ("http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT)
-proc = subprocess.Popen([sys.executable, "-I", SERVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+proc = subprocess.Popen([sys.executable, "-I", SERVER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+                        encoding="utf-8")
 lock = threading.Lock()
 n = [0]
 OUT = {"signed_in": False, "state": "idle", "url": None, "refusal": None}
