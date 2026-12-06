@@ -44,10 +44,10 @@ Windows only. Look for the exe or the Store build:
 %ProgramFiles%\Microsoft Power BI Desktop\bin\PBIDesktop.exe
 ```
 
-Absent means no local render, screenshot or bridge. Authoring still works, and the service can
-render instead: report-publishing's `references/service-verify.md` covers that route and what it
-cannot prove. Point at AppSource or the Microsoft Store. On macOS or Linux Desktop cannot run:
-report a capability, name the service route.
+Absent means no local render, screenshot or bridge. Authoring still works; the service can render:
+report-publishing's `references/service-verify.md` covers that route and what it cannot prove.
+Point at AppSource or the Microsoft Store. On macOS or Linux, report a capability and name the
+service route.
 
 **Both builds present (give each version) is a warning**: the build older than the model's
 `compatibilityLevel` opens it as a blank white window (no title, no `msmdsrv`, no dialog) that
@@ -191,6 +191,7 @@ One line per check, failures with the fix, then the tier and which product is ru
 
 ```
 Power BI Desktop        pass
+.pbip project shape     pass    Sales.pbip, open in Desktop
 Zebra visuals           pass    AppSource GUIDs
 Licence                 trial   see references/licence-and-trial.md
 Scenario measures       FAIL    no AC/PL/PY measures — variance will be empty. Fix: 3 lines of DAX.
@@ -199,7 +200,7 @@ Node.js and git         pass    node v22.22.3, git on PATH
 Zebra validator         pass    79 rules
 Desktop Bridge          pass    answered in 0.2s
 
-Tier 2. Validator running. Fix the model faults.
+Tier 2. Validator running.
 ```
 
 Keep a short record for support: checks passed and failed, plugin version, tier, whether the
