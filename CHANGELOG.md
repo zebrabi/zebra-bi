@@ -14,6 +14,10 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- The licence reference of the setup skill now says what a Free render cannot prove: Tables+ did
+  not apply `chartSettings.invert` until licensed, and a Free Tables+ with three scenario
+  measures and a `Filters` measure shows "Feature Limit Reached" instead of the table. A Free render
+  is evidence about numbers and layout only.
 - `dax-var-named-after-a-function` now also catches a variable named `id` or `rows`, in any case.
   Neither is a function name, and the engine refuses both: a measure using one publishes, then every
   query that touches it fails with *"Failed to resolve name 'SYNTAXERROR'"*. Names that only contain

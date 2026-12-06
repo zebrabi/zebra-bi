@@ -9,6 +9,21 @@ expired key, they do not apply titles, display units, font sizes, totals or hidd
 settings change will not show on the next render. Licence or paywall text on a render ends the
 formatting loop until the licence is fixed.
 
+Two more differences change what a Free render can prove:
+
+- **In Free renders of Tables+, `chartSettings.invert` was not applied.** On a lower-is-better
+  measure a rise drew green and a fall red. Once licensed, the same file drew them the right way
+  round. Confirm polarity only on a licensed render.
+- **Free Tables+ caps the number of measures.** A Tables+ with `Values`, `PreviousYear` and `Plan`
+  bound, plus one measure in `Filters` for a title token, drew *"Feature Limit Reached. Unlock more
+  measures by upgrading your plan, or reduce the number of measures in use."* in place of the table.
+  Two measures and nothing in `Filters` rendered. Where the cap falls between those two shapes is
+  not isolated, so on a Free render keep to two measures and nothing in `Filters`.
+
+So a Free render is evidence about the numbers and where each visual sits, and nothing more. Check
+the numbers against a DAX query on the model, never against another visual. Report polarity,
+titles, units, totals and hidden columns as not verified until a licensed render shows them.
+
 ## Offer the trial
 
 The link, with its parameters kept — they are how the team sees that a trial came from an agent:
