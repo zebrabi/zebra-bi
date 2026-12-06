@@ -915,8 +915,26 @@ def brand_tokens(brand, story=None):
     return {"BRAND_CSS": css, "FONT_LINK": link, "KICKER": html.escape(kicker(story, brand)), "LOGO": tag, "LANG": lang}
 
 
-def assemble(story, results, meta, renderer_path, brand):
-    """The story page as one HTML string, renderer and chart results embedded."""
+# The renderer draws its settings button (a cog) in a toolbar above the chart. A picture or a printed page
+# cannot open it, so it is hidden there. visibility, not display, keeps the toolbar's height, so the chart
+# sits where it sits on screen and the reported height still matches the drawing.
+STATIC_STYLE = ('<style data-zebra-static>.mcp-visual>.toolbar,button[aria-label="Visual settings"]'
+                '{visibility:hidden!important}</style>')
+
+
+def static_renderer(renderer_html):
+    """The renderer page with its on-screen controls hidden, for pictures and print. The style goes before the
+    first </head>, the document's own (the renderer's script holds another inside a string), else before <body,
+    so a doctype stays first and the page out of quirks mode."""
+    low = renderer_html.lower()
+    i = low.find("</head>")
+    i = i if i >= 0 else low.find("<body")
+    return renderer_html[:i] + STATIC_STYLE + renderer_html[i:] if i >= 0 else STATIC_STYLE + renderer_html
+
+
+def assemble(story, results, meta, renderer_path, brand, static=False):
+    """The story page as one HTML string, renderer and chart results embedded. static: for print, with the
+    renderer's on-screen controls hidden (static_renderer)."""
     e = html.escape
     kpis = "\n".join('<div class="kpi"><b>%s</b><span>%s</span></div>' % (e(k["value"]), e(k["label"])) for k in story.get("kpis", []))
     def section(s):
@@ -964,6 +982,8 @@ def assemble(story, results, meta, renderer_path, brand):
     embed = lambda obj: json.dumps(obj, ensure_ascii=False).replace("<", "\\u003c")
     with open(renderer_path, encoding="utf-8") as f:
         renderer_html = f.read()
+    if static:
+        renderer_html = static_renderer(renderer_html)
     fills = {"TITLE": e(story["title"]), "SUBTITLE": e(story.get("subtitle", "")), "KPIS": kpis,
              "SECTIONS": "\n".join(sections), "NEXT": nxt, "FOOTER": footer(story, brand), "VERSION": version(),
              "RENDERER_SHA": meta["sha256"], "VISUALS_JSON": embed(results), "RENDERER_JSON": embed(renderer_html),

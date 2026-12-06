@@ -21,7 +21,7 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 | --- | --- | --- |
 | `variance` | `Val` plus one of `PY`, `PM`, `PL`, `FC` | actual against a reference, absolute and % deltas |
 | `bar` / `pin` | `Val` | one series, ranked |
-| `waterfall` | `Val` | contributions to a total |
+| `waterfall` | `Val` | contributions to a total; also the form for a bridge, a walk or a waterfall from PL or PY to AC |
 | `line` / `area` | `Val`, usually a time axis | trend over many periods |
 
 `variance` without a reference column silently becomes a `bar`; check the text result.
@@ -45,7 +45,7 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 ## Labels (IBCS title elements)
 
 - `title` = reporting unit and measure, with the dimension: "Superstore, Sales by region". The message belongs in the heading above the chart, never in the chart title.
-- `subtitle` = unit, period and scenarios: "USD, 2018 AC vs PY".
+- `subtitle` = unit, period and scenarios: "USD, 2018 AC vs PY". The currency is the one the source names; with none named, give the scale alone or no unit.
 - `sort_by` + `sort_order` together: `variance_abs_py` descending puts the biggest gain first; `variance_rel_py` ranks by %. Say in the text when a chart ranks by %.
 
 ## Pairing findings to charts
@@ -58,3 +58,4 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 | Fastest growers | `variance`, sort `variance_rel_py` desc |
 | Long trend, no comparison | `line` |
 | What adds up to a total change | `waterfall` |
+| Plan or PY to actual by contributor ("bridge", "walk") | `waterfall`, not `variance`: contributors as the category, `Val` plus `PL` or `PY`. In the renders seen so far it neither starts at the reference total nor ends at an actual total bar, so the text gives both totals |
