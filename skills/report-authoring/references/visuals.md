@@ -243,14 +243,14 @@ and count columns at the same time — and it composes with `sortSettings.column
 display name, so you can benchmark column 1 while sorting on column 2.
 
 **Tables+ needs one visible numeric measure in `Values`.** Hiding the only numeric `Values` column
-blanks the whole visual, comment box included (reproduced, four arms). For signed text such as
+blanks the whole visual, comment box included. For signed text such as
 `+7`, put a `FORMAT()` text measure beside the number and leave the number visible; a text measure
-alone in `Values` drew headers and no rows (seen once; not yet reproduced). The text measure's entry
+alone in `Values` may draw headers and no rows. The text measure's entry
 in `columnSettings` is keyed by its projection `displayName`, and its view object (`chartView` or
 `tableView`, whichever the visual reads) needs the full key set — `bold`,
 `decimalPlaces`, `displayUnits`, `textColor`, `backgroundFill`, `markerStyle`, `border`,
 `showAsTable`, `hidden`, `valueChart`, `absoluteChart`, `relativeChart`, `hiddenFromGroups`,
-`columnFixedWidth` — or the visual draws nothing (reproduced).
+`columnFixedWidth` — or the visual draws nothing.
 
 ## Per-product differences
 
@@ -301,8 +301,8 @@ split a `Group` would list every category under both headers:
 `hierarchyIdentity` is the field's `queryRef`, `category` is the row's plain data value, `level` is
 `0` on a flat category axis — so nothing has to be created in Desktop first. On a two-level
 `Category` (entity > line) use the **child** field's `queryRef` and `level: 1`; one entry per line
-name colours that line in every entity (rendered). The list may also name **`addedFormulas` rows**
-(a cost-ratio row) beside posting rows: two of each rendered a rise in red; confirm it in your
+name colours that line in every entity. The list may also name **`addedFormulas` rows**
+(a cost-ratio row) beside posting rows, so a rise in that row draws red; confirm it in your
 render. ☠️ **Without the
 `migrationsLog` gate the invert is accepted and silently ignored**, with no warning and no validator
 finding: the row simply keeps default polarity. Only `isMigrationCompleted: true` matters inside the
@@ -683,15 +683,15 @@ what stops it reading as broken. Put a back button on the target: the same objec
 
 **Tables+ has no right-click *Drill through*.** Its row context menu does not offer it, so the button
 above is the only route from a Tables+ row: the reader selects the row, then clicks the button
-(Ctrl+click in Desktop). Reproduced.
+(Ctrl+click in Desktop).
 
 ### Bookmarks that target visuals — carry each visual's state
 
 Write a bookmark entry for a visual the way Desktop does: the visual's own formatting objects
 under `singleVisual.objects.merge`, its visual-level filters under `filters.byExpr`, and a slicer's
 selection under `objects.merge.general`. With that shape, toggle bookmarks over a Charts+, a Tables+ and slicers
-kept every visual's state (rendered), and bookmarks targeting only two slicers
-(`options.applyOnlyToTargetVisuals` with `targetVisualNames`) switched them in one click.
+keep every visual's state, and bookmarks targeting only two slicers
+(`options.applyOnlyToTargetVisuals` with `targetVisualNames`) switch them in one click.
 
 ```jsonc
 "options": { "applyOnlyToTargetVisuals": true, "targetVisualNames": ["<visual name>"] },
@@ -703,9 +703,8 @@ kept every visual's state (rendered), and bookmarks targeting only two slicers
 } } } } }
 ```
 
-⚠️ An entry with `"objects": {}` reset a Charts+ to its default chart type, dropped its visual
-filter, cleared a Tables+ `columnSettings` and a slicer's selection (seen once; not yet reproduced),
-so write the Desktop shape above for every Zebra visual a bookmark targets.
+⚠️ An entry with `"objects": {}` can reset a Charts+ to its default chart type, drop its visual
+filter, and clear a Tables+ `columnSettings` and a slicer's selection, so write the Desktop shape above for every Zebra visual a bookmark targets.
 
 An `actionButton`'s `text` object is an **array of state-scoped entries**, and the label value must
 sit in an entry carrying a `selector` — normally `{"id": "default"}`. A selector-less entry carries

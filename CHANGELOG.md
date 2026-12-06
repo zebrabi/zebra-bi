@@ -14,7 +14,6 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
-- The authoring skill's references gain: panels in a forced order (`multipleLayout.sortBy`), one scale across Tables+ visuals (`scaleGroupsResizeFactorsChartView`), a statement-per-entity Tables+ recipe, Charts+ long category labels, Cards decimals per card, `suppressLargeRelativeVariance` printing `> +100`, the `columnSettings` `format` types, per-row invert at level 1 and on computed rows, Tables+ needing a visible numeric measure, drill-through from Tables+ by button, toggle bookmarks that keep visual state, and the writers' `altText` and reading-order `tabOrder`. Cards `suppressChart` is documented as keeping the chart's height.
 - The report-authoring skill is now edited in this repository by pull request; `.bundle-sha256` is gone and the `bundle` job checks the skill's structure instead. The skill gains one text size and row rhythm per report, Charts+ header tokens that print literally, and the no-licence render claim limited to the certified Table it was tested on; the sentence on a refused reload keeping the last good model is withdrawn.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
@@ -144,6 +143,7 @@ though they shipped would misrepresent what anyone could have installed.
 - `write_project` from a folder loads a file as a table only when it reads as data (a fact, a date
   or amount column, or a join to another file); the rest are listed under `skipped` with the reason,
   a file named in `tables` always loads, and the assumptions name every file loaded.
+- The authoring skill's references gain: panels in a forced order (`multipleLayout.sortBy`), one scale across Tables+ visuals (`scaleGroupsResizeFactorsChartView`), a statement-per-entity Tables+ recipe, Charts+ long category labels, Cards decimals per card, `suppressLargeRelativeVariance` printing `> +100`, the `columnSettings` `format` types, per-row invert at level 1 and on computed rows, Tables+ needing a visible numeric measure, drill-through from Tables+ by button, toggle bookmarks that keep visual state, and the writers' `altText` and reading-order `tabOrder`. Cards `suppressChart` is documented as keeping the chart's height.
 - Pages that `write_project` proposes open on one reporting window: a slicer on `Calendar[YearMonth]`
   preset to the year to date ending with the last month that has actuals, with plan and previous
   year checked against it and any gap stated. The proposal uses columns of related dimension tables

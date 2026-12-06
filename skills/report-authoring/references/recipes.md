@@ -134,12 +134,12 @@ builds up in the report layer while the model holds only raw accounts —
 
 *One income statement per company or business unit, lines as filed, in one Tables+.*
 
-Rendered with the default load strategy, each entity row drew the **sum of its unlike lines**
+With the default load strategy, each entity row draws the **sum of its unlike lines**
 (revenue + operating income + net income − costs), although the measures return BLANK without a
 line in scope. The sum reads as a real number. List **every line once** in
 `categoriesMetadata.skipCalculationCategories` at `level: 1`, keyed on the line field's `queryRef`;
-the entity rows then draw as blank bold headers, with leaf values and variances unchanged
-(rendered, also in the service):
+the entity rows then draw as blank bold headers, with leaf values and variances unchanged, in
+Desktop and in the service:
 
 ```jsonc
 "categoriesMetadata": [{ "properties": { "skipCalculationCategories":
@@ -273,9 +273,9 @@ those templates: **5 across wants w≈1272** (1232 wraps the fifth). And **give 
 > *series* rather than one number and its variance, the answer is **Charts small multiples** —
 > recipe 2 above.
 >
-> **`suppressChart: true` does not buy that height back.** On this role set with five cards it hid
-> the chart and kept its height: empty cards at 150–160 px, and a scrollbar under a mostly empty
-> card at 232–280 px (reproduced; `design.md` §4).
+> **`suppressChart: true` does not buy that height back.** On this role set with five cards it hides
+> the chart and keeps its height: empty cards at 150–160 px, and a scrollbar under a mostly empty
+> card at 232–280 px (`design.md` §4).
 
 **Inverting one card, not all of them.** `cardDefaultInvert` flips *every* card. For a single cost
 KPI in an otherwise higher-is-better row, write `kpiInvert` into the `customData.uniformData` blob

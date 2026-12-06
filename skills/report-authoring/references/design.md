@@ -191,8 +191,8 @@ filters the rest of the page, so it goes at the top under the header band.
 - **Height follows content, and `suppressChart` does not shrink it.** With an in-card chart a tile
   sits around 200 px; with comments around 270 or more. `suppressChart: true` hides the chart but the
   card keeps its height: five cards with `Values` + `PreviousYear`, no `Category` and `cardsInRow` 5
-  showed empty cards at 150–160 px and, at 232–280 px, the number at the bottom of a mostly empty card
-  with a scrollbar; `custom-layout`, compact cards and padding changed nothing (reproduced). Set
+  show empty cards at 150–160 px and, at 232–280 px, the number at the bottom of a mostly empty card
+  with a scrollbar; `custom-layout`, compact cards and padding change nothing. Set
   `grid.cardsInRow` to the member count so the row does not wrap, check a bound `Category` and a
   missing `cardsInRow` first when a scrollbar appears, then give the row more height and read the
   render.
@@ -215,8 +215,8 @@ is *the shape per member*: the same trend for every region, every product's AC a
 - **Count.** Up to eight or nine panels read at a glance; beyond that use Top N on the panels
   (`multipleLayout.showTopNChartsOptions` with `topNChartsToKeep` and a named *Others* panel), and
   beyond about twenty-five panels always. Charts' Top N thins panels, not the category axis.
-- **Order.** Panels rendered in the `Group` column's own sort order (e.g. an ordinal) with
-  `multipleLayout.sortBy: 'OriginalOrder'` and Top N off (`showTopNChartsOptions` 0) set together;
+- **Order.** For panels in the `Group` column's own sort order (e.g. an ordinal), set
+  `multipleLayout.sortBy: 'OriginalOrder'` and Top N off (`showTopNChartsOptions` 0) together;
   see `formatting.md`, small multiples.
 - **Grid.** Zebra lays the grid out (`multipleLayout.layoutType` `Auto` or `Rows`); the vendor's own
   containers are full width and about 2:1, with panels as wide strips and a floor of roughly 160–175
@@ -464,7 +464,7 @@ Four rules follow, and they are the ones a reviewer catches:
    `disabledTooltip` to say what to select — the button is greyed until a point is chosen, and
    without the tooltip that reads as broken. On **Tables+** the button is the only route: its row
    context menu has no *Drill through* entry. The reader clicks the row, then the button (Ctrl+click
-   in Desktop); reproduced.
+   in Desktop).
 
 > **Vary this deliberately.** A four-page pack where every page is a table plus a bar chart and no
 > page offers depth at all is the default an agent falls into. So is the opposite — putting drill on
