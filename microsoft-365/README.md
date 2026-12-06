@@ -6,7 +6,7 @@
 node microsoft-365/build.js
 ```
 
-It writes `microsoft-365/dist/zebra-bi-microsoft-365-copilot.zip` and `validate.log` beside it. It needs Node 20 or later and network access for `npx`, which fetches the Microsoft 365 Agents Toolkit CLI at the version `config.json` pins. `--out DIR` writes elsewhere, `--app-id` sets the manifest id, and `--auth-reference-id` sets the connector's OAuth reference id, which is otherwise the placeholder the converter writes.
+It writes `microsoft-365/dist/zebra-bi-microsoft-365-copilot.zip` and `validate.log` beside it. It needs Node 20 or later and network access for `npx`, which fetches the Microsoft 365 Agents Toolkit CLI at the version `config.json` pins. `--out DIR` writes elsewhere, `--app-id` sets the manifest id, and `--auth-reference-id` sets the connector's OAuth reference id. The converter writes a placeholder id that registers no sign-in, and a package that carries it passes `atk validate` while its connection can never verify, so the build fails when the id is still the placeholder. `--allow-placeholder-auth` lets a build for tests keep it; do not upload or release such a package.
 
 | Path | What it is |
 |---|---|
@@ -15,7 +15,7 @@ It writes `microsoft-365/dist/zebra-bi-microsoft-365-copilot.zip` and `validate.
 | `overlay/` | The Copilot-specific text, the one place it is kept. Each file is inserted into, or replaces a section of, a skill's copy in the package |
 | `scripts/zbi.js` | Front end for the checker in the package: `node zbi.js list`, `node zbi.js <tool> @args.json` |
 | `icons/` | The app icons, 192 by 192 and 32 by 32 |
-| `test-build.js` | Offline test of the staging step |
+| `test-build.js` | Offline test of the staging step and of the check on the sign-in reference id; the `checker` jobs run it on every pull request |
 
 ## What the build changes in the package
 

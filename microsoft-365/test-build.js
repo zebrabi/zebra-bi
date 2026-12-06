@@ -205,6 +205,22 @@ try {
     assert.throws(() => build.packagedMcpJson({ mcpServers: { "zebra-bi-reports": { command: "node" } } }), /exactly one HTTPS server/);
   });
 
+  // The converter's placeholder reference id registers no sign-in, so a package that carries it
+  // passes atk validate and its connection never verifies. The build refuses it unless asked.
+  check("the build fails when the auth reference id is still the converter's placeholder", () => {
+    const placeholder = "zebra-bi-zebra-bi-auth";
+    assert.throws(() => build.checkAuthReference(placeholder, placeholder, false), /still the converter's placeholder "zebra-bi-zebra-bi-auth".*--auth-reference-id/);
+    // The message names the opt-in for a test build, and an id given on the command line that
+    // equals the placeholder is the placeholder too.
+    assert.throws(() => build.checkAuthReference(placeholder, placeholder, false), /--allow-placeholder-auth/);
+    assert.throws(() => build.checkAuthReference(placeholder, undefined, false), /no OAuth reference id/);
+  });
+
+  check("a real auth reference id passes, and --allow-placeholder-auth lets a test build keep the placeholder", () => {
+    build.checkAuthReference("zebra-bi-zebra-bi-auth", "0123abcd-registered-id", false);
+    build.checkAuthReference("zebra-bi-zebra-bi-auth", "zebra-bi-zebra-bi-auth", true);
+  });
+
   check("the plugin's own files are unchanged by the build", () => {
     const r = spawnSync("git", ["status", "--porcelain", "--", "skills", "mcp", "plugin.json", "mcp.json"], { cwd: ROOT, encoding: "utf8" });
     if (r.status === 0) assert.strictEqual(r.stdout.trim(), "");

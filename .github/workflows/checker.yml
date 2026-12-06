@@ -90,6 +90,12 @@ jobs:
           done
           exit $failed
 
+      # The Microsoft 365 Copilot package is built from skills/ and mcp/, so a skill missing from
+      # microsoft-365/config.json, or an included skill that names an excluded one, fails only here.
+      # Offline: it stages the package and never calls the Agents Toolkit CLI.
+      - name: Microsoft 365 package staging test
+        run: node microsoft-365/test-build.js
+
   bundle:
     name: bundle
     runs-on: ubuntu-latest
