@@ -27,6 +27,22 @@
 
 const { wideScenarioOf, WIDE_LABEL } = require("./profile-source.js");
 
+/**
+ * The page grid of skills/report-authoring/references/design.md section 8, for the one layout these
+ * tools emit: one big visual per page, optionally under one native slicer.
+ *   - CANVAS 1280 x 720.
+ *   - BIG_VISUAL ("one big visual"): x 0, y 64 (first content visual, y 64-74), w 1280, h to the
+ *     bottom edge (720 - 64).
+ *   - SLICER: sits in the header band (y 0-64) at x 0; h 64 with its header on (>= 52), w 190 (90-190).
+ *   - BIG_VISUAL_UNDER_SLICER: the same visual 10 px below the slicer (native controls take a
+ *     gutter of 8-11 px), still to the bottom edge.
+ */
+const CANVAS = { width: 1280, height: 720 };
+const BIG_VISUAL = { x: 0, y: 64, width: CANVAS.width, height: CANVAS.height - 64 };
+const SLICER = { x: 0, y: 0, width: 190, height: 64 };
+const BIG_VISUAL_UNDER_SLICER = { x: 0, y: SLICER.y + SLICER.height + 10, width: CANVAS.width,
+  height: CANVAS.height - (SLICER.y + SLICER.height + 10) };
+
 const NUMERIC_TYPES = new Set(["double", "int64", "decimal"]);
 
 /**
@@ -245,7 +261,7 @@ function proposePages(profile, opts = {}) {
       visuals: [{
         name: `${name}Table`,
         visualType,
-        position: { x: 16, y: 16, z: 1000, width: 1248, height: 660 },
+        position: { ...BIG_VISUAL, z: 1000 },
         bindings,
         properties: {
           "titleSettings.show": true,
@@ -322,4 +338,4 @@ function proposePages(profile, opts = {}) {
   };
 }
 
-module.exports = { proposePages, ZEBRA_TABLE, ZEBRA_TABLE_PLUS };
+module.exports = { proposePages, ZEBRA_TABLE, ZEBRA_TABLE_PLUS, CANVAS, BIG_VISUAL, BIG_VISUAL_UNDER_SLICER, SLICER };

@@ -291,6 +291,36 @@ check("pages: \"propose\" binds only measures and columns the written model has"
   assert.ok(bindings >= 3, `${bindings} bindings`);
 });
 
+check("every visual write_project proposes sits on the page grid of design.md section 8", () => {
+  const files = tree(out1);
+  const pagesWithVisuals = new Set();
+  const byPage = {};
+  for (const [rel, buf] of Object.entries(files)) {
+    const m = /^Sales\.Report\/definition\/pages\/([^/]+)\/visuals\/[^/]+\/visual\.json$/.exec(rel);
+    if (!m) continue;
+    const v = JSON.parse(buf.toString("utf8"));
+    (byPage[m[1]] = byPage[m[1]] || []).push({ type: v.visual.visualType, ...v.position });
+    pagesWithVisuals.add(m[1]);
+  }
+  assert.ok(pagesWithVisuals.size >= 1, "no page with a visual");
+  for (const [page, boxes] of Object.entries(byPage)) {
+    const slicer = boxes.find((b) => b.type === "slicer"), table = boxes.find((b) => b.type !== "slicer");
+    assert.ok(slicer && table, `${page} lacks the slicer or the table`);
+    for (const b of boxes) assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= 1280 && b.y + b.height <= 720, `${page} ${b.type} outside the canvas`);
+    // The slicer sits in the header band, 90-190 wide, tall enough for its header (>= 52).
+    assert.ok(slicer.y === 0 && slicer.y + slicer.height <= 64 && slicer.height >= 52 && slicer.width >= 90 && slicer.width <= 190, JSON.stringify(slicer));
+    // One big visual: edge to edge, to the bottom edge, 8-11 px under the native slicer, first content at y 64-74.
+    assert.ok(table.x <= 10 && table.width >= 1270 && table.y + table.height === 720, JSON.stringify(table));
+    assert.ok(table.y >= 64 && table.y <= 74, `table at y ${table.y}`);
+    const gap = table.y - (slicer.y + slicer.height);
+    assert.ok(gap >= 8 && gap <= 11, `gutter ${gap}`);
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i], b = boxes[j];
+      assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${page}: visuals overlap`);
+    }
+  }
+});
+
 check("the proposed page opens on one window, and AC, PL and PY under its slicer cover the same months", () => {
   const files = tree(out1);
   const slicer = JSON.parse(files["Sales.Report/definition/pages/p1/visuals/periodSlicer/visual.json"].toString("utf8"));

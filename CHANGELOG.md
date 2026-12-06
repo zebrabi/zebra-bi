@@ -26,6 +26,7 @@ though they shipped would misrepresent what anyone could have installed.
 - Changed: the native period slicer `write_project` adds names its header `header` and its text size
   under `items`, the names Microsoft's report validator accepts (it reported `slicerHeader` and
   `data.textSize` as unknown). Its height stays 64 px.
+- Changed: `propose_pages` and `write_project` place their visuals on the page grid of `references/design.md` section 8 (1280 x 720). The proposed table is one big visual at x 0, y 64, 1280 wide, to the bottom edge; under `write_project`'s period slicer (x 0, y 0, 190 x 64, in the header band) it starts 10 px below it. Only positions and sizes change.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
