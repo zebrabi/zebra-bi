@@ -516,6 +516,67 @@ check("the four geometry numbers are required", () => {
   }
 });
 
+// --- reader-experience defaults: view mode, keyboard order, alt text ------------------------------
+
+const pageJson = (spec) => JSON.parse(w.writePage({ displayName: "P", ...spec }).files[`definition/pages/${spec.name}/page.json`]);
+const box = (name, x, y, extra = {}) => ({ name, visualType: "tables", position: { x, y, width: 100, height: 50, ...extra } });
+const tabs = (r, dir) => Object.fromEntries(Object.entries(r.files).filter(([k]) => k.endsWith("/visual.json"))
+  .map(([k, c]) => [k.split("/").slice(-2)[0], JSON.parse(c).position.tabOrder]));
+
+check("every page carries displayOption: FitToPage by default, ActualSize on a tooltip page, and the caller's value otherwise", () => {
+  assert.strictEqual(pageJson({ name: "a" }).displayOption, "FitToPage");
+  assert.strictEqual(pageJson({ name: "a", displayOption: "FitToWidth" }).displayOption, "FitToWidth");
+  assert.strictEqual(pageJson({ name: "t", type: "Tooltip", width: 320, height: 240 }).displayOption, "ActualSize");
+  assert.strictEqual(pageJson({ name: "t", pageBinding: { name: "t", type: "Tooltip" } }).displayOption, "ActualSize");
+  assert.strictEqual(pageJson({ name: "t", type: "Tooltip", displayOption: "FitToPage" }).displayOption, "FitToPage");
+  const r = w.writeReport({ pages: [{ name: "a", displayName: "A" }, { name: "b", displayName: "B" }] });
+  for (const n of ["a", "b"]) {
+    const pg = JSON.parse(r.files[`definition/pages/${n}/page.json`]);
+    assert.deepStrictEqual([pg.displayOption, pg.width, pg.height], ["FitToPage", 1280, 720]);
+  }
+});
+
+check("a displayOption the page schema does not declare is written with a warning naming the values", () => {
+  const bad = w.writePage({ name: "a", displayName: "A", displayOption: "Zoom" });
+  assert.ok(bad.warnings.some((x) => /Zoom.*FitToPage, FitToWidth, ActualSize/.test(x)), JSON.stringify(bad.warnings));
+  assert.strictEqual(JSON.parse(bad.files["definition/pages/a/page.json"]).displayOption, "Zoom");
+  assert.ok(!w.writePage({ name: "a", displayName: "A", displayOption: "FitToWidth" }).warnings);
+});
+
+check("write_page numbers the visuals in reading order when none carries a tabOrder", () => {
+  const r = w.writePage({ name: "a", displayName: "A", visuals: [
+    box("bottom", 0, 300), box("right", 400, 10), box("left", 0, 12), box("mid", 200, 100) ] });
+  // left (y 12) and right (y 10) share the top row and read left to right; then mid; then bottom.
+  assert.deepStrictEqual(tabs(r), { left: 0, right: 1000, mid: 2000, bottom: 3000 });
+});
+
+check("a tabOrder the caller gave on any visual leaves the page's keyboard order to the caller", () => {
+  const r = w.writePage({ name: "a", displayName: "A", visuals: [ box("one", 0, 0, { tabOrder: 5 }), box("two", 200, 0) ] });
+  assert.deepStrictEqual(tabs(r), { one: 5, two: undefined });
+});
+
+check("write_visual on its own still writes no tabOrder", () => {
+  assert.ok(!("tabOrder" in emit({}).position));
+});
+
+check("altText is written to visualContainerObjects.general.altText, and only when given", () => {
+  const f = emit({ altText: "Revenue by region, Europe leads" });
+  assert.strictEqual(f.visual.visualContainerObjects.general[0].properties.altText.expr.Literal.Value,
+    "'Revenue by region, Europe leads'");
+  assert.ok(!("visualContainerObjects" in emit({})), "alt text was written unasked");
+});
+
+check("altText sits beside other container objects, types an apostrophe, warns past 250 characters, and refuses a second source", () => {
+  const f = emit({ altText: "Q3's total", visualContainerObjects: { "title.show": false } });
+  assert.ok(f.visual.visualContainerObjects.title, "the other container object was lost");
+  assert.strictEqual(f.visual.visualContainerObjects.general[0].properties.altText.expr.Literal.Value, "'Q3’s total'");
+  const long = w.writeVisual({ ...MIN, altText: "x".repeat(251) });
+  assert.ok(long.warnings.some((x) => /251 characters.*250/.test(x)), JSON.stringify(long.warnings));
+  assert.ok(!(w.writeVisual({ ...MIN, altText: "x".repeat(250) }).warnings || []).some((x) => /250/.test(x)));
+  refuses(w.writeVisual, { ...MIN, altText: "" }, "non-empty");
+  refuses(w.writeVisual, { ...MIN, altText: "a", visualContainerObjects: { "general.altText": "b" } }, "both set");
+});
+
 // --- delegation to the encoders ------------------------------------------------------------------
 
 check("tableColumns delegates to encode_table_columns byte for byte", () => {
@@ -993,6 +1054,29 @@ check("CROSS-CHECK: a fully generated report produces ZERO validator findings", 
   assert.deepStrictEqual(out.findings.map((f) => `${f.code} @ ${f.location}`), [],
     "the writers produced a report their own validator rejects");
   assert.ok(out.rulesRun > 20, `only ${out.rulesRun} rules ran, so the pass means little`);
+});
+
+const sizeFinding = (pages) => srv.validateReport({ projectPath: projectFrom(w.writeReport({ pages }).files) })
+  .findings.filter((f) => f.code === "pages-differ-in-size");
+
+check("validate_report names the sizes when the pages of one report differ, and is silent when they match", () => {
+  const same = sizeFinding([{ name: "a", displayName: "A" }, { name: "b", displayName: "B" }]);
+  assert.deepStrictEqual(same, []);
+  const mixed = sizeFinding([{ name: "a", displayName: "A" }, { name: "b", displayName: "B", width: 1920, height: 1080 }]);
+  assert.strictEqual(mixed.length, 1);
+  assert.strictEqual(mixed[0].severity, "looks-fine");
+  assert.ok(/1280x720 on 1 page\(s\) \(A\)/.test(mixed[0].message) && /1920x1080 on 1 page\(s\) \(B\)/.test(mixed[0].message), mixed[0].message);
+});
+
+check("a tooltip page of another size does not make the pages differ, however it is declared", () => {
+  const tooltip = { name: "tip", displayName: "Tip", type: "Tooltip", width: 320, height: 240 };
+  assert.deepStrictEqual(sizeFinding([{ name: "a", displayName: "A" }, tooltip]), []);
+  // Declared only by pageBinding, or only by a visual that points at it.
+  assert.deepStrictEqual(sizeFinding([{ name: "a", displayName: "A" },
+    { name: "tip", displayName: "Tip", pageBinding: { name: "tip", type: "Tooltip" }, width: 420, height: 320 }]), []);
+  assert.deepStrictEqual(sizeFinding([
+    { name: "a", displayName: "A", visuals: [{ ...box("v", 0, 0), visualContainerObjects: { "visualTooltip.section": "tip" } }] },
+    { name: "tip", displayName: "Tip", width: 320, height: 240 }]), []);
 });
 
 check("CROSS-CHECK: licensed Tables+ and Charts+ visuals produce ZERO validator findings", () => {

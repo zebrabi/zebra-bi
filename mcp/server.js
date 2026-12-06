@@ -56,7 +56,7 @@ function loadRules() {
   }
 }
 
-const { checkers } = require("./checkers.js");
+const { checkers, pageSizeFindings } = require("./checkers.js");
 const tmdl = require("./tmdl.js");
 const enc = require("./encoders.js");
 const wr = require("./writers.js");
@@ -377,6 +377,9 @@ function validateReport(args) {
     }
   }
 
+  // Report-shape facts that are not catalogue rules; see pageSizeFindings.
+  findings.push(...pageSizeFindings(project));
+
   const severityOrder = { "wont-open": 0, blank: 1, "wrong-numbers": 2, "looks-fine": 3 };
   findings.sort((a, b) => (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9));
 
@@ -685,7 +688,9 @@ const VISUAL_SPEC_SCHEMA = {
       + "is how a slicer or a textbox gets onto the page." },
     position: { type: "object", description: "x, y, width and height are required. z defaults to "
       + "0. tabOrder is NOT derived from z — they are paint order and keyboard order, identical in "
-      + "only 58.8% of real files — so it is written only when you give it.",
+      + "only 58.8% of real files. write_visual writes it only when you give it; write_page and "
+      + "write_report number the visuals of a page in reading order (top to bottom, then left to "
+      + "right) when none of that page's visuals carries one.",
       properties: { x: { type: "number" }, y: { type: "number" }, width: { type: "number" },
         height: { type: "number" }, z: { type: "number" }, tabOrder: { type: "number" } },
       required: ["x", "y", "width", "height"] },
@@ -695,6 +700,10 @@ const VISUAL_SPEC_SCHEMA = {
       + "{entity, property, kind?, displayName?, active?}. kind defaults from the role: Column for "
       + "Category and Group, Measure for everything else, measured at 100% both ways across 270 "
       + "corpus visuals. queryRef and nativeQueryRef are derived." },
+    altText: { type: "string", description: "Alt text for screen readers, written to "
+      + "visualContainerObjects.general.altText. Describe what the visual shows (the insight), not its "
+      + "title or type; Power BI documents a limit of 250 characters. Optional: nothing is written "
+      + "without it. A straight apostrophe is typeset as U+2019." },
     title: { description: "A string, or {text, show}. Sugar for titleSettings. Zebra titles accept "
       + "[Measure] tokens, which the visual resolves at render." },
     properties: { type: "object", description: PROPERTY_MAP_DESC },
@@ -755,7 +764,8 @@ const PAGE_SPEC_PROPERTIES = {
   displayName: { type: "string", description: "The tab label." },
   width: { type: "number", description: "Defaults to 1280." },
   height: { type: "number", description: "Defaults to 720." },
-  displayOption: { type: "string", description: "Defaults to FitToPage." },
+  displayOption: { type: "string", description: "Page view mode: FitToPage, FitToWidth or ActualSize. "
+    + "Always written; defaults to FitToPage, or ActualSize on a tooltip page." },
   type: { type: "string", description: "'Tooltip' makes this a canvas tooltip page. Needs page "
     + "schema 2.x; a 1.x schema cannot express it and the page silently stops being one." },
   visibility: { type: "string" },

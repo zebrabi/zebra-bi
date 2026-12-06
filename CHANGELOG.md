@@ -14,6 +14,16 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- Changed: `write_page`, `write_report` and `write_project` number the visuals of a page in reading
+  order for the keyboard (top to bottom, then left to right) when none of them carries a `tabOrder`;
+  the fixed values the period slicer and the proposed table carried are gone. A tooltip page now
+  defaults to `displayOption: ActualSize`; other pages keep `FitToPage`, and a value outside the
+  schema's five warns. `write_visual` takes an optional `altText`, written to
+  `visualContainerObjects.general.altText`. `validate_report` reports, as a low-severity finding, a
+  report whose non-tooltip pages differ in size.
+- Changed: the native period slicer `write_project` adds names its header `header` and its text size
+  under `items`, the names Microsoft's report validator accepts (it reported `slicerHeader` and
+  `data.textSize` as unknown), and is 76 px high, the full height of a dropdown with its header.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

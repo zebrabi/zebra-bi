@@ -245,7 +245,7 @@ function proposePages(profile, opts = {}) {
       visuals: [{
         name: `${name}Table`,
         visualType,
-        position: { x: 16, y: 16, z: 1000, width: 1248, height: 660, tabOrder: 1000 },
+        position: { x: 16, y: 16, z: 1000, width: 1248, height: 660 },
         bindings,
         properties: {
           "titleSettings.show": true,

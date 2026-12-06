@@ -1144,10 +1144,13 @@ function reportingWindow(fact, sc, dateCol, fiscalStart, bound) {
 function windowSlicer(window) {
   return {
     name: "periodSlicer", visualType: "slicer",
-    position: { x: 16, y: 16, z: 2000, width: 260, height: 64, tabOrder: 0 },
+    // tabOrder is left to write_page, which numbers the visuals of a page in reading order.
+    position: { x: 16, y: 16, z: 2000, width: 260, height: 76 },
     bindings: { Values: [{ entity: CALENDAR, property: "YearMonth", kind: "Column" }] },
     properties: {
-      "data.mode": "Dropdown", "data.textSize": 10, "general.orientation": 0, "slicerHeader.show": true,
+      // Object groups as the slicer's own schema names them: the header is `header`, and the item
+      // text size sits under `items`.
+      "data.mode": "Dropdown", "items.textSize": 10, "general.orientation": 0, "header.show": true,
       "general.filter": { __raw: { filter: {
         Version: 2,
         From: [{ Name: "c", Entity: CALENDAR, Type: 0 }],

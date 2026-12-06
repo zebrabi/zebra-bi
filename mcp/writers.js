@@ -498,7 +498,7 @@ function warnOnEncoderApostrophes(content, warnings) {
 const VISUAL_KEYS = new Set(["name", "visualType", "position", "bindings", "title", "properties",
   "rawObjects", "tableCalculations", "tableColumns", "addedFormulas", "annotations", "cardInvert",
   "highlights", "cagrArrows", "storageConfig", "categoryScenarios",
-  "dataValueLists", "visualContainerObjects", "filterConfig", "queryExtras", "visualExtras",
+  "dataValueLists", "visualContainerObjects", "altText", "filterConfig", "queryExtras", "visualExtras",
   "drillFilterOtherVisuals", "schemaVersion", "existingVisualPath", "installedVersion"]);
 const PAGE_KEYS = new Set(["name", "displayName", "width", "height", "displayOption", "type",
   "visibility", "pageBinding", "visualInteractions", "properties", "filterConfig", "schemaVersion",
@@ -784,11 +784,28 @@ function writeVisual(spec = {}) {
     visual.drillFilterOtherVisuals = spec.drillFilterOtherVisuals;
   }
 
-  if (spec.visualContainerObjects) {
+  // Alt text lives in visualContainerObjects.general.altText (Microsoft's visualConfiguration schema,
+  // VisualContainerGeneralFormattingObjects). It is the container's own property, so it is written
+  // there and nowhere else, and only when the caller gives one: no text is invented.
+  let containerSrc = spec.visualContainerObjects;
+  if (spec.altText !== undefined) {
+    need(typeof spec.altText === "string" && spec.altText.trim().length,
+      "altText must be a non-empty string describing what the visual shows. Omit it for no alt text.");
+    need(!containerSrc || !("general.altText" in containerSrc),
+      "altText and visualContainerObjects['general.altText'] are both set; give one of them.");
+    if (spec.altText.length > 250) {
+      warnings.push(`altText is ${spec.altText.length} characters; Power BI documents a limit of 250. `
+        + "Shorten it to the insight the visual carries.");
+    }
+    // A straight apostrophe cannot be written inside a PBIR literal (see noApostrophe); alt text is
+    // prose, so it is typeset with U+2019, which a screen reader reads the same.
+    containerSrc = { ...(containerSrc ?? {}), "general.altText": spec.altText.replace(/'/g, "’") };
+  }
+  if (containerSrc) {
     // Container-level chrome: the Power BI title bar and the canvas-tooltip binding, both of which
     // sit outside the Zebra property space. 94 of 96 occurrences are {title:[{show:false}]} --
     // turning the host title off because the Zebra title is inside the visual.
-    visual.visualContainerObjects = buildContainerObjects(spec.visualContainerObjects, warnings);
+    visual.visualContainerObjects = buildContainerObjects(containerSrc, warnings);
   }
   // Anything else that belongs on `visual` and has no field of its own -- `expansionStates` is the
   // one such key in the corpus, on a single file. A general passthrough rather than a name list,
@@ -841,6 +858,46 @@ function buildContainerObjects(src, warnings) {
  * page written on its own and a page written as part of a report land in the same place, and a
  * caller prefixes once rather than reasoning about two different roots.
  */
+/**
+ * The page view mode a page gets when the caller gives none: FitToPage scales the whole page into
+ * the window, so every report opens at the same scale; a tooltip page is shown at its own size,
+ * which is ActualSize. Written explicitly on every page, because a page.json without
+ * displayOption is not valid against the page schema (it is a required property).
+ */
+const PAGE_DISPLAY_OPTIONS = ["FitToPage", "FitToWidth", "ActualSize", "ActualSizeTopLeft", "DeprecatedDynamic"];
+const isTooltipPage = (spec) => spec.type === "Tooltip" || (spec.pageBinding && spec.pageBinding.type === "Tooltip");
+const defaultDisplayOption = (spec) => (isTooltipPage(spec) ? "ActualSize" : "FitToPage");
+
+/**
+ * tabOrder for the visuals of one page, in reading order: top to bottom, then left to right. Visuals
+ * whose tops lie within ROW_BAND_PX of the first visual of a row share that row, so a slicer a few
+ * pixels lower than its neighbour is still read in its row. Steps of 1000 are what Desktop writes.
+ * Returns null when any visual has no usable position (writeVisual then reports it).
+ */
+const ROW_BAND_PX = 8;
+const TAB_ORDER_STEP = 1000;
+function readingOrderTabOrders(visuals) {
+  const items = [];
+  for (let i = 0; i < visuals.length; i++) {
+    const pos = visuals[i] && visuals[i].position;
+    if (!pos || typeof pos.x !== "number" || typeof pos.y !== "number") return null;
+    items.push({ i, x: pos.x, y: pos.y });
+  }
+  items.sort((a, b) => a.y - b.y || a.i - b.i);
+  const rows = [];
+  for (const it of items) {
+    const row = rows[rows.length - 1];
+    if (row && it.y - row[0].y <= ROW_BAND_PX) row.push(it); else rows.push([it]);
+  }
+  const out = new Array(visuals.length);
+  let n = 0;
+  for (const row of rows) {
+    row.sort((a, b) => a.x - b.x || a.i - b.i);
+    for (const it of row) out[it.i] = n++ * TAB_ORDER_STEP;
+  }
+  return out;
+}
+
 function writePage(spec = {}) {
   need(spec && typeof spec === "object", "a page spec is required");
   assertKnownKeys(spec, PAGE_KEYS, "page spec");
@@ -859,10 +916,15 @@ function writePage(spec = {}) {
     $schema: SCHEMA.page(spec.schemaVersion ?? DEFAULT_PAGE_SCHEMA),
     name: spec.name,
     displayName: spec.displayName,
-    displayOption: spec.displayOption ?? "FitToPage",
+    displayOption: spec.displayOption ?? defaultDisplayOption(spec),
     height: typeof spec.height === "number" ? spec.height : 720,
     width: typeof spec.width === "number" ? spec.width : 1280,
   };
+  if (!PAGE_DISPLAY_OPTIONS.includes(page.displayOption)) {
+    warnings.push(`displayOption '${page.displayOption}' is not one of ${PAGE_DISPLAY_OPTIONS.join(", ")}, `
+      + "the values the page schema declares (ActualSizeTopLeft and DeprecatedDynamic are deprecated). "
+      + "Written as given.");
+  }
   if (spec.type !== undefined) {
     // A tooltip page needs BOTH a top-level "type" and a page schema that can express it. The
     // combination is what a validator rule checks, so getting one without the other is a caught
@@ -890,7 +952,16 @@ function writePage(spec = {}) {
 
   const report = existingReport(spec.existingReportPath, warnings);
   const names = new Set();
-  for (const v of spec.visuals ?? []) {
+  // Keyboard order. When the caller gave no tabOrder on any visual of the page, it is the reading
+  // order of the page rather than an arbitrary number. Any tabOrder the caller gave is kept as is,
+  // and the page is then left entirely to the caller: mixing the two could collide.
+  let visuals = spec.visuals ?? [];
+  if (Array.isArray(visuals) && visuals.length
+      && !visuals.some((v) => v && v.position && typeof v.position.tabOrder === "number")) {
+    const order = readingOrderTabOrders(visuals);
+    if (order) visuals = visuals.map((v, i) => ({ ...v, position: { ...v.position, tabOrder: order[i] } }));
+  }
+  for (const v of visuals) {
     need(!names.has(v && v.name),
       `two visuals on page '${spec.name}' are both called '${v && v.name}'. They would share one `
       + `directory and the second would overwrite the first.`);
