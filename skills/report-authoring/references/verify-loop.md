@@ -73,7 +73,7 @@ optional accelerator, never a prerequisite.
   Desktop can show *"Bing map visuals are going away"* with an *Upgrade to Azure Maps* button and a
   disabled owner window, on any report that holds a Bing map: close it without
   upgrading, then carry on. On close, Desktop asks *"Do you want to save your changes?"* after an
-  engine (TMSL) refresh, because the refresh marks the model changed; it was also seen once on a PBIP
+  engine (TMSL) refresh, because the refresh marks the model changed, and it can also appear on a PBIP
   nobody edited. The prompt is a separate top-level window with an empty title, so
   `CloseMainWindow` alone leaves Desktop running with the prompt on the user's screen: look for it
   among the process's windows, not by title, and answer it. Answer Don't save during the loop.
@@ -518,8 +518,8 @@ issues that could not be resolved … ActivePageName not found"*, even when `act
 page on disk, and the instance keeps refusing after that. The trigger is pages added and removed in
 the same write, not the file being wrong. When one write both adds and removes pages, cold-restart
 instead of reloading; if the refusal already came, restart Desktop and leave the files alone. Adding
-a page on its own reloads fine (above). Deleting a *visual* directory can also leave its page blank through a reload: seen
-once, and a cold restart restored it.
+a page on its own reloads fine (above). Deleting a *visual* directory can also leave its page blank
+through a reload; cold-restart then.
 
 **This is a different failure from the skeleton trap.** That one is a screenshot taken too early, and
 waiting fixes it. This is a screenshot taken well after the settle wait, on a surface that never

@@ -476,10 +476,7 @@ windows differ in length.
 ## 8. Restyling an existing report into Zebra visuals
 
 *A workflow rather than a template page. Someone hands you their report and wants it redone in Zebra
-BI: read what is there, keep the model, replace the report layer.* Done end to end on a community
-report: converted from `.pbix`, three Zebra pages (Tables+, Charts+, Cards) authored beside the
-original page, every headline number checked against the live model with `EVALUATE`, and the result
-verified on a cold reopen after a Desktop save.
+BI: read what is there, keep the model, replace the report layer.*
 
 1. **Get a project.** A `.pbix` goes through File > Save as > Power BI project, onto a copy, with a
    short target path (`SKILL.md`, *Cold start*). The cold-start checks still apply: registration, a

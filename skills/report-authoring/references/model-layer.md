@@ -258,9 +258,8 @@ recomputes the calculated objects against the data already loaded and touches no
 **A table whose M reads no external source can take `full` on its own.** After an edit to M that
 touches no source (a generated calendar function, say), a cold open leaves only the tables built from
 it unprocessed, and the source-backed tables keep their cached data. Scope the refresh to that table:
-`{"refresh":{"type":"full","objects":[{"database":"<db>","table":"<table>"}]}}`. Measured on a
-Power Query model with an unreachable Excel source: 2.5 s, no modal, the table's `COUNTROWS` went from
-blank to its full count, and the data survived a Desktop save and a cold reopen. Never scope `full`
+`{"refresh":{"type":"full","objects":[{"database":"<db>","table":"<table>"}]}}`. It raises no
+modal; confirm it with the table's `COUNTROWS`, which goes from blank to its full count. Never scope `full`
 to a table whose M reads the unreachable source: that throws its cache away, as above.
 
 Measured 5–6.7s for the refresh at 720 and at 47,040 fact rows; budget more for a genuinely large

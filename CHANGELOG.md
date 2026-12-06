@@ -162,6 +162,15 @@ though they shipped would misrepresent what anyone could have installed.
   groups scenario values as Power BI compares them (without case), refuses a day past the end of its
   month, two source files with the same name, JSON integers beyond 2^53, and a number too large or too
   small for Power BI to hold.
+- The authoring skill gains a route for restyling an existing report into Zebra visuals (recipe 8),
+  says to rename a measure in the model when the project holds it, asks whether a flat-file source is
+  a live feed before embedding it, labels Cards as certified, and adds: the second banner click a Power
+  Query model needs when refreshed by hand, a table-scoped `full` refresh for a table whose M reads no
+  source, the save prompt that follows an engine refresh (a separate untitled window that
+  `CloseMainWindow` does not answer), and the reload refused when one write adds and deletes pages.
+  `INSTALL.md` says how to remove the 0.3.x `zebra-bi@zebra-bi-collection` plugin, whose `zebra-bi`
+  server takes the place of the current one, and `setup-doctor` points to `mcp/cli.js` when the checker
+  server is not registered.
 - `write_measures` keeps a table property after a replaced measure and the replaced measure's
   `lineageTag` and annotations; leaves a DAX keyword that shares a table's name as written; reads a
   measure as returning a date only when the date is its result; resolves `[Name]` to a measure, a
@@ -194,15 +203,6 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
-- The authoring skill gains a route for restyling an existing report into Zebra visuals (recipe 8),
-  says to rename a measure in the model when the project holds it, asks whether a flat-file source is
-  a live feed before embedding it, labels Cards as certified, and adds: the second banner click a Power
-  Query model needs when refreshed by hand, a table-scoped `full` refresh for a table whose M reads no
-  source, the save prompt that follows an engine refresh (a separate untitled window that
-  `CloseMainWindow` does not answer), and the reload refused when one write adds and deletes pages.
-  `INSTALL.md` says how to remove the 0.3.x `zebra-bi@zebra-bi-collection` plugin, whose `zebra-bi`
-  server takes the place of the current one, and `setup-doctor` points to `mcp/cli.js` when the checker
-  server is not registered.
 
 ## 0.3.2 — 2026-11-04
 
