@@ -200,6 +200,10 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- Two more checks for a colour written as a plain string such as `"#0000ff"` instead of the solid-colour
+  object. On Tables+ the visual draws nothing, so `tables-plus-colour-is-a-plain-string` is a `blank`
+  finding; on the other Zebra BI visuals `colour-is-a-plain-string` is a warning. The skill now says colours
+  are written as the solid-colour object.
 
 ## 0.3.2 — 2026-11-04
 
@@ -276,7 +280,7 @@ thing you can do is tell us when it does not.
 | **`setup-doctor`** | Ten checks on the machine, each with a fix. Two are about your model — scenario measures and a marked date table — and they are the ones that decide whether the report comes out right |
 | **`report-authoring`** | Planning, data binding, IBCS variance semantics, formatting, small multiples, comments, and page layouts proven against real Zebra BI templates |
 | **`report-publishing`** | The Zebra-specific parts of publishing. Microsoft's own skill does the upload; this covers the visual-track choice and the refresh without which the report arrives empty |
-| **The checker** | 86 rules over an unopened `.pbip`. Optional — needs Node.js, no dependencies to install |
+| **The checker** | 88 rules over an unopened `.pbip`. Optional — needs Node.js, no dependencies to install |
 | **18 MCP tools** | Profiling, page proposal, the encoders for the property blobs that cannot be written by hand, and the report writers |
 
 Ten on-demand reference layers sit behind the authoring skill and load only when they are needed:

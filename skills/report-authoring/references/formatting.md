@@ -34,6 +34,11 @@ means the default chart instead of the one you chose. `validate_report` catches 
 Writing a numeric enum as a word (`'Custom'` instead of `4D`) is **not a declared value** and is
 silently ignored.
 
+**A colour is the solid-colour object, never a string.** This holds for every colour property written
+outside a blob (`fontColor`, `negativeColor`, `gridlineColor`, `color`, `fill` and the rest). A bare
+`"#0000ff"` blanks a Tables+ visual completely, and `validate_report` flags it; through `write_visual`
+pass `{__solid: "#0000ff"}`.
+
 **`fill` is not a bare literal:**
 ```jsonc
 { "solid": { "color": { "expr": { "Literal": { "Value": "'#232D6E'" } } } } }   // '#000' shorthand works

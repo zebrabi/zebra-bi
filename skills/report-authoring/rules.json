@@ -688,6 +688,22 @@
       "message": "This visual compares a plain sum in `Values` with a time-intelligence `PreviousYear`, and nothing sets a\nperiod: no time field on the visual, no time filter, no period slicer on the page. `Values` then sums\nevery period in the model while the prior-year measure shifts that whole window back one year, so the\nvariance compares two different spans. Add a period slicer or filter, or put the period on the\ncategory axis.",
       "source": "validator",
       "held": true
+    },
+    {
+      "id": "tables-plus-colour-is-a-plain-string",
+      "severity": "blank",
+      "check": "tables-plus-colour-must-be-a-solid-object",
+      "message": "A colour property on Tables+ is the solid-colour object, not a string. Written as `\"#0000ff\"` the visual\ndraws nothing: a white area with no title and no rows, and no error. Write\n`{\"solid\":{\"color\":{\"expr\":{\"Literal\":{\"Value\":\"'#0000ff'\"}}}}}`, or pass `{__solid: \"#0000ff\"}` through\n`write_visual`.",
+      "source": "validator",
+      "held": true
+    },
+    {
+      "id": "colour-is-a-plain-string",
+      "severity": "looks-fine",
+      "check": "colour-must-be-a-solid-object",
+      "message": "A colour property on a Zebra BI visual is the solid-colour object, not a string. Written as `\"#0000ff\"`\nit is not the documented form, and the visual may ignore it or draw nothing. Write\n`{\"solid\":{\"color\":{\"expr\":{\"Literal\":{\"Value\":\"'#0000ff'\"}}}}}`, or pass `{__solid: \"#0000ff\"}` through\n`write_visual`.",
+      "source": "validator",
+      "held": true
     }
   ]
 }

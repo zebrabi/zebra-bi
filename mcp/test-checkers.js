@@ -1363,6 +1363,43 @@ check("a model the report points at by a path with backslashes is the one judged
   assert.strictEqual(selHits({ byPath: "..\\Demo.SemanticModel" }).length, 1);
 });
 
+// A colour written as a plain string instead of the solid-colour object.
+const SOLID = (c) => ({ solid: { color: W(c) } });
+const sevOf = (root, code) => srv.validateReport({ projectPath: root }).findings.find((f) => f.code === code)?.severity;
+rule("tables-plus-colour-is-a-plain-string", "a Tables+ fontColor written as a plain hex string", (s, G) => {
+  s.visuals.V1.visual.visualType = G.tablesPlus;
+  s.visuals.V1.visual.objects.titleSettings = [{ properties: { show: { expr: { Literal: { Value: "true" } } }, fontColor: W("#0000ff") } }];
+});
+check("tables-plus-colour-is-a-plain-string: blank on Tables+, and the warning rule stays out of it", () => {
+  const root = project((s, G) => { s.visuals.V1.visual.visualType = G.tablesPlus; s.visuals.V1.visual.objects.designSettings = [{ properties: { negativeColor: W("#0000ff") } }]; });
+  assert.strictEqual(sevOf(root, "tables-plus-colour-is-a-plain-string"), "blank");
+  assert.ok(!codes(root).has("colour-is-a-plain-string"));
+});
+rule("colour-is-a-plain-string", "a Charts+ gridlineColor written as a plain hex string", (s, G) => {
+  s.visuals.V1.visual.visualType = G.chartsPlus;
+  s.visuals.V1.visual.objects.designSettings = [{ properties: { gridlineColor: W("#C2C2C2") } }];
+});
+check("colour-is-a-plain-string: a warning on other Zebra visuals, never on Tables+", () => {
+  for (const t of ["tables", "cards", "charts", "chartsPlus"]) {
+    const root = project((s, G) => { s.visuals.V1.visual.visualType = G[t]; s.visuals.V1.visual.objects.designSettings = [{ properties: { color: W("rgb(0, 0, 255)") } }]; });
+    assert.strictEqual(sevOf(root, "colour-is-a-plain-string"), "looks-fine", t);
+    assert.ok(!codes(root).has("tables-plus-colour-is-a-plain-string"), t);
+  }
+});
+check("colour-is-a-plain-string: silent on the solid-colour object, a theme colour and an unrelated string", () => {
+  const silent = (name, visualType, props) => {
+    const c = codes(project((s, G) => { s.visuals.V1.visual.visualType = G[visualType]; s.visuals.V1.visual.objects.designSettings = [{ properties: props }]; }));
+    assert.ok(!c.has("tables-plus-colour-is-a-plain-string") && !c.has("colour-is-a-plain-string"), name);
+  };
+  for (const t of ["tablesPlus", "chartsPlus", "cards"]) {
+    silent(`${t}: solid wrapper`, t, { fontColor: SOLID("#0000ff"), negativeColor: SOLID("#FF0000"), fill: SOLID("#fff") });
+    silent(`${t}: theme colour`, t, { fontColor: { solid: { color: { expr: { ThemeDataColor: { ColorId: 7, Percent: 0 } } } } } });
+    silent(`${t}: non-colour string property`, t, { title: W("Revenue by region"), fontFamily: W("Segoe UI"), colorScheme: W("Default"), style: N(4) });
+    silent(`${t}: colour name with no colour value`, t, { fontColor: W("") });
+    silent(`${t}: colours inside a JSON blob`, t, { columnSettings: W('{"actual":{"tableView":{"textColor":"#0078D4"}}}') });
+  }
+});
+
 // --- the silence bar -----------------------------------------------------------------------
 // The acceptance test the held catalogue paid for: a rule that fires on a good report is worse than
 // no rule, because it trains the reader to ignore the tool.

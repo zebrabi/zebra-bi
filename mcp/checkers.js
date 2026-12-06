@@ -390,6 +390,42 @@ function formatColumns(b, raw, s, e) {
 }
 
 
+/**
+ * Colour properties of a Zebra BI visual written as a plain string literal. A colour is the nested
+ * solid-colour object, `{solid:{color:{expr:{Literal:{Value:"'#0000ff'"}}}}}` (`{__solid:"#0000ff"}`
+ * through the writers). The name is the signal: Zebra's colour properties end in Color (fontColor,
+ * negativeColor, gridlineColor, ...) or are `color` or `fill` themselves. The value must also read as
+ * a colour, a hex code or rgb()/rgba(), so a text property that happens to end in "Color" and a JSON
+ * blob held in a string literal (colours inside a blob ARE plain hex strings) are never flagged.
+ * Only `visual.objects` and `visualContainerObjects` entries are read, one level down, where
+ * properties live; a value that is already the solid object, a theme colour or a bound expression
+ * has no `expr.Literal` and is skipped.
+ */
+const isTablesPlus = (t) => typeof t === "string" && t.startsWith("ZebraBITablesPlus");
+const COLOUR_NAME = /^(?:colou?r|fill|\w*Colou?r)$/;
+const COLOUR_VALUE = /^(?:#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i;
+function plainStringColours(v) {
+  const out = [];
+  for (const root of ["objects", "visualContainerObjects"]) {
+    const groups = v.parsed?.visual?.[root];
+    if (!groups || typeof groups !== "object" || Array.isArray(groups)) continue;
+    for (const [group, entries] of Object.entries(groups)) {
+      (Array.isArray(entries) ? entries : []).forEach((entry, i) => {
+        const props = entry?.properties;
+        if (!props || typeof props !== "object" || Array.isArray(props)) return;
+        for (const [name, value] of Object.entries(props)) {
+          if (!COLOUR_NAME.test(name)) continue;
+          const s = lit(value);
+          if (typeof s === "string" && COLOUR_VALUE.test(s.trim())) {
+            out.push({ location: `${v.rel}:${root}.${group}[${i}].${name}`, detail: `${name} is the string ${s.trim()}` });
+          }
+        }
+      });
+    }
+  }
+  return out;
+}
+
 const checkers = {
   // --- will not open ------------------------------------------------------------------------
 
@@ -3145,6 +3181,22 @@ const checkers = {
     }
     return out;
   },
+
+  /**
+   * A Tables+ colour property written as a plain string (`"#0000ff"`) instead of the solid-colour
+   * object. Tables+ then draws nothing at all: no title, no rows, a white area, and no error.
+   */
+  "tables-plus-colour-must-be-a-solid-object"(p) {
+    return p.visuals.filter((v) => isTablesPlus(v.visualType)).flatMap((v) => plainStringColours(v));
+  },
+
+  /**
+   * The same fault on any other Zebra BI visual. Those visuals were not seen to blank on it, so this
+   * is a warning: the colour is not the documented form and may be ignored.
+   */
+  "colour-must-be-a-solid-object"(p) {
+    return p.visuals.filter((v) => isZebra(v.visualType) && !isTablesPlus(v.visualType)).flatMap((v) => plainStringColours(v));
+  },
 };
 
-module.exports = { checkers, ZEBRA, isZebra, isTable, isCards, obj, lit, blob, projections };
+module.exports ={ checkers, ZEBRA, isZebra, isTable, isCards, obj, lit, blob, projections };
