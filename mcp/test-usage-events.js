@@ -235,6 +235,26 @@ const plantedPage = {
     }
   });
 
+  await check("the tools that send events are the ones Zebra BI's service records by name", () => {
+    // The service records a tool it does not know as "other", so its list of tool names has to
+    // change with this one: a tool added or renamed here fails this check until both change.
+    const names = srv.listTools().map((t) => t.name).sort();
+    assert.deepStrictEqual(names, [
+      "encode_added_formulas", "encode_annotations", "encode_cagr_arrows", "encode_card_invert",
+      "encode_category_scenarios", "encode_data_value_list", "encode_highlights",
+      "encode_storage_config", "encode_table_calculations", "encode_table_columns",
+      "plan_card_invert", "profile_project", "profile_source", "propose_pages", "validate_report",
+      "write_measures", "write_page", "write_project", "write_report", "write_visual",
+    ]);
+  });
+
+  await check("rule ids: every catalogue id has the shape the service records as sent", () => {
+    // The service records an id that is not lowercase words joined by hyphens as "other".
+    const rules = JSON.parse(fs.readFileSync(
+      path.join(__dirname, "..", "skills", "report-authoring", "rules.json"), "utf8")).rules;
+    assert.deepStrictEqual(rules.map((r) => r.id).filter((id) => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)), []);
+  });
+
   await check("visual kinds come from a fixed vocabulary; any other type is 'other'", () => {
     assert.strictEqual(payload.visualKind("charts"), "charts");
     assert.strictEqual(payload.visualKind("waterfall6C9ED82ABD1F44C4A0D590CE01EB5EE7"), "charts");
