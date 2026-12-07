@@ -89,6 +89,36 @@ class Page(unittest.TestCase):
         # a figure with no width (hidden) is not drawn until it has one
         self.assertIn("while (queue.length && !queue[0].clientWidth) queue.shift();", page)
 
+    def test_live_charts_fade_in_once_painted(self):
+        # the swap used to be a hard cut at the renderer's size message, before the chart had necessarily painted;
+        # now the frame is shown once it holds a drawn chart and two frames have passed, fading in over the picture
+        page = self.page(live=True)
+        self.assertIn("if (st.sent) reveal(f, st);", page)
+        self.assertNotIn("if (st.sent) st.plate.setAttribute('data-live', 'ready');", page)
+        self.assertIn("win.requestAnimationFrame(function () { win.requestAnimationFrame(show); });", page)
+        self.assertIn("return r.width > 40 && r.height > 40 && !s.closest('button');", page)  # not the toolbar's icon
+        # a plain transition on a state the script sets; no CSS animation, no delay
+        self.assertIn("visibility: hidden; opacity: 0; background: #fff; transition: opacity .35s ease; }", page)
+        self.assertIn('.zs-plate[data-live] iframe { visibility: visible; opacity: 1; }', page)
+        self.assertIn('.zs-plate[data-live="ready"] img { display: none; }', page)
+        self.assertNotIn("@keyframes", page)
+        self.assertNotIn("animation", page)
+
+    def test_live_charts_are_never_left_invisible(self):
+        # both steps of the reveal run on timers, so a frame that never reports a paint (hidden mid-load, a stalled
+        # requestAnimationFrame, a virtual clock) still ends shown, and the end state does not wait for transitionend
+        page = self.page(live=True)
+        self.assertIn("var PAINT_WAIT = 600;", page)
+        self.assertIn("setTimeout(show, PAINT_WAIT);", page)
+        self.assertIn("var FADE = 350;", page)
+        self.assertIn("setTimeout(function () { st.plate.setAttribute('data-live', 'ready'); }, FADE);", page)
+        self.assertNotIn("addEventListener('transitionend'", page)
+        self.assertIn("transition: opacity .35s ease;", page)  # FADE matches the transition in the page's style
+
+    def test_a_chart_hidden_before_it_starts_is_not_drawn_at_zero_width(self):
+        page = self.page(live=True)
+        self.assertIn("var w = state.get(f).plate.clientWidth || state.get(f).width;", page)
+
     def test_the_column_is_760_unless_the_story_sets_another(self):
         self.assertIn(".zs { max-width: 47.5rem;", self.page())
         self.assertIn(".zs { max-width: 60.5rem;", self.page(width=968))

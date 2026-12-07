@@ -48,8 +48,11 @@ LIVE = """<script id="zebra-visuals" type="application/json">%(visuals)s</script
   // frames start one at a time in page order (the next once the last has loaded, or after LOAD_WAIT): the first
   // charts go live after one parse instead of all of them after nine. A chart is drawn once. A figure with no width
   // (hidden, as in a tab not shown) waits until it has one; when its width changes later, the live chart is told the
-  // new width and lays itself out again in place, so it never falls back to the picture or loads again.
+  // new width and lays itself out again in place, so it never falls back to the picture or loads again. A drawn chart
+  // is shown only once it has painted, fading in over its picture (see reveal).
   var LOAD_WAIT = 4000;
+  var PAINT_WAIT = 600;  // ms: the longest a drawn chart waits to be seen painting before it is shown anyway
+  var FADE = 350;  // ms: the frame's opacity transition in the page's style (.zs-plate iframe)
   var visuals = JSON.parse(document.getElementById('zebra-visuals').textContent);
   var plates = Array.prototype.slice.call(document.querySelectorAll('figure[data-v]'));
   var state = new Map();
@@ -102,6 +105,38 @@ LIVE = """<script id="zebra-visuals" type="application/json">%(visuals)s</script
     });
     plates.forEach(function (p) { ro.observe(p); });
   }
+  // A chart whose data was sent and whose frame has its height is shown once it has painted: its frame holds a drawn
+  // chart (an svg with a size, outside the toolbar) and two frames have passed since. The figure then gets
+  // data-live="fade", which makes the frame visible over the picture through a plain opacity transition in the page's
+  // style; after FADE it gets data-live="ready", the picture goes and the frame takes its place. Both steps run on
+  // timers (a frame that is hidden mid-load, or whose requestAnimationFrame never runs, is still shown after
+  // PAINT_WAIT), so no chart is left invisible and the end state does not wait for a transitionend event.
+  function drawn(doc) {
+    return Array.prototype.some.call(doc.querySelectorAll('svg'), function (s) {
+      var r = s.getBoundingClientRect();
+      return r.width > 40 && r.height > 40 && !s.closest('button');
+    });
+  }
+  function reveal(f, st) {
+    if (st.revealing) return;
+    st.revealing = true;
+    var done = false, tries = 0;
+    function show() {
+      if (done) return;
+      done = true;
+      st.plate.setAttribute('data-live', 'fade');
+      setTimeout(function () { st.plate.setAttribute('data-live', 'ready'); }, FADE);
+    }
+    setTimeout(show, PAINT_WAIT);
+    (function painted() {
+      if (done) return;
+      try {
+        var win = f.contentWindow;
+        if (!drawn(f.contentDocument) && ++tries < 20) { setTimeout(painted, 25); return; }
+        win.requestAnimationFrame(function () { win.requestAnimationFrame(show); });
+      } catch (e) { /* not same-origin: the timer shows it */ }
+    })();
+  }
   function frameFor(src) { var hit = null; state.forEach(function (st, f) { if (f.contentWindow === src) hit = f; }); return hit; }
   function post(f, msg) { f.contentWindow.postMessage(msg, '*'); }
   function sendData(f) {
@@ -114,7 +149,8 @@ LIVE = """<script id="zebra-visuals" type="application/json">%(visuals)s</script
     var m = ev.data; if (!m || m.jsonrpc !== '2.0') return;
     if (m.id != null && m.method) {
       if (m.method === 'ui/initialize') {
-        var w = state.get(f).plate.clientWidth;
+        // hidden since its frame started: draw at the width it had then, and resized() sends the new one when shown
+        var w = state.get(f).plate.clientWidth || state.get(f).width;
         state.get(f).width = w;  // the width the chart lays itself out at; resized() sends any later change
         state.get(f).inited = true;
         post(f, { jsonrpc: '2.0', id: m.id, result: {
@@ -141,7 +177,7 @@ LIVE = """<script id="zebra-visuals" type="application/json">%(visuals)s</script
       if (ph && Math.abs(st.plate.clientWidth - pw) <= 40) h = Math.min(h, ph);
       f.style.height = h + 'px';
       try { f.contentDocument.documentElement.style.overflow = 'hidden'; } catch (e) { /* not same-origin: leave it */ }
-      if (st.sent) st.plate.setAttribute('data-live', 'ready');
+      if (st.sent) reveal(f, st);
     }
   });
 })();
