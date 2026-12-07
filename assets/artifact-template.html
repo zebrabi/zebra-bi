@@ -4,7 +4,7 @@
 <!--
   Data story as a Claude artifact (a plain page), filled by scripts/artifact.py from story.json and the
   brand. The artifact host wraps it in its own document, so there is no doctype, html, head or body here.
-  Placeholders: PAGE_TITLE, FONT_LINK, BRAND_CSS, KICKER, LOGO, TITLE, SUBTITLE, KPIS, SECTIONS, NEXT,
+  Placeholders: COLUMN (the column width the pictures were drawn at, 47.5rem unless the story sets another), PAGE_TITLE, FONT_LINK, BRAND_CSS, KICKER, LOGO, TITLE, SUBTITLE, KPIS, SECTIONS, NEXT,
   FOOTER, LIVE. Each chart is a picture of the Zebra BI chart (charts/<id>.png, drawn at the column width
   and captured at 2x). A story's rows (a report from the report builder) put up to three cells side by side
   from 40rem up, each chart drawn at its cell's width; narrower screens stack them. With --live, LIVE holds the visuals' tool results and a minimal MCP Apps host that
@@ -15,7 +15,7 @@
 <style>
   :root { {{BRAND_CSS}}; color-scheme: light; }
   body { background: var(--paper); color: var(--ink); }
-  .zs { max-width: 47.5rem; margin-inline: auto; padding-block: 2.5rem 3rem;
+  .zs { max-width: {{COLUMN}}; margin-inline: auto; padding-block: 2.5rem 3rem;
     padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
     display: grid; gap: 2rem; font: 15px/1.6 var(--font-body); font-variant-numeric: tabular-nums; }
   .zs-mast { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--hairline); }
