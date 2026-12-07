@@ -67,6 +67,7 @@ The Power BI part moved here from `zebrabi/zebra-bi-agentic` at its 0.3.2. It is
 | `assets/artifact-template.html` | The branded artifact page (a fragment the artifact host wraps), light by design |
 | `assets/brand/default/` | `brand.json` (the editorial default) and the static deck parts |
 | `assets/brand/sample/` | A three-chart sample story with cached results, for brand previews |
+| `assets/scorecard-sample/` | A scorecard story (the artifact page's layout for a recurring review) with invented numbers and cached results; the example for `story-json.md` and the tests |
 
 ### Design rules
 

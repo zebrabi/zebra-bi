@@ -56,6 +56,11 @@ def build(story_dir, formats, brand_dir=None):
         story = json.load(open(os.path.join(story_dir, "story.json"), encoding="utf-8"))
         in_rows = {c.get("visual") for r in story.get("rows") or [] if isinstance(r, dict)
                    for c in r.get("cells") or [] if isinstance(c, dict) and c.get("visual")}
+        if story.get("scorecard"):  # the artifact page's layout (artifact.py); slides and sheets come from the sections
+            if not story.get("sections"):
+                sys.exit("This story is laid out as a scorecard, which only the artifact page builds (story-artifact); "
+                         "a deck and a workbook show its sections, and it has none. Nothing was written.")
+            print("The scorecard is the artifact page's layout; the deck and workbook show the story's sections.", file=sys.stderr)
         left_out = sorted(in_rows - {s.get("visual") for s in story.get("sections", [])})
         if left_out:
             print("story.json rows name charts a deck or workbook cannot show (only the sections are slides and "

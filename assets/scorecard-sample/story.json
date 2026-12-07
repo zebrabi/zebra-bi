@@ -1,0 +1,537 @@
+{
+ "title": "Invented example: revenue is 6% above last year on direct sales, while partner revenue falls",
+ "kicker": "Example Co · November 2026",
+ "subtitle": "A synthetic monthly review to show the scorecard layout. Every number is invented.",
+ "source": {
+  "name": "synthetic",
+  "label": "Invented numbers, for the scorecard example"
+ },
+ "scorecard": {
+  "summary": [
+   {
+    "label": "Growing",
+    "text": "Direct revenue is above last year in every month; **Analytics** adds the most."
+   },
+   {
+    "label": "Under pressure",
+    "text": "Partner revenue is below last year, and partners bring fewer new customers."
+   },
+   {
+    "label": "Leading signs",
+    "text": "Active teams keep growing; trials are below plan for the third month."
+   },
+   {
+    "label": "Decision needed",
+    "text": "Whether to add a second partner training round in the first quarter."
+   }
+  ],
+  "sections": [
+   {
+    "title": "Commercial results",
+    "tag": "Lagging",
+    "description": "Revenue and paying customers by month, this year against last year.",
+    "switches": [
+     {
+      "label": "Unit",
+      "values": ["Revenue", "Customers"]
+     },
+     {
+      "label": "Channel",
+      "values": ["All channels", "Partner"]
+     }
+    ],
+    "items": [
+     {
+      "visual": "revenue-all",
+      "views": {
+       "Unit": "Revenue",
+       "Channel": "All channels"
+      },
+      "status": "On track",
+      "heading": "All channels, revenue: {period} {last}, {last_vs_py_pct} on last year; {total} year to date, {total_vs_py_pct}",
+      "note": "Recognised revenue in the month, before refunds."
+     },
+     {
+      "visual": "revenue-product-all",
+      "views": {
+       "Unit": "Revenue",
+       "Channel": "All channels"
+      },
+      "width": 6,
+      "heading": "By product, year to date: {total} against {total_py}"
+     },
+     {
+      "text": "**Analytics:** two annual contracts started in November.\n\n**Services:** one project ended early.",
+      "views": {
+       "Unit": "Revenue",
+       "Channel": "All channels"
+      },
+      "width": 6,
+      "heading": "What moved the month"
+     },
+     {
+      "visual": "revenue-partner",
+      "views": {
+       "Unit": "Revenue",
+       "Channel": "Partner"
+      },
+      "status": "Off track",
+      "heading": "Partner, revenue: {period} {last}, {last_vs_py_pct} on last year; {total} year to date, {total_vs_py_pct}"
+     },
+     {
+      "visual": "revenue-plan-partner",
+      "views": {
+       "Unit": "Revenue",
+       "Channel": "Partner"
+      },
+      "width": 6,
+      "status": "At risk",
+      "heading": "Partner revenue by plan, year to date: {total}, {total_vs_py} on last year"
+     },
+     {
+      "visual": "customers-partner",
+      "views": {
+       "Unit": "Customers",
+       "Channel": "Partner"
+      },
+      "status": "Off track",
+      "figures": {
+       "scale": "none"
+      },
+      "heading": "Partner: {last} paying at the end of {period}, {last_vs_py} on last year"
+     },
+     {
+      "visual": "new-customers-partner",
+      "views": {
+       "Channel": "Partner"
+      },
+      "width": 6,
+      "status": "Off track",
+      "figures": {
+       "scale": "none"
+      },
+      "heading": "New partner customers: {total} this year, {total_vs_py_pct} on last year",
+      "note": "Shown under both units: new partner customers lead partner revenue."
+     },
+     {
+      "text": "Two partners stopped reselling in the summer; their customers stay counted until renewal.",
+      "views": {
+       "Unit": "Customers",
+       "Channel": "Partner"
+      },
+      "width": 6,
+      "heading": "What moved the count"
+     },
+     {
+      "visual": "customers-all",
+      "views": {
+       "Unit": "Customers",
+       "Channel": "All channels"
+      },
+      "status": "On track",
+      "figures": {
+       "scale": "none"
+      },
+      "heading": "All channels: {last} paying at the end of {period}, {last_vs_py} on last year",
+      "note": "Counted at month end; a customer is an organisation with a paid subscription."
+     },
+     {
+      "visual": "new-customers-all",
+      "views": {
+       "Unit": "Customers",
+       "Channel": "All channels"
+      },
+      "status": "At risk",
+      "figures": {
+       "scale": "none"
+      },
+      "heading": "New customers: {total} this year, {total_vs_py_pct} on last year"
+     }
+    ]
+   },
+   {
+    "title": "Usage",
+    "tag": "Leading",
+    "description": "Who uses the product each month; it moves a quarter or two before revenue.",
+    "items": [
+     {
+      "visual": "active-teams",
+      "width": 6,
+      "status": "On track",
+      "figures": {
+       "scale": "none"
+      },
+      "heading": "Active teams: {last} in {period}, {last_vs_py_pct} on last year",
+      "note": "Teams with at least one session in the month."
+     },
+     {
+      "visual": "trials",
+      "width": 6,
+      "status": "Off track",
+      "figures": {
+       "scale": "none"
+      },
+      "heading": "Trials: {total} this year, {total_vs_pl} against plan"
+     },
+     {
+      "visual": "tickets",
+      "width": 6,
+      "figures": {
+       "scale": "none"
+      },
+      "heading": "Support tickets: {last} in {period}",
+      "note": "No plan or comparison, so no status."
+     },
+     {
+      "text": "The new onboarding guide went live on 3 November. Its first effect on trials shows in December's numbers.",
+      "width": 6,
+      "status": "At risk",
+      "heading": "Onboarding"
+     }
+    ]
+   },
+   {
+    "title": "Go to market",
+    "tag": "Leading",
+    "description": "Pipeline created this year against plan.",
+    "items": [
+     {
+      "visual": "pipeline",
+      "status": "At risk",
+      "heading": "New pipeline: {total} this year, {total_vs_pl_pct} against plan",
+      "figures": {
+       "scale": "auto",
+       "decimals": 2
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "next_heading": "Asks and priorities",
+ "next": ["**Partner training:** decide on a second round for the first quarter.", "**Trials:** review the onboarding guide's first month in December."],
+ "visuals": {
+  "revenue-all": {
+   "args": {
+    "title": "Example Co, Revenue by month",
+    "subtitle": "EUR, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Revenue",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Month", "AC", "PY"],
+    "rows": [
+     ["Jan", 808400.0, 766300.0],
+     ["Feb", 860000.0, 817800.0],
+     ["Mar", 875600.0, 822700.0],
+     ["Apr", 853600.0, 797500.0],
+     ["May", 850400.0, 796800.0],
+     ["Jun", 839400.0, 797600.0],
+     ["Jul", 843600.0, 778200.0],
+     ["Aug", 803000.0, 758900.0],
+     ["Sep", 822500.0, 755100.0],
+     ["Oct", 817500.0, 767100.0],
+     ["Nov", 856200.0, 815000.0]
+    ]
+   }
+  },
+  "revenue-product-all": {
+   "args": {
+    "title": "Example Co, Revenue by product",
+    "subtitle": "EUR, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Product"],
+    "measure": {
+     "name": "Revenue",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Product", "AC", "PY"],
+    "rows": [
+     ["Analytics", 4120000, 3710000],
+     ["Planning", 2650000, 2580000],
+     ["Reporting", 1980000, 2040000],
+     ["Services", 760000, 690000]
+    ],
+    "sort_by": "variance_abs_py",
+    "sort_order": "descending"
+   }
+  },
+  "revenue-partner": {
+   "args": {
+    "title": "Example Co, Partner revenue by month",
+    "subtitle": "EUR, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Revenue",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Month", "AC", "PY"],
+    "rows": [
+     ["Jan", 99400.0, 108100.0],
+     ["Feb", 95000.0, 104100.0],
+     ["Mar", 98300.0, 104000.0],
+     ["Apr", 97300.0, 104200.0],
+     ["May", 100700.0, 109000.0],
+     ["Jun", 97300.0, 107000.0],
+     ["Jul", 89500.0, 97700.0],
+     ["Aug", 92100.0, 99300.0],
+     ["Sep", 86400.0, 92500.0],
+     ["Oct", 86600.0, 94000.0],
+     ["Nov", 90000.0, 95800.0]
+    ]
+   }
+  },
+  "revenue-plan-partner": {
+   "args": {
+    "title": "Example Co, Partner revenue by plan",
+    "subtitle": "EUR, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Plan"],
+    "measure": {
+     "name": "Revenue",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Plan", "AC", "PY"],
+    "rows": [
+     ["Basic", 410000, 470000],
+     ["Standard", 520000, 545000],
+     ["Premium", 140000, 121000]
+    ],
+    "sort_by": "variance_abs_py",
+    "sort_order": "descending"
+   }
+  },
+  "customers-all": {
+   "args": {
+    "title": "Example Co, Paying customers by month",
+    "subtitle": "Count at month end, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Customers",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Month", "AC", "PY"],
+    "rows": [
+     ["Jan", 2388, 2316],
+     ["Feb", 2483, 2402],
+     ["Mar", 2557, 2488],
+     ["Apr", 2599, 2533],
+     ["May", 2560, 2479],
+     ["Jun", 2502, 2430],
+     ["Jul", 2433, 2358],
+     ["Aug", 2403, 2332],
+     ["Sep", 2364, 2300],
+     ["Oct", 2346, 2276],
+     ["Nov", 2372, 2304]
+    ]
+   }
+  },
+  "new-customers-all": {
+   "args": {
+    "title": "Example Co, New customers by month",
+    "subtitle": "Count, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "New customers",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Month", "AC", "PY"],
+    "rows": [
+     ["Jan", 128, 126],
+     ["Feb", 121, 123],
+     ["Mar", 111, 113],
+     ["Apr", 129, 127],
+     ["May", 134, 143],
+     ["Jun", 118, 121],
+     ["Jul", 104, 109],
+     ["Aug", 105, 115],
+     ["Sep", 100, 101],
+     ["Oct", 101, 109],
+     ["Nov", 109, 109]
+    ]
+   }
+  },
+  "customers-partner": {
+   "args": {
+    "title": "Example Co, Partner customers by month",
+    "subtitle": "Count at month end, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Customers",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Month", "AC", "PY"],
+    "rows": [
+     ["Jan", 1507, 1587],
+     ["Feb", 1563, 1639],
+     ["Mar", 1600, 1678],
+     ["Apr", 1590, 1675],
+     ["May", 1575, 1651],
+     ["Jun", 1555, 1643],
+     ["Jul", 1482, 1564],
+     ["Aug", 1434, 1510],
+     ["Sep", 1408, 1486],
+     ["Oct", 1376, 1450],
+     ["Nov", 1395, 1468]
+    ]
+   }
+  },
+  "new-customers-partner": {
+   "args": {
+    "title": "Example Co, Partner new customers by month",
+    "subtitle": "Count, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "New customers",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Month", "AC", "PY"],
+    "rows": [
+     ["Jan", 82, 95],
+     ["Feb", 75, 88],
+     ["Mar", 78, 98],
+     ["Apr", 81, 93],
+     ["May", 78, 90],
+     ["Jun", 67, 80],
+     ["Jul", 59, 69],
+     ["Aug", 55, 69],
+     ["Sep", 55, 68],
+     ["Oct", 55, 69],
+     ["Nov", 49, 61]
+    ]
+   }
+  },
+  "active-teams": {
+   "args": {
+    "title": "Example Co, Active teams by month",
+    "subtitle": "Teams with a session in the month, Jan to Nov 2026, AC vs PY",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Active teams",
+     "Val": "AC",
+     "PY": "PY"
+    },
+    "columns": ["Month", "AC", "PY"],
+    "rows": [
+     ["Jan", 3051, 2731],
+     ["Feb", 3164, 2804],
+     ["Mar", 3342, 3005],
+     ["Apr", 3351, 3001],
+     ["May", 3372, 3034],
+     ["Jun", 3397, 3004],
+     ["Jul", 3278, 2928],
+     ["Aug", 3161, 2845],
+     ["Sep", 3152, 2828],
+     ["Oct", 3218, 2893],
+     ["Nov", 3174, 2809]
+    ]
+   }
+  },
+  "trials": {
+   "args": {
+    "title": "Example Co, Trials started by month",
+    "subtitle": "Count, Jan to Nov 2026, AC vs PL",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Trials",
+     "Val": "AC",
+     "PL": "PL"
+    },
+    "columns": ["Month", "AC", "PL"],
+    "rows": [
+     ["Jan", 643, 781],
+     ["Feb", 603, 709],
+     ["Mar", 698, 868],
+     ["Apr", 644, 769],
+     ["May", 649, 803],
+     ["Jun", 598, 702],
+     ["Jul", 635, 755],
+     ["Aug", 599, 729],
+     ["Sep", 545, 691],
+     ["Oct", 528, 634],
+     ["Nov", 586, 691]
+    ]
+   }
+  },
+  "tickets": {
+   "args": {
+    "title": "Example Co, Support tickets by month",
+    "subtitle": "Count, Jan to Nov 2026",
+    "chart_type": "bar",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Tickets",
+     "Val": "AC"
+    },
+    "columns": ["Month", "AC"],
+    "rows": [
+     ["Jan", 180],
+     ["Feb", 187],
+     ["Mar", 194],
+     ["Apr", 201],
+     ["May", 208],
+     ["Jun", 215],
+     ["Jul", 182],
+     ["Aug", 189],
+     ["Sep", 196],
+     ["Oct", 203],
+     ["Nov", 210]
+    ]
+   }
+  },
+  "pipeline": {
+   "args": {
+    "title": "Example Co, New pipeline by month",
+    "subtitle": "EUR, Jan to Nov 2026, AC vs PL",
+    "chart_type": "variance",
+    "category_columns": ["Month"],
+    "time_axis": "month",
+    "measure": {
+     "name": "Pipeline",
+     "Val": "AC",
+     "PL": "PL"
+    },
+    "columns": ["Month", "AC", "PL"],
+    "rows": [
+     ["Jan", 1414200.0, 1475900.0],
+     ["Feb", 1276900.0, 1353300.0],
+     ["Mar", 1305300.0, 1298900.0],
+     ["Apr", 1480000.0, 1505000.0],
+     ["May", 1463900.0, 1487700.0],
+     ["Jun", 1465500.0, 1477600.0],
+     ["Jul", 1324600.0, 1331000.0],
+     ["Aug", 1256000.0, 1242100.0],
+     ["Sep", 1247200.0, 1236100.0],
+     ["Oct", 1317200.0, 1405100.0],
+     ["Nov", 1202300.0, 1206200.0]
+    ]
+   }
+  }
+ }
+}

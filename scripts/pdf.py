@@ -184,6 +184,11 @@ def build(story_dir, brand_dir=None):
         sys.exit("The PDF needs Google Chrome, Microsoft Edge or Chromium to draw the charts, and none was found "
                  "(set ZEBRA_BI_CHROME to its path). No PDF was written.")
     story = S.load(story_dir)
+    if story.get("scorecard"):  # the artifact page's layout (artifact.py); the PDF prints the sections and rows
+        if not (story.get("sections") or story.get("rows")):
+            sys.exit("This story is laid out as a scorecard, which only the artifact page builds (story-artifact); "
+                     "a PDF prints its sections, and it has none. No PDF was written.")
+        print("The scorecard is the artifact page's layout; the PDF prints the story's sections and rows.", file=sys.stderr)
     results = S.render_visuals(story_dir, story)
     renderer_path, meta = S.renderer()
     shape = S.layout(story)
