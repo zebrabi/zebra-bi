@@ -198,6 +198,70 @@ check("notChecked is populated even on a real project", () => {
   assert.ok(out.notChecked.length >= 3);
 });
 
+// --- golden projects ----------------------------------------------------------------------------
+//
+// Three more fixtures, each built with write_project, write_measures and a write_report page spec
+// on invented data (no real company, account or figure), plus the few parts no writer produces,
+// added by hand and named in each manifest's _comment. The sales-variance fixture above is one
+// hand-built project; these add the shapes it does not have: a parent-child P&L with a calculation
+// group, a multi-page report with slicers, a tooltip page and a Power Query partition, and one with
+// non-ASCII, long, blank and negative values. Each is pinned the same way: validate_report's
+// findings are recorded as an explicit list, so a rule change that alters them fails here until a
+// person judges it. All three report nothing today, so each recorded list is empty.
+const GOLDEN = [
+  { file: "golden-kelvara-pnl.json", visuals: 1, pages: 1,
+    has: [/calculationItem AC /, /calculationItem PY /, /calculationItem PL /, /calculationItem FC /,
+      /PATH \( Accounts\[AccountId\]/, /hierarchy 'Account hierarchy'/, /Account Order/],
+    expected: {} },
+  { file: "golden-tidewater-sales.json", visuals: 7, pages: 3,
+    has: [/partition Targets = m/, /Tooltip/, /slicer/],
+    expected: {} },
+  { file: "golden-globo-verdante.json", visuals: 2, pages: 1,
+    has: [/東京/, /上海/, /القاهرة/, /תל אביב/, /🚀/, /Zürich/, /São Paulo/, /last-mile delivery programme/],
+    expected: {} },
+];
+for (const g of GOLDEN) {
+  const manifest = path.join(__dirname, "fixtures", g.file);
+  const label = g.file.replace(/\.json$/, "");
+  const dirs = [];
+  const open = () => {
+    if (!fs.existsSync(manifest)) throw new Error("manifest missing: " + manifest);
+    const d = materialise(manifest); dirs.push(d); return d;
+  };
+  const run = (d) => {
+    const o = srv.validateReport({ projectPath: d });
+    const c = {};
+    for (const f of o.findings) c[f.code] = (c[f.code] || 0) + 1;
+    return { o, c };
+  };
+  let res = null;
+  check(label + ": the project is read in full", () => {
+    res = run(open());
+    assert.ok(res.o.ok, res.o.error);
+    assert.ok(res.o.checked.includes(g.pages + " page(s)"), "pages: " + res.o.checked);
+    assert.ok(res.o.checked.includes(g.visuals + " visual(s)"), "visuals: " + res.o.checked);
+    assert.ok(res.o.checked.some((x) => /TMDL/.test(x)), "the model was not read");
+    assert.strictEqual(res.o.rulesRun, srv.loadRules().length, "a rule in the catalogue did not run");
+  });
+  check(label + ": the hand-added and non-ASCII content is in the manifest", () => {
+    const raw = Object.values(JSON.parse(fs.readFileSync(manifest, "utf8")).files).join("\n");
+    for (const re of g.has) assert.ok(re.test(raw), "missing " + re);
+  });
+  check(label + ": findings are exactly the recorded list", () => {
+    assert.deepStrictEqual(res.c, g.expected,
+      "validate_report now reports " + JSON.stringify(res.c) + ". Judge each change: a true defect goes "
+      + "into the recorded list with its reason, a finding on a correct report is a false positive in the rule.");
+  });
+  check(label + ": a zero is not a blind zero (removing version.json makes the validator say so)", () => {
+    const d = open();
+    const name = fs.readdirSync(d).find((x) => x.endsWith(".pbip")).replace(/\.pbip$/, "");
+    fs.rmSync(path.join(d, name + ".Report", "definition", "version.json"));
+    const broken = run(d).c;
+    assert.ok(broken["report-missing-version-json"] >= 1, JSON.stringify(broken));
+  });
+  for (const d of dirs) fs.rmSync(d, { recursive: true, force: true });
+}
+
 if (TEMP) fs.rmSync(TEMP, { recursive: true, force: true });
 
 for (const [s, n, d] of results) console.log(`  ${s}  ${n}${d ? "  <- " + d : ""}`);
