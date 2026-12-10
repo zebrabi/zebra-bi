@@ -11,7 +11,7 @@
 | Anything else | a table with inline charts, one row per member | comparing regions, products, segments |
 | Two to five columns, parent first (not time) | a collapsible table, one level per column | category > sub-category |
 
-`time_axis` names the period type and the format to send: `year` (2025), `semester` (2025-H1), `quarter` (2025-Q1), `month` (Jan), `yearmonth` (2025-01) or `date` (2025-01-31). Send the rows in time order. Prefer `yearmonth` once the year is known, so months of two years never merge. Without `time_axis` a time column is drawn as a table. A column with `time_axis` can never be part of a hierarchy, and `sort_by` is ignored on a time axis and on line and area charts.
+`time_axis` names the period type and the format to send: `year` (2025), `semester` (2025-H1), `quarter` (2025-Q1), `month` (Jan), `yearmonth` (2025-01) or `date` (2025-01-31). Send the rows in time order. Prefer `yearmonth` once the year is known, so months of two years never merge. Without `time_axis` a time column is drawn as the rows of a table, so leave it out only when the reader asks for one: time runs from left to right, structure (regions, products, accounts) from top to bottom. A column with `time_axis` can never be part of a hierarchy, and `sort_by` is ignored on a time axis and on line and area charts.
 
 The tool's own description and the `chart-from-data` skill carry the same rules; where they differ, the tool wins.
 
