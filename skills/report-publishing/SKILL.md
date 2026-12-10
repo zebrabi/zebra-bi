@@ -6,8 +6,8 @@ description: >-
   decision that has to be made before you publish, the Zebra licence in the service, and the
   post-publish refresh without which a report built from a portable .pbip is silently empty.
   Use when the user says "publish", "upload", "push to Fabric", "deploy the report", "share it
-  with the team", or asks why a published report shows no data. For authoring, use
-  report-authoring.
+  with the team", asks why a published report shows no data, or must verify in the service with
+  no Desktop. For authoring, use report-authoring.
 ---
 
 # Publishing
@@ -20,15 +20,15 @@ upload, download, update and delete, and it is good. It ships in the `powerbi-au
 the `.pbix` Imports call in `references/unreachable-source.md` needs no plugin and has been run end
 to end with data.
 
-Three things Microsoft's skill cannot know about. That is the whole of this skill.
+Three things Microsoft's skill cannot know about.
 
 ## 1. Before: pick the visual track, because publishing is when it stops being free
 
 The authoring default is **Tables+ and Charts+**. They are **not Power BI certified**;
 Tables, Charts and Cards are.
 
-**Both tracks publish and render in the service.** Do not talk anyone off the default on a worry
-that Tables+ or Charts+ will not survive the upload.
+**Both tracks publish and render in the service**, so the upload is no reason to leave the
+default.
 
 What Tables+ and Charts+ cost is everything *downstream*: **`exportToFile`, PDF export, PowerPoint export and
 e-mail subscriptions** all refuse uncertified visuals and draw an error symbol. So if any of those
@@ -40,10 +40,13 @@ re-done late.
 
 ## 2. Before: do not promise a render you have not seen
 
-Say what you actually checked; the claim table at the end is the vocabulary. A clean render on your
+Say what you checked; the claim table at the end is the vocabulary. A clean render on your
 machine is not evidence about anyone else's.
 
 With keys in the files, check each Zebra visual kept its licence; script rebuilds drop it.
+
+**No Desktop?** Verify in the service: `references/service-verify.md`, with what that cannot
+prove.
 
 ## 3. After: refresh, or ship an empty report
 
@@ -56,8 +59,8 @@ empty.** The shape to watch, and where this was seen, is a portable `.pbip` with
  because it needs to be recalculated or refreshed."
 ```
 
-**Do not go down the entity-name-mismatch trail**, which is where the generic advice points. The
-bindings are already correct, so a TMDL diff comes back clean and costs an hour.
+**Do not chase an entity-name mismatch**, where generic advice points: the bindings are correct;
+a TMDL diff wastes an hour coming back clean.
 
 **And no refresh helps when the service cannot reach the source**: personal workbook, local path,
 no gateway. Embed the rows or ship the `.pbix`: `references/unreachable-source.md`.

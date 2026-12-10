@@ -24,9 +24,11 @@ actually answer, picks the visuals for that, and tells you what it left out and 
 
 Four things, and the second and third catch most people out. A fifth is recommended.
 
-**1. Windows, with Power BI Desktop installed.** Zebra BI visuals render in Power BI Desktop, and
-there is no way around that. On a Mac it can write the files but cannot show you the result, so in
-practice this is a Windows tool.
+**1. Somewhere to render the report.** Zebra BI visuals render in Power BI, so the agent needs
+Power BI Desktop on Windows, or a Power BI workspace it can publish to and open in a browser (so
+far run on a Fabric capacity). With Desktop it checks each change on your machine. Without it, on a
+Mac for example, it publishes a copy to a workspace you name and checks it there; that route cannot
+tell you whether the files open in Desktop.
 
 **2. A Zebra BI licence, or a free trial.** The visuals need a licence on the machine that renders
 them. If you do not have one:
@@ -151,10 +153,8 @@ can tell you a column is bound to the wrong field or a formatting rule will be i
 tell you that revenue should be 4.2 million. Check the headline figures yourself.
 
 **The checker cannot see the rendered page.** It reads files. The agent does look at the page: it
-opens the report in Power BI Desktop, takes a screenshot of each page and checks what it sees.
-Look at the report yourself as well.
-
-**It is Windows only in practice**, because Power BI Desktop is.
+opens the report in Power BI Desktop, or in the Power BI service when there is no Desktop, takes a
+screenshot of each page and checks what it sees. Look at the report yourself as well.
 
 **It cannot keep your data away from your model provider.** Your agent host sends what the agent
 reads, including your data and screenshots of the report, to the model provider you configured. See

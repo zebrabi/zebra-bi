@@ -688,6 +688,20 @@ check("a VAR whose name merely CONTAINS a function name does not fire", () => {
   assert.ok(!c.has("dax-var-named-after-a-function"), "the collision is exact-match, not substring");
 });
 
+// ID and ROWS were refused by the engine as VAR names, in any case, while the controls below were
+// accepted. A stored measure using either publishes and then fails every query that touches it.
+fires("dax-var-named-after-a-function", "a VAR named id is caught",
+  "table V4\n\n\tmeasure 'Selected id' =\n\t\t\tVAR id = SELECTEDVALUE(Sales[Key])\n\t\t\tRETURN id\n\t\tformatString: 0\n");
+fires("dax-var-named-after-a-function", "a VAR named Rows (any case) is caught",
+  "table V5\n\n\tmeasure 'Row count' = VAR Rows = COUNTROWS(Sales) RETURN Rows\n\t\tformatString: #,##0\n");
+check("a VAR named idValue, idx, RowsCount or rs does NOT fire", () => {
+  const c = codes(project({ fact: CLEAN_MODEL, extraTmdl:
+    "table V6\n\n\tmeasure M =\n" +
+    "\t\t\tVAR idValue = 1\n\t\t\tVAR idx = 2\n\t\t\tVAR RowsCount = 3\n\t\t\tVAR rs = 4\n" +
+    "\t\t\tRETURN idValue + idx + RowsCount + rs\n" }));
+  assert.ok(!c.has("dax-var-named-after-a-function"), "the engine accepts these names");
+});
+
 fires("dax-unquoted-calculations-table", "an unquoted Calculations reference is caught",
   "table Calculations\n\n\tmeasure Z = 1\n\t\tformatString: #,##0\n" +
   "\ntable UsesIt\n\n\tmeasure U = COUNTROWS(Calculations)\n\t\tformatString: #,##0\n");

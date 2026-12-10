@@ -6,8 +6,8 @@ This file is about authoring Zebra BI reports in Power BI. Installing the plugin
 other agents, machines without git, private-preview access, and what to do when the install does
 not take.
 
-**Before anything here works you still need Windows with Power BI Desktop and a Zebra BI licence
-on the machine.** Those are in `POWER-BI.md` under *Before you start* and no install route changes
+**Before anything here works you still need somewhere to render the report (Power BI Desktop on
+Windows, or a Power BI workspace) and a Zebra BI licence.** Those are in `POWER-BI.md` under *Before you start* and no install route changes
 them.
 
 ## Which route is yours
