@@ -2,7 +2,7 @@
 name: report-publishing
 description: >-
   The Zebra-specific things to do around publishing a report to a Power BI or Fabric workspace.
-  Microsoft's powerbi-report-management skill does the upload; this covers the visual-track
+  Microsoft's powerbi-report-cli skill does the upload; this covers the visual-track
   decision that has to be made before you publish, the Zebra licence in the service, and the
   post-publish refresh without which a report built from a portable .pbip is silently empty.
   Use when the user says "publish", "upload", "push to Fabric", "deploy the report", "share it
@@ -12,7 +12,7 @@ description: >-
 
 # Publishing
 
-**Microsoft publishes Power BI reports. Use their skill.** `powerbi-report-management` owns the
+**Microsoft publishes Power BI reports. Use their skill.** `powerbi-report-cli` owns the
 upload, download, update and delete, and it is good. It ships in the `powerbi-authoring` plugin of
 `/plugin marketplace add microsoft/skills-for-fabric`. Do not reimplement any of it.
 
