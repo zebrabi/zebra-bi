@@ -49,7 +49,10 @@ A company brand (set with the `story-brand` skill) can set spelling, form of add
 
 - Every number in text matches its chart, from the same computation.
 - Compare like with like: full periods only, or label partial periods ("YTD Sep").
-- Same scale for charts that are compared side by side; say so when a chart ranks by % instead of absolute.
+- Same scale for charts that are compared side by side, and one scale only for values of one unit and of similar size; say so when a chart ranks by % instead of absolute.
+- A chart over time shows the full year or the last twelve months against PY (and PL where there is one); a shorter window gives its reason in the subtitle. A trend statement names what it counts, the window, and how the longer series runs.
+- On small counts a relative variance is large and says little (1 to 12 is +1,100%): give the absolute change.
+- A heading's figure is for the period and scope of the chart below it: a year-to-date total above a monthly chart reads as a contradiction. Status words ("on track", "behind") only where the chart draws the plan or comparison that shows it.
 
 ## STRUCTURE: title elements
 

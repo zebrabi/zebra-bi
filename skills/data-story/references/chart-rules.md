@@ -29,9 +29,10 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 ## Measures
 
 - One column per scenario: `Val` = actuals (AC), `PY` previous year, `PM` previous month (never both PY and PM), `PL` plan or budget, `FC` forecast.
-- `negative_impact: true` for costs, expenses, churn, defects: an increase is then red.
+- `negative_impact: true` for a measure where lower is better (costs, expenses, churn, defects, support tickets): an increase is then red. It is an argument of its own next to `measure`: inside `measure` the call is refused.
 - `measure.name` is the reader's word: "Sales", "Revenue", "Signups".
 - `additional_measures` lists further columns to show next to the measure (Units, Margin %), actuals only. A table shows each one, a chart only the first.
+- A rate (churn, conversion) sends fractions with `measure.format` `{"kind": "percent"}`, says in the subtitle what it is a share of (customers or revenue), and the text gives the counts behind it.
 
 ## Data shape
 
@@ -41,6 +42,8 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 - `columns` lists every column in row order; `rows` is at most 10,000 rows of 50 columns.
 - Numbers as numbers, not strings; nulls allowed for missing scenarios.
 - Keep a table to about 20 members. Group the tail into "Other" when there are more. For a ratio, an average or a stock value, compute the Other row from the source data.
+- The rows of one category are members of one dimension. A customer segment is not a row among products: its figures are already in the products' rows, so the summed total counts them twice. Give it a visual of its own.
+- Small multiples share one scale, so a group far smaller than the others draws as a flat line. When the groups differ that much in size, compare their sizes in a table (one row per group, AC against the comparison) and show each group's trend in a chart of its own.
 
 ## Labels (IBCS title elements)
 
@@ -57,4 +60,5 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 | Category with children | `variance`, two category columns |
 | Fastest growers | `variance`, sort `variance_rel_py` desc |
 | Long trend, no comparison | `line` |
+| A rate over time (churn %, conversion %) | `line` or `area`, time axis, percent format, `negative_impact` when lower is better |
 | What adds up to a total change | `waterfall` |
