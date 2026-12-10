@@ -4,18 +4,18 @@
 <!--
   Data story as a Claude artifact (a plain page), filled by scripts/artifact.py from story.json and the
   brand. The artifact host wraps it in its own document, so there is no doctype, html, head or body here.
-  Placeholders: PAGE_TITLE, FONT_LINK, BRAND_CSS, KICKER, LOGO, TITLE, SUBTITLE, KPIS, SECTIONS, NEXT,
+  Placeholders: COLUMN (the column width the pictures were drawn at, 47.5rem unless the story sets another), PAGE_TITLE, FONT_LINK, BRAND_CSS, KICKER, LOGO, TITLE, SUBTITLE, KPIS, SECTIONS, NEXT,
   FOOTER, LIVE. Each chart is a picture of the Zebra BI chart (charts/<id>.png, drawn at the column width
   and captured at 2x). A story's rows (a report from the report builder) put up to three cells side by side
   from 40rem up, each chart drawn at its cell's width; narrower screens stack them. With --live, LIVE holds the visuals' tool results and a minimal MCP Apps host that
   loads the Zebra BI renderer from the published file zebra-renderer.txt (a page that big inline is
-  refused at publish) and swaps each picture for the live chart once it has drawn; when the renderer cannot
-  load, the pictures stay. The charts are white by design, so the page is a deliberate light design.
+  refused at publish) and fades each live chart in over its picture once it has painted (the host sets
+  data-live="fade", then "ready", which drops the picture); when the renderer cannot load, the pictures stay. The charts are white by design, so the page is a deliberate light design.
 -->
 <style>
   :root { {{BRAND_CSS}}; color-scheme: light; }
   body { background: var(--paper); color: var(--ink); }
-  .zs { max-width: 47.5rem; margin-inline: auto; padding-block: 2.5rem 3rem;
+  .zs { max-width: {{COLUMN}}; margin-inline: auto; padding-block: 2.5rem 3rem;
     padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
     display: grid; gap: 2rem; font: 15px/1.6 var(--font-body); font-variant-numeric: tabular-nums; }
   .zs-mast { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: .6rem; border-bottom: 1px solid var(--hairline); }
@@ -37,9 +37,10 @@
   .zs b { font-weight: 600; }
   .zs-plate { position: relative; margin: 0; background: #fff; overflow: hidden; }
   .zs-plate img { display: block; width: 100%; max-width: 100%; height: auto; }
-  .zs-plate iframe { position: absolute; inset: 0 auto auto 0; width: 100%; height: 0; border: 0; visibility: hidden; background: #fff; }
+  .zs-plate iframe { position: absolute; inset: 0 auto auto 0; width: 100%; height: 0; border: 0; visibility: hidden; opacity: 0; background: #fff; transition: opacity .35s ease; }
+  .zs-plate[data-live] iframe { visibility: visible; opacity: 1; }
   .zs-plate[data-live="ready"] img { display: none; }
-  .zs-plate[data-live="ready"] iframe { position: static; display: block; visibility: visible; }
+  .zs-plate[data-live="ready"] iframe { position: static; display: block; }
   .zs-row { align-items: start; column-gap: 1.25rem; }
   .zs-cell { display: grid; gap: .6rem; min-width: 0; align-content: start; }
   .zs-note { font-size: .92rem; }

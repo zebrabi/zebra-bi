@@ -32,10 +32,10 @@ class Page(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
-    def page(self, live=False, story=None):
+    def page(self, live=False, story=None, width=A.WIDTH):
         story = story or json.loads(json.dumps(STORY))
         sizes = {vid: (760, 300) for vid in ARGS}
-        return A.assemble_page(story, results(), self.brand, sizes, live, "ab" * 32)
+        return A.assemble_page(story, results(), self.brand, sizes, live, "ab" * 32, width)
 
     def test_pictures_by_default(self):
         page = self.page()
@@ -66,6 +66,69 @@ class Page(unittest.TestCase):
         data = re.search(r'<script id="zebra-visuals" type="application/json">(.*?)</script>', page, re.S).group(1)
         self.assertNotIn("<", data)  # a result cannot close its script element
         self.assertEqual(json.loads(data), results())
+
+    def test_live_frames_start_one_at_a_time(self):
+        # every frame parses the whole renderer on the page's main thread: started together, no chart goes live
+        # until all have parsed, so the host starts the next frame once the last has loaded (or LOAD_WAIT passed)
+        page = self.page(live=True)
+        self.assertNotIn("plates.forEach(function (p) { load(p, url); });", page)
+        self.assertIn("plates.forEach(function (p) { ro.observe(p); });", page)  # queued in page order as observed
+        self.assertIn("if (busy || !queue.length) return;", page)
+        self.assertIn("timer = setTimeout(done, LOAD_WAIT);", page)
+        self.assertIn("f.removeEventListener('load', loaded); done();", page)
+
+    def test_live_charts_are_drawn_once(self):
+        # a width change used to send the figure back to its picture and load the renderer again (a flicker on every
+        # resize, and on every tab switch for figures that were hidden); now the drawn chart gets its new width in place
+        page = self.page(live=True)
+        self.assertNotIn("removeAttribute('data-live')", page)
+        self.assertNotIn("about:blank", page)
+        self.assertNotIn("addEventListener('resize'", page)
+        self.assertIn("new ResizeObserver(", page)
+        self.assertIn("method: 'ui/notifications/host-context-changed', params: { maxWidth: w, viewport: { width: w } }", page)
+        # a figure with no width (hidden) is not drawn until it has one
+        self.assertIn("while (queue.length && !queue[0].clientWidth) queue.shift();", page)
+
+    def test_live_charts_fade_in_once_painted(self):
+        # the swap used to be a hard cut at the renderer's size message, before the chart had necessarily painted;
+        # now the frame is shown once it holds a drawn chart and two frames have passed, fading in over the picture
+        page = self.page(live=True)
+        self.assertIn("if (st.sent) reveal(f, st);", page)
+        self.assertNotIn("if (st.sent) st.plate.setAttribute('data-live', 'ready');", page)
+        self.assertIn("win.requestAnimationFrame(function () { win.requestAnimationFrame(show); });", page)
+        self.assertIn("return r.width > 40 && r.height > 40 && !s.closest('button');", page)  # not the toolbar's icon
+        # a plain transition on a state the script sets; no CSS animation, no delay
+        self.assertIn("visibility: hidden; opacity: 0; background: #fff; transition: opacity .35s ease; }", page)
+        self.assertIn('.zs-plate[data-live] iframe { visibility: visible; opacity: 1; }', page)
+        self.assertIn('.zs-plate[data-live="ready"] img { display: none; }', page)
+        self.assertNotIn("@keyframes", page)
+        self.assertNotIn("animation", page)
+
+    def test_live_charts_are_never_left_invisible(self):
+        # both steps of the reveal run on timers, so a frame that never reports a paint (hidden mid-load, a stalled
+        # requestAnimationFrame, a virtual clock) still ends shown, and the end state does not wait for transitionend
+        page = self.page(live=True)
+        self.assertIn("var PAINT_WAIT = 600;", page)
+        self.assertIn("setTimeout(show, PAINT_WAIT);", page)
+        self.assertIn("var FADE = 350;", page)
+        self.assertIn("setTimeout(function () { st.plate.setAttribute('data-live', 'ready'); }, FADE);", page)
+        self.assertNotIn("addEventListener('transitionend'", page)
+        self.assertIn("transition: opacity .35s ease;", page)  # FADE matches the transition in the page's style
+
+    def test_a_chart_hidden_before_it_starts_is_not_drawn_at_zero_width(self):
+        page = self.page(live=True)
+        self.assertIn("var w = state.get(f).plate.clientWidth || state.get(f).width;", page)
+
+    def test_the_column_is_760_unless_the_story_sets_another(self):
+        self.assertIn(".zs { max-width: 47.5rem;", self.page())
+        self.assertIn(".zs { max-width: 60.5rem;", self.page(width=968))
+        self.assertEqual(A.page_width({}), 760)
+        self.assertEqual(A.page_width({"page_width": 968}), 968)
+        self.assertEqual(A.page_width({"page_width": 968}, 1000), 1000)  # --width wins
+        for bad in (300, 5000, "968", 968.0, True):
+            with self.subTest(width=bad), self.assertRaises(SystemExit):
+                A.page_width({"page_width": bad})
+        self.assertEqual(A.picture_widths(rows_story(), 968), {"v1": 474, "v2": 309, "v3": 309})
 
     def test_rows_put_cells_side_by_side(self):
         story = rows_story()
@@ -162,6 +225,18 @@ class Build(PdfBase):
         info = self.build()
         widths = {vid: A.png_size(info["files"]["charts/%s.png" % vid])[0] for vid in ARGS}
         self.assertEqual(widths, {"v1": 740, "v2": 480, "v3": 480})  # captured at 2x
+
+    def test_a_wider_page_draws_its_pictures_at_its_width(self):
+        story = json.loads(json.dumps(STORY))
+        story["page_width"] = 968
+        with open(os.path.join(self.story_dir, "story.json"), "w") as f:
+            json.dump(story, f)
+        info = self.build()
+        self.assertEqual(info["width"], 968)
+        for path in info["files"].values():
+            self.assertEqual(A.png_size(path)[0], 968 * 2)
+        with open(info["page"], encoding="utf-8") as f:
+            self.assertIn(".zs { max-width: 60.5rem;", f.read())
 
     def test_switching_back_from_live_drops_the_renderer(self):
         info = self.build(live=True)
