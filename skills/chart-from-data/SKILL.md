@@ -21,6 +21,7 @@ Before the first chart in a conversation, say in one line that its labels and ag
 5. Set `negative_impact` to `true` for costs and expenses, so an increase shows as bad.
 6. Totals are summed from the rows. That is wrong for a ratio, an average or a stock value, such as Margin %, an average price, headcount or a balance. For such a measure, compute the totals from the source data and send them in `totals`. Its description in the tool gives the row format and which totals to send. Leave `totals` out when every measure sums.
 7. To compare the same view across a few values of another dimension, such as regions or years, set `group_columns` and send one row per category and group. A chart becomes small multiples, and a table gets a column group per value. About six groups read well. Use a time period as a group only when the category has no `time_axis`.
+   To show how a total over time splits into parts, such as orders per month split into online, retail and partner, also set `stacked` to `true`: the groups stack in one chart with each column's total labelled. It needs a `time_axis`, one group column, `bar` or `area`, and actuals only.
 8. To show further measures next to the main one, such as units next to revenue, list their columns in `additional_measures`. They show actuals only. A table shows each one, a chart only the first.
 
 ## Pick the chart
