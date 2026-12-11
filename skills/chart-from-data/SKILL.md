@@ -30,13 +30,15 @@ Before the first chart in a conversation, say in one line that its labels and ag
 3. `waterfall` shows how parts add up to a total.
 4. `line` or `area` show a trend over time.
 
+A request for a **bridge** or a **walk** from plan or last year to actual (often called a waterfall) asks for `waterfall`, not `variance`. Send the contributors (cost centres, accounts, regions) as the category, with `Val` and the reference (`PL` or `PY`) in `measure`. A waterfall on such a category may be drawn as a table whose actuals cascade from zero, neither starting at the plan total nor ending at an actual total bar. Give the reference total, each contributor's variance and the actual total in the reply, at the chart's rounding, and when the chart draws it this way, say so in one line.
+
 A category with `time_axis` is drawn as a chart, and so are `line` and `area`. Any other category is drawn as a table with inline charts, rows for the categories and columns for the scenarios.
 
-Give the visual a short `title` that names the measure, and a `subtitle` with the unit and period, such as `EUR, FY2025`. Use `sort_by` with `sort_order` to rank categories, for example by `variance_abs_pl` descending to put the biggest amount above plan first. Variance sorts keep the sign, so `ascending` puts the biggest shortfall first.
+Give the visual a short `title` that names the measure, and a `subtitle` with the unit and period, such as `EUR, FY2025`. Name a currency only when the source names one; otherwise the unit is the scale alone (`thousands`) or nothing. Use `sort_by` with `sort_order` to rank categories, for example by `variance_abs_pl` descending to put the biggest amount above plan first. Variance sorts keep the sign, so `ascending` puts the biggest shortfall first.
 
 ## After the call
 
-The text result says what was drawn and lists every adjustment made to the request: a different chart type, a dropped scenario, ignored columns. Describe the visual from that text, not from your request. If the call returns an error, fix the input it names and call again.
+The text result says what was drawn and lists every adjustment made to the request: a different chart type, a dropped scenario, ignored columns. Describe the visual from that text, not from your request. Quote each figure as the chart labels it: the same value, rounding and unit (the chart's -1.1% is -1.1% in the text, never -1.2% from a separate calculation). Rounding further is fine (722.1K as 722k). If the call returns an error, fix the input it names and call again.
 
 Hosts that cannot display the visual show only that text, so keep your own summary of the main findings in the reply.
 

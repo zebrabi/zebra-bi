@@ -32,7 +32,7 @@ An explanation must come from the data (a split by region, product, customer). A
 | ΔPY, ΔPL | absolute variance to PY, to PL |
 | ΔPY%, ΔPL% | relative variance |
 
-Use these in subtitles and wherever a sentence names a scenario ("AC 2018 vs PY 2017"). Units are stated once per chart (`USD`, `USD k`) and never mixed within one story. Positive variances are good unless the measure is a cost (`negative_impact`), and the text says "up" or "down", never "positive variance" for a cost.
+Use these in subtitles and wherever a sentence names a scenario ("AC 2018 vs PY 2017"). Units are stated once per chart (`USD`, `USD k`) and never mixed within one story. A currency is stated only when the source names it (a column, a header, a note, or the user); with none named, amounts carry no currency sign or code. Positive variances are good unless the measure is a cost (`negative_impact`), and the text says "up" or "down", never "positive variance" for a cost.
 
 ## CONDENSE and SIMPLIFY
 
@@ -47,7 +47,7 @@ A company brand (set with the `story-brand` skill) can set spelling, form of add
 
 ## CHECK
 
-- Every number in text matches its chart, from the same computation.
+- Every number in text matches its chart, from the same computation: the key message, the KPI tiles and each heading quote the value the chart labels, at its rounding or rounder (722.1K as 722k), never a different figure at the same precision (the chart's -1.1% as -1.2%). A total in the text is the chart's total (summed from the rows sent, or the `totals` sent), not a separate calculation.
 - Compare like with like: full periods only, or label partial periods ("YTD Sep").
 - Same scale for charts that are compared side by side; say so when a chart ranks by % instead of absolute.
 

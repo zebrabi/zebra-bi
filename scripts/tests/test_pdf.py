@@ -135,6 +135,32 @@ class Page(Base):
         for vid in ARGS:
             self.assertIn('<iframe data-v="%s"' % vid, page)
 
+    def test_the_printed_page_hides_the_renderer_settings_button(self):
+        # A printed chart cannot open its settings, so pdf.py assembles with static=True; without it the
+        # renderer is embedded unchanged.
+        story = json.loads(json.dumps(STORY))
+        with contextlib.redirect_stdout(io.StringIO()):
+            results = S.render_visuals(self.story_dir, story)
+        path, meta = S.renderer()
+        hidden = json.dumps(S.STATIC_STYLE)[1:-1].replace("<", "\\u003c")  # as embedded in the page
+        self.assertIn(hidden, S.assemble(story, results, meta, path, B.load(start=self.tmp), static=True))
+        self.assertNotIn(hidden, S.assemble(story, results, meta, path, B.load(start=self.tmp)))
+        printed, saved = [], (P.print_page, SN.find_chrome)
+
+        class Printed(Exception):
+            pass
+
+        def print_page(page_html, binary, brand, layout=None):
+            printed.append(page_html)
+            raise Printed  # stop the build here; nothing is printed
+        P.print_page, SN.find_chrome = print_page, lambda: sys.executable
+        try:
+            with self.assertRaises(Printed), contextlib.redirect_stdout(io.StringIO()):
+                P.build(self.story_dir)
+        finally:
+            P.print_page, SN.find_chrome = saved
+        self.assertIn(hidden, printed[0])
+
     def test_rows_put_cells_side_by_side(self):
         story = rows_story()
         with contextlib.redirect_stdout(io.StringIO()):
