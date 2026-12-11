@@ -1,0 +1,46 @@
+name: Microsoft validator
+
+# Advisory. Microsoft publishes a validator for Power BI report projects
+# (@microsoft/powerbi-report-authoring-cli, MIT). It reads a project against Microsoft's own schemas,
+# and the plugin's checker in mcp/ reads it against the plugin's rules; the two overlap only a little.
+# This job runs the validator over what the plugin writes and prints each finding as a warning
+# annotation, so a pull request that changes the writer shows what Microsoft's tool says about it.
+#
+# It does not gate anything. Findings never fail the job, and the job is not one of the checks the
+# develop ruleset requires. It does fail, in red, when the validator cannot be installed or run or
+# prints something that is not a report, so a skipped check cannot pass for a clean one.
+#
+# Nothing is added to the repository: the package is fetched by npx into a temp folder at run time,
+# so there is no package.json and no lockfile (the checker workflow fails on both). The version is
+# pinned to an exact release; raise it here, in one line, and read what changes in the job log.
+#
+# .github/microsoft-validator-allowlist.json lists the codes that are not reported, with a reason
+# for each. No `paths:` filter, for the reason given in checker.yml.
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VALIDATOR_PACKAGE: "@microsoft/powerbi-report-authoring-cli@0.5.0"
+
+jobs:
+  validator:
+    name: Microsoft validator (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+
+      - name: Validate what write_project writes and the sales-variance fixture
+        run: node .github/scripts/microsoft-validator.js
