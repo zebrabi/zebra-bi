@@ -87,15 +87,19 @@ jobs:
             exit 1
           }
 
-      # The release commit changes only the version line of the two manifests, so the CI that passed
-      # on $GITHUB_SHA covers it. sed rather than jq keeps the files' formatting.
+      # The release commit changes only the version line of the two manifests and of each use-case
+      # plugin's manifest, which use-cases/build.js copies from .claude-plugin/plugin.json, so the CI
+      # that passed on $GITHUB_SHA covers it. sed rather than jq keeps the files' formatting.
       - name: Bump the version
         run: |
           sed -i -E "s/^(  \"version\": )\"[^\"]*\"/\1\"$VERSION\"/" .claude-plugin/plugin.json plugin.json
-          test "$(jq -er .version .claude-plugin/plugin.json plugin.json | sort -u)" = "$VERSION"
-          test "$(git diff --numstat | awk '{print $1, $2, $3}')" = "$(printf '1 1 .claude-plugin/plugin.json\n1 1 plugin.json')"
+          node use-cases/build.js
+          manifests=$(printf '%s\n' .claude-plugin/plugin.json plugin.json plugins/*/.claude-plugin/plugin.json)
+          test "$(jq -er .version $manifests | sort -u)" = "$VERSION"
+          test "$(git diff --numstat | awk '{print $1, $2, $3}' | sort)" = "$(sed 's/^/1 1 /' <<< "$manifests" | sort)"
+          test -z "$(git status --porcelain --untracked-files=all | grep -v '^ M ')"
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -q -m "Release v$VERSION" -- .claude-plugin/plugin.json plugin.json
+            commit -q -m "Release v$VERSION" -- $manifests
           echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           git show --stat HEAD
 

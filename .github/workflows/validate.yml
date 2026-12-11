@@ -26,10 +26,21 @@ jobs:
       - name: Claude marketplace and plugin
         run: npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict .
 
+      # plugins/ and the marketplace entries beside zebra-bi are built from use-cases/use-cases.json
+      # and skills/; a skill edit that skips the rebuild fails here.
+      - name: Use-case plugins are up to date
+        run: node use-cases/build.js --check
+
+      - name: Use-case plugins
+        run: |
+          for plugin in plugins/*/; do
+            npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict "$plugin"
+          done
+
       - name: Agent Plugins schemas
         run: |
           uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json plugin.json
-          uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/mcp.schema.json mcp.json
+          uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/mcp.schema.json mcp.json plugins/*/mcp.json
 
       - name: Skills
         run: |
@@ -39,8 +50,8 @@ jobs:
 
       - name: One plugin version and one server URL in every manifest
         run: |
-          versions=$(jq -er .version .claude-plugin/plugin.json plugin.json | sort -u)
-          urls=$(jq -er '.mcpServers["zebra-bi"].url' .mcp.json mcp.json)
+          versions=$(jq -er .version .claude-plugin/plugin.json plugin.json plugins/*/.claude-plugin/plugin.json | sort -u)
+          urls=$(jq -er '.mcpServers["zebra-bi"].url' .mcp.json mcp.json plugins/*/.mcp.json plugins/*/mcp.json)
           urls=$(sort -u <<< "$urls")
           echo "versions: $versions"
           echo "urls: $urls"

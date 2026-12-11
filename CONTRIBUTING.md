@@ -25,10 +25,18 @@ python3 -I -m unittest discover -s scripts/tests
 (cd mcp && for t in test-*.js; do node "$t"; done)
 (cd skills/report-authoring && sha256sum -c .bundle-sha256)
 node microsoft-365/test-build.js
+node use-cases/build.js --check
+for plugin in plugins/*/; do npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict "$plugin"; done
 for g in .github/scripts/check-*.js; do node "$g"; done
 ```
 
 The Python line needs Chrome, Edge or Chromium for the two PDF build tests; without one they are skipped. The Node lines need Node 20 or 22, with nothing to install; the `mcp/`, `.bundle-sha256` and `check-*.js` lines are the Power BI part. `microsoft-365/test-build.js` runs in no workflow, so run it on every change that adds or edits a skill and say so in the pull request: a skill missing from `microsoft-365/config.json`, or an included skill that names an excluded one, passes CI and fails only there.
+
+## Use-case plugins
+
+The marketplace lists the generic plugin, `zebra-bi` (the repository root), and beside it one plugin per use case, such as `zebra-bi-variance-reports`. Each has its own name, description, keywords and a subset of `skills/`, and connects to the same hosted server. `use-cases/use-cases.json` is the only place they are written; `node use-cases/build.js` writes each one's folder under `plugins/` and its entry in `.claude-plugin/marketplace.json`, and `--check` (run by `validate`) fails when either is out of date. So a change to a skill that a use-case plugin carries is one commit with the rebuilt `plugins/`.
+
+Each folder is a complete plugin, because Claude Code installs only the folder an entry names: copies of the listed skills, `scripts/`, `assets/` or `mcp/` when a listed skill needs them, the licence files, its own `.mcp.json` and, for GitHub Copilot CLI, its own `mcp.json`. Both carry the hosted server at the same URL as the root, with a static `X-Zebra-Plugin` header naming the plugin, so the server can count use per plugin; a Claude Code request with no header comes from the generic plugin or a server added by hand. The root carries no header, and a released header value never changes, because Claude Code keys a stored sign-in on the server name, URL and headers: a changed value signs every user of that plugin out. Claude Code connects to a URL once: with two of these plugins installed it keeps the first plugin's server, so there is one connection and one sign-in, and the header is the first plugin's. A skill that names another skill the plugin leaves out fails the build unless `use-cases.json` gives the reason under `mayName`.
 
 ## Power BI report authoring
 

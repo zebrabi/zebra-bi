@@ -19,6 +19,7 @@ What you can do with it:
 | A story page | claude.ai, as a private page that only you can open until you share it | Only when you ask for an artifact page |
 | A Power BI project | Nowhere. The checker reads it on your machine and has no network access | Never |
 | The range you select in Excel for `excel-visual` | Into a new workbook, as a copy with no sensitivity label, which Excel may save to your OneDrive or SharePoint. The Zebra BI Charts or Tables for Office add-in, loaded from the Office Store, handles the figures under its own terms. The script itself sends nothing | Each time you run it |
+| The name of the use-case plugin you installed, such as `variance` (the `X-Zebra-Plugin` header). No personal data | Zebra BI's chart service, `mcp.zebrabi.com` | With each request from a use-case plugin; the complete plugin sends none |
 | Usage tracking | The plugin has none | Never |
 
 The table covers what the plugin adds. Your assistant itself reads the data you give it, as it does with any file you share with it, under its provider's terms. Labels are your data's own names, so a chart by customer sends customer names. Leave out anything that should not leave your machine; each skill reminds you before its first chart. The full list, with what is saved on your machine and how sign-in works, is under [What this plugin sends and runs](#what-this-plugin-sends-and-runs).
@@ -114,8 +115,9 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 | `mcp/` | The Power BI checker, started by `.mcp.json` as `zebra-bi-reports`: plain Node.js, no dependencies |
 | `perf/`, `.github/scripts/` | The gates on the Power BI skills: context budget, stated rule count, public surface, tenant identifiers |
 | `microsoft-365/` | The build of the Microsoft 365 Copilot app package from `skills/`, `mcp/` and the manifests |
+| `use-cases/`, `plugins/` | The use-case plugins in the marketplace beside `zebra-bi`: `use-cases/use-cases.json` names each one and its skills, and `use-cases/build.js` writes its folder under `plugins/` and its marketplace entry |
 
-`skills/report-authoring/` is generated from a private source and is never edited here.
+`skills/report-authoring/` is generated from a private source and is never edited here. `plugins/` is built by `node use-cases/build.js` and is never edited by hand either.
 
 `node microsoft-365/build.js` builds the Microsoft 365 Copilot app package: the Zebra BI connector, the chart, data story, in-Excel and Power BI skills, and the checker as scripts inside report-authoring. The Copilot-specific text lives in `microsoft-365/overlay/` and is applied at build time, so the skills here stay the only copy. [`microsoft-365/README.md`](microsoft-365/README.md) covers what the build changes and why.
 
@@ -123,7 +125,7 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 
 ## Versions
 
-The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `.claude-plugin/plugin.json` and `plugin.json`, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
+The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `.claude-plugin/plugin.json` and `plugin.json`, and in each use-case plugin under `plugins/`, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
 
 Releases are cut from `develop`; `CONTRIBUTING.md` covers how.
 

@@ -14,6 +14,15 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- Use-case plugins in the marketplace, beside the complete `zebra-bi` plugin: Variance Reports, P&L Reports,
+  KPI Dashboards, Sales Reports and Report Builder, which carries the Power BI authoring skills and the
+  checker. Each is a folder under `plugins/`, built by `node use-cases/build.js` from
+  `use-cases/use-cases.json` and `skills/`, and sends an `X-Zebra-Plugin` header naming it to the hosted
+  server. A change to a skill or to `mcp/` that a use-case plugin carries is one commit with the rebuilt
+  `plugins/`, and `validate` fails when they differ.
+- Changed: the plugin and marketplace descriptions say what the plugin does instead of naming the protocol.
+  The complete plugin's `.mcp.json` is unchanged and sends no header, so existing sign-ins stay.
+
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and

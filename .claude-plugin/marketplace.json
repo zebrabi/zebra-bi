@@ -1,6 +1,6 @@
 {
   "name": "zebrabi",
-  "description": "The Zebra BI plugin, which bundles the MCP connector with the skills that put it to work, for AI assistants and coding agents.",
+  "description": "The Zebra BI plugin, and use-case plugins built from it: IBCS-style charts and tables of your business data in the conversation, variance analysis, data stories, and Power BI reports checked before Power BI Desktop opens them.",
   "owner": {
     "name": "Zebra BI",
     "url": "https://zebrabi.com"
@@ -9,7 +9,78 @@
     {
       "name": "zebra-bi",
       "source": "./",
-      "description": "The Zebra BI MCP connector bundled with the skills that put it to work: interactive IBCS-style charts and tables of your business data, variance explanations, and data stories you can export as a PDF, a shareable artifact page, or PowerPoint and Excel files with live Zebra BI visuals. It also authors Zebra BI reports in a Power BI project (PBIP) and checks them before Power BI Desktop opens them."
+      "description": "The Zebra BI plugin draws your business data as interactive IBCS-style charts and tables, explains variances, and exports data stories as a PDF, a shareable page, or PowerPoint and Excel files with live Zebra BI visuals. It also authors Zebra BI reports in a Power BI project (PBIP) and checks them before Power BI Desktop opens them."
+    },
+    {
+      "name": "zebra-bi-variance-reports",
+      "source": "./plugins/zebra-bi-variance-reports",
+      "description": "Budget vs actual and variance analysis, drawn as a variance chart or table.",
+      "keywords": [
+        "variance",
+        "variance-analysis",
+        "variance-report",
+        "budget-vs-actual",
+        "actual-vs-plan",
+        "ibcs",
+        "charts"
+      ]
+    },
+    {
+      "name": "zebra-bi-pl-reports",
+      "source": "./plugins/zebra-bi-pl-reports",
+      "description": "Income statement and P&L with variances to plan and prior year.",
+      "keywords": [
+        "p-and-l",
+        "pnl",
+        "income-statement",
+        "profit-and-loss",
+        "variance",
+        "ibcs",
+        "charts"
+      ]
+    },
+    {
+      "name": "zebra-bi-kpi-dashboards",
+      "source": "./plugins/zebra-bi-kpi-dashboards",
+      "description": "KPI dashboard and CFO dashboard: up to 6 IBCS-style charts and tables side by side in the conversation.",
+      "keywords": [
+        "kpi",
+        "kpi-dashboard",
+        "cfo-dashboard",
+        "dashboard",
+        "scorecard",
+        "ibcs",
+        "charts"
+      ]
+    },
+    {
+      "name": "zebra-bi-sales-reports",
+      "source": "./plugins/zebra-bi-sales-reports",
+      "description": "Sales and revenue by region, product and period.",
+      "keywords": [
+        "sales",
+        "sales-report",
+        "sales-dashboard",
+        "revenue",
+        "revenue-by-region",
+        "sales-vs-plan",
+        "ibcs",
+        "charts"
+      ]
+    },
+    {
+      "name": "zebra-bi-report-builder",
+      "source": "./plugins/zebra-bi-report-builder",
+      "description": "Build Power BI report pages with an agent, checked before you open them.",
+      "keywords": [
+        "power-bi",
+        "pbip",
+        "pbir",
+        "tmdl",
+        "report-authoring",
+        "ibcs",
+        "zebra-bi-visuals"
+      ]
     }
   ]
 }

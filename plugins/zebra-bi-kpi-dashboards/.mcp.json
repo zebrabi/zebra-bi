@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "zebra-bi": {
+      "type": "http",
+      "url": "https://mcp.zebrabi.com/mcp",
+      "headers": {
+        "X-Zebra-Plugin": "kpi"
+      }
+    }
+  }
+}
