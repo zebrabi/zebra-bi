@@ -83,17 +83,47 @@ function stableId(seed) {
 // --- Tables: per-column settings -------------------------------------------------------------
 
 /**
+ * The key set a Desktop save writes for a column's `tableView`, with its default values. A table-mode
+ * view object that lacks all of the numeric/visibility keys draws an empty table, so
+ * `encodeTableColumns` starts from this and lets the caller's values win. `showAsTable` here is the
+ * integer enum (0 not set, 1 number, 2 in-cell chart), not the boolean at `chartSettings`.
+ */
+const TABLE_VIEW_DEFAULTS = Object.freeze({
+  bold: false, decimalPlaces: -1, displayUnits: "Default", textColor: "", backgroundFill: "",
+  markerStyle: 5, border: "", showAsTable: 0, hidden: false, valueChart: 0, absoluteChart: 0,
+  hiddenFromGroups: [], columnFixedWidth: 200,
+});
+
+// Table-view keys a caller may set; the rest of the set keeps its default.
+const TABLE_VIEW_PASSTHROUGH = ["decimalPlaces", "displayUnits", "border", "valueChart", "absoluteChart"];
+
+/**
  * `chartSettings.columnSettings`.
  *
  * The full key set is always emitted on the view object. Dropping a key from `chartView` does
  * not fall back to a default: Zebra reads undefined where it expects an empty string and the
  * chart cells render solid black. So a partial view object is not accepted, it is completed.
  *
+ * In table mode the view object is the full Desktop `tableView` key set (TABLE_VIEW_DEFAULTS). A
+ * `tableView` that carries only the styling keys draws an EMPTY table (the numbers are in the page
+ * and the table has no size), and the visual draws again once at least one of `decimalPlaces`,
+ * `displayUnits`, `border`, `hidden`, `valueChart`, `absoluteChart` or `hiddenFromGroups` is
+ * present. So the encoder writes every key and the caller's values replace the defaults.
+ * `columnFixedWidth` is part of that set but does not set a column's width: the width comes from
+ * the `categorySettings` width setting.
+ *
  * `showAsTable` is never exposed. The same name is a BOOLEAN at `chartSettings` and an INTEGER
  * ENUM here, and the wrong type is silently ignored. The caller says `inCellChart` and the
- * encoder picks the type for the position it is writing.
+ * encoder picks the type for the position it is writing. The enum is 0 not set, 1 number, 2
+ * in-cell chart. 0 is the visual's default and a column left at 0 can still draw bars or pins, so
+ * `inCellChart: "none"` writes 1 (the number alone) and `"bar"` writes 2.
+ *
+ * `hidden` is written inside the view object only. `hiddenFromGroups` is written there and at
+ * column level (see the comment where they are written). `valueKeys` (or `roles`, from which the
+ * scenario columns and the value column's header names are derived) lets the encoder warn when the hidden columns cover every numeric
+ * Values column, which leaves Tables+ with nothing to draw.
  */
-function encodeTableColumns({ columns, mode, legalKeys } = {}) {
+function encodeTableColumns({ columns, mode, legalKeys, roles, valueKeys } = {}) {
   need(Array.isArray(columns) && columns.length, "columns is required and needs at least one entry");
   need(mode === "table" || mode === "chart",
     "mode must be 'table' or 'chart'. tableView is read only when chartSettings.showAsTable is "
@@ -126,21 +156,73 @@ function encodeTableColumns({ columns, mode, legalKeys } = {}) {
                      "pbiFormatString"]) {
       if (k in c) col[k] = c[k];
     }
-    if (c.hidden === true) col.hidden = true;
-    if (Array.isArray(c.hideFromGroups)) {
+    // `hidden` is written inside the view object only (`<view>.hidden`): a column-level `hidden`
+    // does not hide the column, including under a licence. `hiddenFromGroups` is also kept at
+    // column level, as before.
+    const hiddenFromGroups = Array.isArray(c.hideFromGroups)
       // Preserve the caller's JS types. Stringifying a numeric group value is the suspected
       // cause of hiddenFromGroups working on one scenario and not another.
-      col.hiddenFromGroups = c.hideFromGroups;
-    }
-    // The full key set, always. Absent is not the same as empty here.
-    col[view] = {
-      showAsTable: c.inCellChart === "bar" ? 2 : 0,
+      ? { hiddenFromGroups: c.hideFromGroups } : {};
+    Object.assign(col, hiddenFromGroups);
+    // The full key set, always. Absent is not the same as empty here. `showAsTable` is the integer
+    // enum: "none" is 1 (number only), because 0 (not set) can still draw bars or pins. With no
+    // `inCellChart` the key stays 0, so the visual keeps its own default for that column.
+    const styled = {
+      showAsTable: c.inCellChart === "bar" ? 2 : c.inCellChart === "none" ? 1 : 0,
       backgroundFill: c.backgroundFill ?? "",
       textColor: c.textColor ?? "",
       markerStyle: c.markerStyle ?? "",
       bold: c.bold === true,
+      ...(c.hidden === true ? { hidden: true } : {}),
+      ...hiddenFromGroups,
     };
+    if (mode === "table") {
+      // Desktop's full set. The caller's values replace the defaults; a key the caller did not set
+      // keeps the default (markerStyle 5, not the chart view's empty string).
+      const set = { ...TABLE_VIEW_DEFAULTS, hiddenFromGroups: [] };
+      for (const [k, v] of Object.entries(styled)) {
+        if (k === "markerStyle" && c.markerStyle === undefined) continue;
+        set[k] = v;
+      }
+      for (const k of TABLE_VIEW_PASSTHROUGH) if (c[k] !== undefined) set[k] = c[k];
+      col[view] = set;
+    } else {
+      const ignored = TABLE_VIEW_PASSTHROUGH.filter((k) => c[k] !== undefined);
+      if (ignored.length) {
+        warnings.push(`Column '${c.key}': ${ignored.join(", ")} apply to the table view only and `
+          + `were not written in chart mode. Use mode 'table' with chartSettings.showAsTable true.`);
+      }
+      col[view] = styled;
+    }
     out[c.key] = col;
+  }
+
+  // Tables+ draws nothing, comment box included, when every numeric Values column is hidden.
+  // Each numeric column is listed with every key that addresses it; it counts as hidden when any
+  // of those keys is hidden.
+  let numeric = null;
+  if (Array.isArray(valueKeys)) numeric = valueKeys.map((k) => [k]);
+  else if (roles != null) {
+    need(typeof roles === "object", "roles must be an object of role counts or binding arrays, keyed by role");
+    const { value, references } = tableReferences(roles);
+    // The value column can also be keyed by its header name. When Values is a binding array, the
+    // first binding's displayName, nativeQueryRef and property all name that column.
+    const namesOf = (b) => (typeof b === "string" ? [b.slice(b.lastIndexOf(".") + 1)]
+      : b && typeof b === "object" ? [b.displayName, b.nativeQueryRef, b.property] : [])
+      .filter((n) => typeof n === "string" && n !== "");
+    const valuesBound = value === "actual" ? roleCount(roles.Values) : 0;
+    const bindings = Array.isArray(roles.Values) ? roles.Values : [];
+    // Further Values measures are numeric columns too, keyed only by their names. Given as a bare
+    // count they have no key at all, so they never count as hidden and the warning stays silent.
+    const extra = Array.from({ length: Math.max(0, valuesBound - 1) }, (_, i) => namesOf(bindings[i + 1]));
+    numeric = [...(value ? [[...new Set([value, ...namesOf(valuesBound ? bindings[0] : null)])]] : []),
+      ...extra, ...references.map((r) => [r])];
+  }
+  const hiddenKey = (keys) => keys.find((k) => out[k] && out[k][view].hidden === true);
+  if (numeric && numeric.length && numeric.every(hiddenKey)) {
+    warnings.push(`The hidden columns cover every numeric Values column (${numeric.map(hiddenKey).join(", ")}). `
+      + `Tables+ draws nothing when its numeric Values column is hidden. Keep one visible, drawn `
+      + `in a colour that matches the background if it must not show, or drop the comparison instead.`);
   }
 
   return emit("chartSettings.columnSettings", out, {
@@ -898,9 +980,14 @@ function computedRowsSortedByValue(objects, categoryNames) {
     .map((n) => n.toLowerCase()));
   const named = typeof columnName === "string" && columnName !== "";
   if (named && own.has(columnName.toLowerCase())) return null;
-  const settings = blobOf(groupProps(objects, "chartSettings").columnSettings);
-  if (named && settings && typeof settings === "object" && settings[columnName]
-      && settings[columnName].hidden === true) return null;
+  const chartSettings = groupProps(objects, "chartSettings");
+  const settings = blobOf(chartSettings.columnSettings);
+  // `hidden` is written at column level and inside the view object. Only the view the visual reads
+  // counts: tableView when chartSettings.showAsTable is true, chartView otherwise.
+  const asTable = plainLiteral(chartSettings.showAsTable);
+  const view = asTable === true || asTable === "true" ? "tableView" : "chartView";
+  const hiddenCol = named && settings && typeof settings === "object" ? settings[columnName] : null;
+  if (hiddenCol && (hiddenCol.hidden === true || hiddenCol[view]?.hidden === true)) return null;
   const byValue = categorySort === 1 || categorySort === 2
     || (categorySort === 0 && named && chartSort === undefined);
   return byValue ? { columnName: named ? columnName : null, categorySort, chartSort: chartSort ?? null,

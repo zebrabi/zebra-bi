@@ -107,6 +107,25 @@ though they shipped would misrepresent what anyone could have installed.
   but carries `-percent` or repeated entries is written as given, with a warning naming the pairs-only
   form; it is not rewritten, because dropping entries moves later ones into earlier slots and can
   change what a correct table draws.
+- Changed: `encode_table_columns`. `inCellChart: "none"` writes `showAsTable: 1` (the number alone) instead of
+  `0`: 0 means not set, and a column left at 0 can still draw bars or pins in chart view. A column with no
+  `inCellChart` still writes 0, so the visual keeps its own default. `hidden` is written inside the view
+  object (`tableView` or `chartView`, whichever the mode names) and `hiddenFromGroups` there and at column
+  level: a column-level `hidden` left a percent comparison column on screen. The computed-rows sort warning now treats a
+  column as an order column when it is hidden at column level or in the view object the mode reads
+  (`tableView` when `chartSettings.showAsTable` is true, `chartView` otherwise). The encoder warns when the
+  hidden columns cover every numeric Values column (pass `roles` or `valueKeys`; the writers pass a Tables
+  visual's bindings), and counts the value column hidden by its header name too. Tables+ drew nothing with a
+  single numeric Values column hidden on 30 Nov; several scenarios hidden together were not rendered.
+- Changed: `encode_table_columns` in table mode writes the full Desktop `tableView` key set for every column
+  (`bold`, `decimalPlaces`, `displayUnits`, `textColor`, `backgroundFill`, `markerStyle`, `border`,
+  `showAsTable`, `hidden`, `valueChart`, `absoluteChart`, `hiddenFromGroups`, `columnFixedWidth`), with
+  defaults for what the caller did not set. A `tableView` with only the styling keys drew an empty Tables+
+  visual. `decimalPlaces`, `displayUnits`, `border`, `valueChart` and `absoluteChart` can now be set per
+  column in table mode (a warning in chart mode, where they are not written). `hidden` is written only
+  inside the view object: the column-level copy is dropped, because it did not hide the column.
+  `columnFixedWidth` is written at its default and is not a width control; the column width is the
+  `categorySettings` width. Chart mode is otherwise unchanged.
 - New tool `write_project`: a complete Power BI project from a folder of flat files (CSV, TSV, pipe
   or semicolon text, JSON arrays). It writes the `.pbip`, `definition.pbir`, `report.json` (with
   `publicCustomVisuals` taken from the visuals on the pages), the pages, `definition.pbism`,
