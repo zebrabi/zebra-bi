@@ -65,6 +65,7 @@ const propose = require("./propose.js");
 const profSource = require("./profile-source.js");
 const project = require("./project.js");
 const measures = require("./measures.js");
+const inspect = require("./inspect.js");
 
 // --- reading the project ------------------------------------------------------------------
 
@@ -1098,6 +1099,7 @@ const TOOLS = [
       required: ["path"],
     },
   },
+  inspect.INSPECT_REPORT,
 ];
 
 // --- JSON-RPC over stdio --------------------------------------------------------------------
@@ -1144,6 +1146,10 @@ function callTool(name, args) {
   }
   if (name === "profile_project") {
     const out = profileProjectTool(a);
+    return reply(out, out.ok === false);
+  }
+  if (name === "inspect_report") {
+    const out = inspect.inspectReport(a);
     return reply(out, out.ok === false);
   }
   if (name === "profile_source") {
