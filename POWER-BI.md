@@ -142,6 +142,12 @@ We recommend installing Node. If you cannot, for example because your IT team bl
 else works the same and you simply do not get those checks. The doctor tells you whether the
 checker is running.
 
+The checker never sends your project anywhere. After each of its tools runs, it sends Zebra BI one
+small usage event (which tool ran, whether it succeeded, how long it took, and counts, with no
+path, name, title or data value); the README lists every field under "What this plugin sends and
+runs". Set `ZEBRA_BI_USAGE_EVENTS=0` or `DO_NOT_TRACK=1` in the environment your agent host starts
+the checker with to turn it off.
+
 ## What it cannot do
 
 Worth knowing before you start, so nothing here surprises you later.
