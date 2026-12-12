@@ -1,6 +1,6 @@
 # Contributing
 
-The plugin root is the repository root. Skills live in `skills/<name>/SKILL.md`, with `name` equal to the folder and only spec frontmatter (`name`, `description`, `license`, `compatibility`, and `metadata` for the host tags of a skill that runs inside Excel). The skills must never contradict the `render_visual` and `render_dashboard` tool descriptions; where they would, the tool wins and the skill changes.
+The plugin root is the repository root. Skills live in `skills/<name>/SKILL.md`, with `name` equal to the folder and only spec frontmatter (`name`, `description`, `license`, `compatibility`, and `metadata` for the host tags of a skill that runs inside Excel). The skills must never contradict the `render_visual`, `render_dashboard` and `render_next_visual` tool descriptions; where they would, the tool wins and the skill changes.
 
 ## Branches
 
