@@ -8,7 +8,9 @@ real token store or report folder.
 import json, os, sys, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 sys.path.insert(0, HERE)
 
 import report as R  # noqa: E402

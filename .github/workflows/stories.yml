@@ -29,4 +29,4 @@ jobs:
 
       # Standard library only. The runner's Chrome lets the two PDF build tests run instead of skipping.
       - name: Story scripts
-        run: python3 -I -m unittest discover -s scripts/tests
+        run: python3 -I -m unittest discover -s tests/scripts

@@ -115,6 +115,10 @@ default copies to `~\.agents\skills`. `-Destination <path>` puts them somewhere 
 `-WhatIf` shows you what it would do and writes nothing. It refuses to run if the source folders
 are missing rather than creating an empty install.
 
+In a clone of this repository the `skills` and `mcp` folders are in `plugins\zebra-bi`; in the
+release zip they are at the top. The paths below are written for the zip, so in a clone put
+`plugins\zebra-bi\` in front of them. `install.ps1` finds either.
+
 By hand, if you would rather see it:
 
 ```powershell

@@ -6,18 +6,20 @@ in it must never redirect a build's writes to a file outside it.
 import importlib.util, os, shutil, sys, tempfile, unittest, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 
 import artifact as A  # noqa: E402
 import brand as B  # noqa: E402
 import story as S  # noqa: E402
 from zoffice import ooxml as X, snapshot as SN  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("zs_profile_h", os.path.join(os.path.dirname(HERE), "profile.py"))
+_spec = importlib.util.spec_from_file_location("zs_profile_h", os.path.join(SCRIPTS, "profile.py"))
 PR = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(PR)
 
-PNG = os.path.join(os.path.dirname(HERE), "..", "assets", "brand", "snapshot-placeholder.png")
+PNG = os.path.join(PLUGIN, "assets", "brand", "snapshot-placeholder.png")
 
 
 class Writes(unittest.TestCase):

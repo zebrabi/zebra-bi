@@ -17,8 +17,8 @@ const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const e = require("./encoders.js");
-const srv = require("./server.js");
+const e = require("../../plugins/zebra-bi/mcp/encoders.js");
+const srv = require("../../plugins/zebra-bi/mcp/server.js");
 
 const results = [];
 const check = (name, fn) => {

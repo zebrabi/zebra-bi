@@ -5,7 +5,9 @@ import json, os, re, shutil, sys, tempfile, unittest, zipfile
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 
 import brand as B  # noqa: E402
 from zoffice import check as C, ooxml as X, pptx as P, template as T  # noqa: E402

@@ -28,9 +28,9 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
-const w = require("./writers.js");
-const e = require("./encoders.js");
-const srv = require("./server.js");
+const w = require("../../plugins/zebra-bi/mcp/writers.js");
+const e = require("../../plugins/zebra-bi/mcp/encoders.js");
+const srv = require("../../plugins/zebra-bi/mcp/server.js");
 
 const results = [];
 const check = (name, fn) => {
@@ -1316,7 +1316,7 @@ function report(rt) {
 
 function rpc(messages) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(__dirname, "server.js")]);
+    const p = spawn(process.execPath, [path.join(__dirname, "..", "..", "plugins", "zebra-bi", "mcp", "server.js")]);
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     p.on("error", reject);

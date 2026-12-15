@@ -27,7 +27,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const HERE = __dirname;
-const ROOT = path.resolve(HERE, "..");
+const ROOT = path.resolve(HERE, "..", "plugins", "zebra-bi");
 const CONFIG = JSON.parse(fs.readFileSync(path.join(HERE, "config.json"), "utf8"));
 
 class BuildError extends Error {}

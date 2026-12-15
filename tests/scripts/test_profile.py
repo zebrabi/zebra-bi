@@ -4,7 +4,9 @@ Run: python3 -I -m unittest discover -s <plugin>/scripts/tests
 import importlib.util, json, os, shutil, subprocess, sys, tempfile, unittest, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(os.path.dirname(HERE), "profile.py")
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+SCRIPT = os.path.join(SCRIPTS, "profile.py")
 # Loaded by path: the standard library has its own module named profile.
 _spec = importlib.util.spec_from_file_location("zs_profile", SCRIPT)
 PR = importlib.util.module_from_spec(_spec)

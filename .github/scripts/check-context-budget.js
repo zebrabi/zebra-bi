@@ -32,7 +32,7 @@ const BUDGET = path.join(ROOT, "perf", "context-budget.json");
 // be budgeted rather than appearing unmeasured. `sha256sum -c` in the bundle job has the same
 // blind spot for the same reason: verifying what you were told about says nothing about what was
 // added.
-const COVERED_TREE = path.join(ROOT, "skills");
+const COVERED_TREE = path.join(ROOT, "plugins", "zebra-bi", "skills");
 
 function tokens(text) {
   return Math.ceil(text.split(/\s+/).filter(Boolean).length * (4 / 3));

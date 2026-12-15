@@ -14,8 +14,8 @@ const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const t = require("./tmdl.js");
-const srv = require("./server.js");
+const t = require("../../plugins/zebra-bi/mcp/tmdl.js");
+const srv = require("../../plugins/zebra-bi/mcp/server.js");
 
 const results = [];
 const check = (name, fn) => {

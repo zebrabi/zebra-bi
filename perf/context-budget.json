@@ -3,25 +3,25 @@
   "note": "A ceiling is a ratchet: it may be LOWERED at any time, and may never be raised without the reason being written into the diff. See perf/README.md. A null ceiling means the file is measured and printed but not gated -- it is loaded on demand, so it does not sit in the per-session floor.",
   "files": [
     {
-      "path": "skills/excel-visual/SKILL.md",
+      "path": "plugins/zebra-bi/skills/excel-visual/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the in-Excel skill, loaded in full when the skill fires. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/excel-visual/references/execution-guidance.md",
+      "path": "plugins/zebra-bi/skills/excel-visual/references/execution-guidance.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the in-Excel skill. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/excel-visual/references/workbook-guardrails.md",
+      "path": "plugins/zebra-bi/skills/excel-visual/references/workbook-guardrails.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the in-Excel skill. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/report-authoring/SKILL.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/SKILL.md",
       "ceiling": 16652,
       "target": 10700,
       "history": [
@@ -52,19 +52,19 @@
       "why": "Loads IN FULL on every activation, so every token here is paid on every session whether or not it is used. Measured 2026-08-15: 10,419 tokens are needed every time; the rest is branch-specific or archival. Cumulative for the day: 24,934 -> 16,252, i.e. -35%. 5,552 still to reach the target; the remaining candidates are the comment layer (see the caveat in the last history entry), Cards chart scale and Top N. The ceiling is a ratchet."
     },
     {
-      "path": "skills/setup-doctor/references/licence-and-trial.md",
+      "path": "plugins/zebra-bi/skills/setup-doctor/references/licence-and-trial.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference, new 2026-09-06. Holds the trial offer (UTM link, EULA and privacy links, consent rules, runtime form completion) and licence activation from the file (the array-form licenseSettings payload, left in place after one render), relocated out of setup-doctor/SKILL.md so check 4 stays a routing table. Read only when a visual renders in Free mode. Tracked, not gated."
     },
     {
-      "path": "skills/report-authoring/references/verify-loop.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/verify-loop.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference, new 2026-08-15. Holds the launch/reload/capture material relocated out of SKILL.md. Tracked, not gated -- it is a destination for relocation and is allowed to grow."
     },
     {
-      "path": "skills/setup-doctor/SKILL.md",
+      "path": "plugins/zebra-bi/skills/setup-doctor/SKILL.md",
       "ceiling": 2338,
       "target": null,
       "history": [
@@ -74,7 +74,7 @@
       "why": "Also a skill body, also loaded in full on activation. Small on purpose and pinned so it stays that way -- it is the file a customer meets first, and a doctor that costs more to read than the checks save is a bad trade. No target; it is not the file the restructuring is about. A raise means a check was missing or wrong, not that the prose grew -- argue it in history."
     },
     {
-      "path": "skills/report-publishing/SKILL.md",
+      "path": "plugins/zebra-bi/skills/report-publishing/SKILL.md",
       "ceiling": 940,
       "target": null,
       "history": [
@@ -84,7 +84,7 @@
       "why": "Skill body, new 2026-08-17, loaded in full when publishing comes up. Pinned tight on purpose: the design decision behind this skill is that Microsoft's powerbi-report-management owns the transport and our layer stays thin, so growth here is the failure mode the gate should catch. The first draft was ~2.5x this and was cut back on the product owner's instruction. A raise means we have decided to own more of publishing than we do today -- argue it in history, do not absorb it."
     },
     {
-      "path": "skills/report-publishing/references/unreachable-source.md",
+      "path": "plugins/zebra-bi/skills/report-publishing/references/unreachable-source.md",
       "ceiling": null,
       "target": null,
       "history": [
@@ -93,25 +93,25 @@
       "why": "Loaded ON DEMAND, so ungated: the skill body carries only the decision (can the service reach the source?) and this file carries the .pbix Imports recipe, the timing and the snapshot caveat. It exists because the alternative was a 244-token raise to a ceiling whose own note says a raise means we have decided to own more of publishing than we do -- and we have not. The trigger is in the body precisely so this is not a reference nobody reaches: a recipe the agent never learns to open is worth nothing, which is the same argument the two report-authoring raises turn on. The failure mode it documents is silent -- publish succeeds, layout renders, every visual is empty, and a definition diff finds nothing wrong because nothing is."
     },
     {
-      "path": "skills/report-authoring/references/formatting.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/formatting.md",
       "ceiling": null,
       "target": null,
       "why": "Loaded on demand from SKILL.md, not part of the per-session floor. Tracked so a reviewer can see where relocated material landed; deliberately not gated, because the whole point of the restructuring is that this file is ALLOWED to grow."
     },
     {
-      "path": "skills/report-authoring/references/model-layer.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/model-layer.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference. Tracked, not gated."
     },
     {
-      "path": "skills/report-authoring/references/tmdl.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/tmdl.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference, new 2026-09-05: the TMDL language itself -- file set, grammar, every object and property, what Desktop writes, the exact text of every load error measured on Desktop 2.157, and the constructs proven to load. Tracked, not gated; it is a destination, and it is allowed to grow."
     },
     {
-      "path": "skills/report-authoring/references/dax.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/dax.md",
       "ceiling": null,
       "target": null,
       "history": [
@@ -120,25 +120,25 @@
       "why": "Loaded ON DEMAND, at diagnosis time: a measure errored, or its number looks wrong. Ungated because it is a lookup table, not a narrative -- the engine's error messages keyed to the fix, the blank/Infinity/casing semantics, and the four measured wrong-number traps. It exists because the toolchain treats everything after the first `=` as opaque (checkers.js says so explicitly), so DAX was the one layer with no reference and no rules at all; three rules now exist, and the rest of the file is the part a checker cannot carry. The single highest-value entry is the differential for `The syntax for 'X' is incorrect`, which covers twelve unrelated faults and is therefore the message that tells an agent nothing on its own."
     },
     {
-      "path": "skills/report-authoring/references/project-files.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/project-files.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference, read when a project is created from nothing. Tracked, not gated."
     },
     {
-      "path": "skills/report-authoring/references/preflight.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/preflight.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference. Tracked, not gated."
     },
     {
-      "path": "skills/report-authoring/references/recipes.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/recipes.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference. Tracked, not gated."
     },
     {
-      "path": "skills/report-authoring/references/analyst.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/analyst.md",
       "ceiling": null,
       "target": null,
       "history": [
@@ -147,127 +147,127 @@
       "why": "On-demand reference: the analyst layer -- who the report is for and what they decide, which comparison (AC/PY, AC/PL, FC/PL, AC/FC, prior period, benchmark, target) answers which question and when each is honest, which period the page is about (last complete period, YTD, MAT, full-year outlook, fiscal years, stocks vs flows, partial periods), the sign-convention and polarity-by-measure-family check, the analyst's prior for eleven report families (P&L, cost centre, sales, pipeline, cash, balance sheet, headcount, marketing, operations, projects, SaaS), the six data-quality checks, the decompositions that explain a variance, materiality and ranking, the arc of a multi-page pack, the twelve-line handover with the reading guide for readers new to the notation, and a closing check. It exists because the skill carried the HOW (write the file) and the FORM (design.md) but not the WHAT FOR: a page could be bound right, DAX-verified and on-grid and still answer the question the data made easy rather than the one the reader has. Tracked, not gated; it is allowed to grow."
     },
     {
-      "path": "skills/report-authoring/references/design.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/design.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference, new 2026-09-05: the design layer (which form carries which message, sizing, scale, sort, title, colour, the never-build list). Read once per report at plan step 3. Tracked, not gated -- the pointer in SKILL.md cost ~90 tokens and was paid for by compressing the Cards chart-scale, Top N blob and slicer census passages in the same change."
     },
     {
-      "path": "skills/report-authoring/references/visuals.md",
+      "path": "plugins/zebra-bi/skills/report-authoring/references/visuals.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference. Tracked, not gated."
     },
     {
-      "path": "skills/chart-from-data/SKILL.md",
+      "path": "plugins/zebra-bi/skills/chart-from-data/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/chart-from-data/references/scenarios.md",
+      "path": "plugins/zebra-bi/skills/chart-from-data/references/scenarios.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-source/SKILL.md",
+      "path": "plugins/zebra-bi/skills/data-source/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-source/references/fabric.md",
+      "path": "plugins/zebra-bi/skills/data-source/references/fabric.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-source/references/file.md",
+      "path": "plugins/zebra-bi/skills/data-source/references/file.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-source/references/manifest.md",
+      "path": "plugins/zebra-bi/skills/data-source/references/manifest.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-source/references/sharepoint.md",
+      "path": "plugins/zebra-bi/skills/data-source/references/sharepoint.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-story/SKILL.md",
+      "path": "plugins/zebra-bi/skills/data-story/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-story/references/chart-rules.md",
+      "path": "plugins/zebra-bi/skills/data-story/references/chart-rules.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-story/references/ibcs-narrative.md",
+      "path": "plugins/zebra-bi/skills/data-story/references/ibcs-narrative.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/data-story/references/story-json.md",
+      "path": "plugins/zebra-bi/skills/data-story/references/story-json.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/story-artifact/SKILL.md",
+      "path": "plugins/zebra-bi/skills/story-artifact/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/story-brand/SKILL.md",
+      "path": "plugins/zebra-bi/skills/story-brand/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/story-brand/references/brand-format.md",
+      "path": "plugins/zebra-bi/skills/story-brand/references/brand-format.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/story-office/SKILL.md",
+      "path": "plugins/zebra-bi/skills/story-office/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/story-office/references/office-format.md",
+      "path": "plugins/zebra-bi/skills/story-office/references/office-format.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/story-pdf/SKILL.md",
+      "path": "plugins/zebra-bi/skills/story-pdf/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/story-pdf/references/surfaces.md",
+      "path": "plugins/zebra-bi/skills/story-pdf/references/surfaces.md",
       "ceiling": null,
       "target": null,
       "why": "On-demand reference of the chart and story half of the plugin. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."
     },
     {
-      "path": "skills/variance-analysis/SKILL.md",
+      "path": "plugins/zebra-bi/skills/variance-analysis/SKILL.md",
       "ceiling": null,
       "target": null,
       "why": "Skill body of the chart and story half of the plugin, loaded in full when the skill fires. Entered 2026-11-14 when the Power BI authoring skills moved into this repository, so the coverage check sees every markdown file under skills/. Tracked, not gated: no ceiling has been argued for it yet."

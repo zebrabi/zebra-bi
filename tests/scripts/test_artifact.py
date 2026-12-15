@@ -7,7 +7,9 @@ visuals of test_pdf, so nothing goes over the network.
 import contextlib, io, json, os, re, shutil, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 sys.path.insert(0, HERE)
 
 import artifact as A  # noqa: E402

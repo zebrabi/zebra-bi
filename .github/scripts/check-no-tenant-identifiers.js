@@ -25,24 +25,24 @@ const ROLE_EMAILS = new Set(["support@zebrabi.com", "security@zebrabi.com"]);
 // GUID-shaped fixtures that are deliberately not placeholder-shaped. Each needs a reason.
 const GUID_EXEMPTIONS = [
   { value: "8c8b00e4-961a-489c-9a8b-812542526d79",
-    file: "mcp/test-tmdl.js",
+    file: "tests/mcp/test-tmdl.js",
     why: "Input to the TMDL parser test that a GUID used as a relationship NAME is not mistaken for "
        + "an unquoted dotted name. It has to look like a real relationship name to test that, and a "
        + "relationship name is not a tenant identifier." },
   { value: "01234567-89ab-4cde-8f01-23456789abcd",
-    file: "mcp/test-encoders.js",
+    file: "tests/mcp/test-encoders.js",
     why: "Synthetic asymmetric bytes preserve the driveId decoder's little-endian regression test." },
   { value: "6e1a2b3c-0000-4000-8000-000000000001",
-    file: "skills/report-authoring/references/tmdl.md",
+    file: "plugins/zebra-bi/skills/report-authoring/references/tmdl.md",
     why: "A worked lineageTag in a TMDL example. Hand-built to a valid v4 shape so the sample is "
        + "copy-pasteable; the 0000-4000-8000 middle makes it obviously synthetic." },
   { value: "521415d9-36f7-43e2-ab2f-b90af26b5e84",
-    file: "scripts/zoffice/template.py",
+    file: "plugins/zebra-bi/scripts/zoffice/template.py",
     why: "The PresentationML extension URI of the section list, a constant of the file format that "
        + "every PowerPoint file with sections carries. The script matches it to drop the template's "
        + "sections." },
   { value: "00000000-0001-0000-0200-000000000000",
-    file: "scripts/tests/test_office.py",
+    file: "tests/scripts/test_office.py",
     why: "The appref the Excel writer derives from the sheet and part index. Counter-shaped and "
        + "computed, asserted by the test that the web extension is bound to the right sheet." },
 ];
@@ -50,7 +50,7 @@ const GUID_EXEMPTIONS = [
 // Files whose GUIDs are constants of a file format, not anyone's tenant. A prefix, because the
 // parts are copied whole from a stock file and listing each value would only restate them.
 const GUID_PATH_EXEMPTIONS = [
-  { prefix: "assets/brand/default/pptx/",
+  { prefix: "plugins/zebra-bi/assets/brand/default/pptx/",
     why: "The default Office theme, notes master, table style and presentation property parts "
        + "that PowerPoint writes into every new presentation (see NOTICE). Their GUIDs are "
        + "extension URIs and style ids published in the Office file formats." },

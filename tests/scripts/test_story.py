@@ -8,7 +8,9 @@ server also plays the authorization server (metadata, registration, token, revoc
 import base64, contextlib, hashlib, http.server, io, json, os, re, shutil, socket, stat, sys, tempfile, threading, time, unittest, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 
 import brand as B  # noqa: E402
 import story as S  # noqa: E402
@@ -443,7 +445,7 @@ class Lang(unittest.TestCase):  # item 15
 
 class Page(Base):  # items 16, 17, 18
     def test_host_version_comes_from_plugin_json(self):
-        version = json.loads(read(os.path.join(HERE, "..", "..", ".claude-plugin", "plugin.json")))["version"]
+        version = json.loads(read(os.path.join(PLUGIN, ".claude-plugin", "plugin.json")))["version"]
         self.mode("ok")
         self.build()
         page = self.page
@@ -451,7 +453,7 @@ class Page(Base):  # items 16, 17, 18
 
     def test_snapshot_pages_carry_the_version(self):
         from zoffice import snapshot as SN
-        version = json.loads(read(os.path.join(HERE, "..", "..", ".claude-plugin", "plugin.json")))["version"]
+        version = json.loads(read(os.path.join(PLUGIN, ".claude-plugin", "plugin.json")))["version"]
         page = SN.page("v1", result("t"), RENDERER)
         self.assertIn("version: '%s'" % version, page)
         self.assertNotIn("{{VERSION}}", page)

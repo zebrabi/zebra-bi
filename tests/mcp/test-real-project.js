@@ -28,7 +28,7 @@ const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const srv = require("./server.js");
+const srv = require("../../plugins/zebra-bi/mcp/server.js");
 
 // The fixture now ships beside this file, and it is stored as a MANIFEST rather than a project.
 //

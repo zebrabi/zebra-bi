@@ -12,7 +12,9 @@ import contextlib, io, json, os, re, shutil, stat, subprocess, sys, tempfile, th
 import http.server
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 sys.path.insert(0, HERE)
 
 import report as R  # noqa: E402
@@ -22,7 +24,7 @@ import story as S  # noqa: E402
 import report_server as RS  # noqa: E402
 from test_report import Proc  # noqa: E402
 
-SHIPPED = os.path.join(os.path.dirname(os.path.dirname(HERE)), "assets", "render-visual-schema.json")
+SHIPPED = os.path.join(PLUGIN, "assets", "render-visual-schema.json")
 ARGS = {"title": "Sales by region", "chart_type": "variance", "category_columns": ["Region"],
         "measure": {"name": "Sales", "Val": "AC", "PL": "PL"},
         "columns": ["Region", "AC", "PL"], "rows": [["West", 226.3, 226.8], ["East", 185.4, 194.4]]}

@@ -6,14 +6,16 @@ ZEBRA_BI_MCP_URL on a closed loopback port, so an uncached chart fails fast inst
 import datetime as dt, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 
 import report as R  # noqa: E402
 
 R._legacy_checked = True  # a test never moves the real ~/Documents reports
 import story as S  # noqa: E402
 
-SERVER = os.path.join(os.path.dirname(HERE), "report_server.py")
+SERVER = os.path.join(SCRIPTS, "report_server.py")
 ARGS = {"title": "Sales by region", "chart_type": "variance", "category_columns": ["Region"],
         "measure": {"name": "Sales", "Val": "AC", "PL": "PL"},
         "columns": ["Region", "AC", "PL"], "rows": [["West", 226.3, 226.8], ["East", 185.4, 194.4]]}

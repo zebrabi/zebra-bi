@@ -7,7 +7,9 @@ import contextlib, datetime as dt, hashlib, io, json, os, re, shutil, sys, tempf
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.dirname(HERE))
+PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
+SCRIPTS = os.path.join(PLUGIN, "scripts")
+sys.path.insert(0, SCRIPTS)
 
 import brand as B  # noqa: E402
 import office as O  # noqa: E402
