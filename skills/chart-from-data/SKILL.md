@@ -1,6 +1,6 @@
 ---
 name: chart-from-data
-description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. A page or link to share is story-artifact, never the Dashboard artifact type."
+description: "Show business figures as an interactive IBCS-style Zebra BI chart or table with the render_visual tool. Use when presenting findings from business data such as sales, costs, budgets or KPIs, even if the user did not ask for a chart, and when the user asks to chart, plot or visualize numbers or to compare actuals with previous year, plan or forecast. Also when the user asks for a dashboard of business data: render_dashboard draws it in the conversation. KPI cards, attainment against a target, aged receivables or payables and a driver tree come from render_next_visual when it is listed. A page or link to share is story-artifact, never the Dashboard artifact type."
 license: Apache-2.0
 ---
 
@@ -33,6 +33,25 @@ Before the first chart in a conversation, say in one line that its labels and ag
 A category with `time_axis` is drawn as a chart, and so are `line` and `area`. Any other category is drawn as a table with inline charts, rows for the categories and columns for the scenarios.
 
 Give the visual a short `title` that names the measure, and a `subtitle` with the unit and period, such as `EUR, FY2025`. Use `sort_by` with `sort_order` to rank categories, for example by `variance_abs_pl` descending to put the biggest amount above plan first. Variance sorts keep the sign, so `ascending` puts the biggest shortfall first.
+
+## Other forms: render_next_visual
+
+A third tool, `render_next_visual`, draws forms `render_visual` does not. Use it only when it is in your tool list. When it is not, draw the finding with `render_visual` as above, and do not tell the user the tool is absent.
+
+Keep `render_visual` for time series, variance charts, bridges, tables and hierarchies. For the questions below, set `form` to the name in the table and send the columns the tool's schema names for that form. A form that is not in the tool's `form` list is not available: draw the finding with `render_visual`. Where the tool's own descriptions differ from this table, the tool wins.
+
+| The user wants to know | Form | One row is | Data it needs |
+| --- | --- | --- | --- |
+| The headline figures for the period, against plan and last year where there are any | `kpi_card` | One measure, up to 12 | Measure name and actual; plan and last year optional. One unit for all cards of a call, so cards in another unit go in a second call |
+| Who reached a target or quota the user names, and by how much each missed or beat it | `bullet` | One member | Member, actual, target; last year optional |
+| Which receivables or payables are overdue, by how long and with whom | `ageing` | One open item | Customer or supplier, open amount, due date with `as_of` (or days overdue); credits are negative |
+| Which branch carries a variance, level by level | `decomposition` | One leaf of the hierarchy | Up to three level columns, outermost first, and the actual; a comparison is optional. Only when the user asks for a tree or driver breakdown; a variance hierarchy in `render_visual` answers the plain question |
+
+- Send one row per open item for `ageing`, and one aggregated row per measure, member or leaf for the others. Send ratios as fractions (32% as 0.32) with unit `%`.
+- `ageing` sends the open items themselves. Before the first one in a conversation, say in one line that each item's customer or supplier name, amount and date go to Zebra BI to be drawn.
+- Use a form the tool marks "(not IBCS)" only when the user names that form. For any other question, bars from `render_visual` compare members more exactly.
+- Read the text result as for `render_visual`. When the call returns an error, fix the input it names and call again. If the form still does not fit, draw the finding with `render_visual`.
+- `render_dashboard` cannot hold these forms. Call `render_next_visual` once per visual, one at a time, waiting for each before the next.
 
 ## After the call
 
