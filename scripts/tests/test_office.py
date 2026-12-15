@@ -3,7 +3,7 @@
 Fixtures are three render_visual results (structuredContent.visual) from the Superstore sample story:
 a Chart with one category level, a Table with one level and a Table with two levels.
 """
-import contextlib, datetime as dt, hashlib, io, json, os, re, shutil, sys, tempfile, unittest, zipfile
+import base64, contextlib, datetime as dt, hashlib, io, json, os, re, shutil, sys, tempfile, unittest, zipfile
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -424,6 +424,101 @@ class ReportFolder(unittest.TestCase):
             O.build(self.dir, ["pptx"])
         self.assertIn("not in their charts", str(cm.exception.code))
         self.assertFalse(os.path.exists(os.path.join(self.dir, "q4-close.pptx")))
+
+
+class FakeChrome:
+    """Stands in for cdp.Chrome in snapshot_all: records how it was started and what it was sent."""
+    runs = []
+
+    def __init__(self, binary, profile, timeout=45, flags=()):
+        self.calls = []
+        FakeChrome.runs.append({"flags": list(flags), "calls": self.calls})
+
+    def call(self, method, **params):
+        self.calls.append((method, params))
+        if method == "Page.captureScreenshot":
+            return {"data": base64.b64encode(X.read(os.path.join(X.ASSETS, "snapshot-placeholder.png"), "rb")).decode()}
+        return {}
+
+    def evaluate(self, expr):
+        return "300"  # the height the renderer reported
+
+    def close(self):
+        pass
+
+
+class Snapshot(unittest.TestCase):
+    """Pictures are drawn by a browser started at the snapshot scale, with the renderer's settings button hidden."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.saved = SN.cdp.Chrome, os.environ.get("ZEBRA_BI_CHROME")
+        FakeChrome.runs = []
+        SN.cdp.Chrome = FakeChrome
+        os.environ["ZEBRA_BI_CHROME"] = sys.executable  # any file that exists: FakeChrome never starts it
+        self.renderer = os.path.join(self.tmp, "visual.html")
+        with open(self.renderer, "w", encoding="utf-8") as f:
+            f.write("<!doctype html><html><head><title>r</title></head><body></body></html>")
+
+    def tearDown(self):
+        SN.cdp.Chrome = self.saved[0]
+        if self.saved[1] is None:
+            os.environ.pop("ZEBRA_BI_CHROME", None)
+        else:
+            os.environ["ZEBRA_BI_CHROME"] = self.saved[1]
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_the_browser_itself_is_started_at_the_snapshot_scale(self):
+        # An emulated device scale factor does not reach the renderer's cross-origin frame, which then draws at
+        # 1x and is enlarged: soft text. The scale is a browser switch and the override keeps the page's own.
+        snaps, chrome = SN.snapshot_all({"m": {"structuredContent": {"visual": MONTH}}}, self.renderer,
+                                        os.path.join(self.tmp, "snapshots"))
+        self.assertEqual(chrome, sys.executable)
+        self.assertTrue(os.path.isfile(snaps["m"]))
+        run, = FakeChrome.runs
+        self.assertIn("--force-device-scale-factor=%d" % SN.SCALE, run["flags"])
+        self.assertIn("--disable-lcd-text", run["flags"])
+        overrides = [p for m, p in run["calls"] if m == "Emulation.setDeviceMetricsOverride"]
+        self.assertEqual([p["deviceScaleFactor"] for p in overrides], [0])
+
+    def test_other_browsers_keep_the_default_switches(self):
+        # Only snapshots get the switches: pdf.py prints, and brand.py draws a logo in the top document.
+        for flag in SN.SNAPSHOT_FLAGS:
+            self.assertNotIn(flag, SN.cdp.FLAGS)
+
+    def test_a_chrome_start_carries_its_extra_switches(self):
+        cdp, seen = self.saved[0], []
+        real = SN.cdp.subprocess.Popen
+
+        def popen(cmd, **kw):
+            seen.append(cmd)
+            raise RuntimeError("not started in a test")
+        SN.cdp.subprocess.Popen = popen
+        try:
+            for flags in ([], SN.SNAPSHOT_FLAGS):
+                with self.assertRaises(RuntimeError):
+                    cdp(sys.executable, os.path.join(self.tmp, "p%d" % len(flags)), timeout=1, flags=flags)
+        finally:
+            SN.cdp.subprocess.Popen = real
+        self.assertEqual(len(seen), 4)  # each start is tried twice
+        for cmd in seen[:2]:
+            self.assertFalse(set(SN.SNAPSHOT_FLAGS) & set(cmd))
+        for cmd in seen[2:]:
+            self.assertTrue(set(SN.SNAPSHOT_FLAGS) <= set(cmd))
+
+    def test_the_snapshot_page_hides_the_settings_button(self):
+        page = SN.page("m", {"structuredContent": {"visual": MONTH}}, X.read(self.renderer))
+        renderer = json.loads(re.search(r'<script id="zebra-renderer" type="application/json">(.*?)</script>', page).group(1))
+        self.assertIn(S.STATIC_STYLE + "</head>", renderer)
+
+    def test_the_style_goes_before_the_documents_own_head_end(self):
+        html = '<html><head><title>r</title></head><body><script>var t="</head><body>";</script></body></html>'
+        out = S.static_renderer(html)
+        self.assertEqual(out, html.replace("</head>", S.STATIC_STYLE + "</head>", 1))
+        self.assertIn('var t="</head><body>"', out)  # the second one, inside a string, is left alone
+        self.assertEqual(S.static_renderer("<!doctype html><html><body>x</body></html>"),
+                         "<!doctype html><html>" + S.STATIC_STYLE + "<body>x</body></html>")  # the doctype stays first
+        self.assertEqual(S.static_renderer("x"), S.STATIC_STYLE + "x")
 
 
 if __name__ == "__main__":

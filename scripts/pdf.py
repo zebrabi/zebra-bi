@@ -187,7 +187,7 @@ def build(story_dir, brand_dir=None):
     results = S.render_visuals(story_dir, story)
     renderer_path, meta = S.renderer()
     shape = S.layout(story)
-    pdf, scale = print_page(S.assemble(story, results, meta, renderer_path, brand), binary, brand, shape)
+    pdf, scale = print_page(S.assemble(story, results, meta, renderer_path, brand, static=True), binary, brand, shape)
     n = pages(pdf)
     if not pdf.startswith(b"%PDF-") or not n:
         sys.exit("The browser returned no usable PDF, so none was written.")

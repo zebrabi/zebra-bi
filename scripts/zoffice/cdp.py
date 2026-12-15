@@ -24,8 +24,10 @@ def _read(path):
 
 
 class Chrome:
-    def __init__(self, binary, profile, timeout=45):
+    def __init__(self, binary, profile, timeout=45, flags=()):
+        """flags: further command-line switches for this browser only, after FLAGS."""
         self.timeout, self.next_id, self.session = timeout, 0, None
+        self.flags = FLAGS + list(flags)
         self.sock = self.rfd = self.wfd = self.proc = None
         self.buf = b""
         # A slow or busy machine can miss the first start, so there is one retry in a fresh profile next to it.
@@ -57,7 +59,7 @@ class Chrome:
         try:
             self.proc = subprocess.Popen(
                 [sys.executable, "-I", "-c", launch, str(hi[0]), str(hi[1]), binary]
-                + FLAGS + ["--remote-debugging-pipe", "--user-data-dir=" + prof, "about:blank"],
+                + self.flags + ["--remote-debugging-pipe", "--user-data-dir=" + prof, "about:blank"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, pass_fds=hi,
                 start_new_session=True)  # its own process group, so close() can stop the helpers too
         finally:
@@ -75,7 +77,7 @@ class Chrome:
 
     def _start_port(self, binary, prof):
         self.proc = subprocess.Popen(
-            [binary] + FLAGS + ["--remote-debugging-port=0", "--remote-allow-origins=http://127.0.0.1", "--user-data-dir=" + prof,
+            [binary] + self.flags + ["--remote-debugging-port=0", "--remote-allow-origins=http://127.0.0.1", "--user-data-dir=" + prof,
                                 "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port_file = os.path.join(prof, "DevToolsActivePort")

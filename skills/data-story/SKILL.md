@@ -59,7 +59,7 @@ The reply is the story. Write every part of it in full: a summary of it, or a li
 
 Claude Code hands you the charts' data even where the app draws the dashboard, so data in the result does not mean the reader sees no chart. Only where nothing can draw it, say once, in one line, that the charts render inline in Claude Desktop and claude.ai: in the Claude Code terminal (not the Claude desktop app), or when the only Zebra BI tools available are a plugin's own copy. Tell the story the same way.
 
-Writing rules: plain sentences, numbers rounded for reading, IBCS terms (AC, PY, ΔPY%), no causes the data does not show, no em dashes, no "not X but Y" frames.
+Writing rules: plain sentences, numbers rounded for reading and quoted as the charts label them (`references/ibcs-narrative.md`, CHECK), a currency only when the source names one, IBCS terms (AC, PY, ΔPY%), no causes the data does not show, no em dashes, no "not X but Y" frames.
 
 Voice: if a brand exists, write in its voice. In Claude Code that is `voice` in `.zebra/brand/brand.json` (or `python3 -I ${CLAUDE_PLUGIN_ROOT}/scripts/brand.py show`); in chat, a brand JSON in the Project knowledge. Follow its spelling (`language`), form of address (`address`), `notes` and `avoid_words`, and match its `sample`. The writing rules above and `references/ibcs-narrative.md` still win: a brand voice never loosens numbers, notation, units or the rule against invented causes. Without a brand, the default voice is neutral and plain. The brand never changes the charts.
 

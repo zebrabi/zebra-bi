@@ -167,7 +167,9 @@ class Build(PdfBase):
         info = self.build(live=True)
         self.assertIn(A.RENDERER_FILE, info["files"])
         with open(info["files"][A.RENDERER_FILE], encoding="utf-8") as f:
-            self.assertIn("ui/initialize", f.read())
+            published = f.read()
+        self.assertIn("ui/initialize", published)
+        self.assertNotIn("data-zebra-static", published)  # live charts keep the renderer's settings button
         with contextlib.redirect_stdout(io.StringIO()):
             A.record(self.story_dir, URL)
         info = self.build()

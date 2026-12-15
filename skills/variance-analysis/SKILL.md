@@ -36,7 +36,7 @@ If the data holds more than one comparison and the question does not settle it, 
 
 ## 4. Show it
 
-Call `render_visual` with `chart_type` `variance`, the category from step 3 and the comparison mapped in `measure`. To rank the drivers, sort by the matching absolute variance, such as `variance_abs_pl`. The sort keeps the sign, so use `descending` when the total is above the comparison and `ascending` when it is below, which puts the biggest drivers of the gap first. For a trend, use the time period as the category with `time_axis` set instead. To show the trend and the drivers together, draw both as one `render_dashboard`: the trend over time across the whole row, the drivers table under it. The `chart-from-data` skill covers how to shape the request.
+Call `render_visual` with `chart_type` `variance`, the category from step 3 and the comparison mapped in `measure`. When the user asks for a bridge, a walk or a waterfall from plan or last year to actual, use `chart_type` `waterfall` instead of `variance`; the `chart-from-data` skill says what it draws and what the reply adds. To rank the drivers, sort by the matching absolute variance, such as `variance_abs_pl`. The sort keeps the sign, so use `descending` when the total is above the comparison and `ascending` when it is below, which puts the biggest drivers of the gap first. For a trend, use the time period as the category with `time_axis` set instead. To show the trend and the drivers together, draw both as one `render_dashboard`: the trend over time across the whole row, the drivers table under it. The `chart-from-data` skill covers how to shape the request.
 
 Then write the explanation:
 
@@ -44,7 +44,7 @@ Then write the explanation:
 2. The main drivers with their amounts.
 3. Anything the text result of `render_visual` says it changed or left out.
 
-Keep the numbers in your text the same as the ones you sent to the visual.
+Keep the numbers in your text the same as the ones the visual shows: the same totals, the same rounding (the chart's -1.1% is -1.1% in the text) and the same unit. Name a currency only when the source names one.
 
 ## A page to share
 

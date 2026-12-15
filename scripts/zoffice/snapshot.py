@@ -4,6 +4,10 @@ Each visual gets a one-chart page that reuses the MCP Apps host shim from assets
 One headless Chrome, driven over the DevTools protocol, opens each page, waits until the renderer has
 reported its height (size-changed) and the height holds still, then captures exactly that area at 2x.
 The PNG is what Office shows where the add-in is not installed.
+
+The renderer runs in a cross-origin frame, which Emulation.setDeviceMetricsOverride does not reach: with an
+emulated factor the frame still draws at 1x and the PNG is that drawing enlarged, with soft text. So the scale
+is set on the browser itself (--force-device-scale-factor) and the override keeps the page's own (0).
 """
 import base64, json, os, re, shutil, struct, tempfile, time, zlib
 
@@ -17,6 +21,9 @@ WIDTH = 1000
 # A short table's own aspect would make that frame too low, so snapshots (and with them the frames,
 # which keep the snapshot's aspect so the fallback image is never stretched) are at least this tall.
 MIN_ASPECT = 0.45
+SCALE = 2  # device pixels per CSS pixel in every snapshot
+# --disable-lcd-text: greyscale text antialiasing, so text in a picture has no coloured fringes.
+SNAPSHOT_FLAGS = ["--force-device-scale-factor=%d" % SCALE, "--disable-lcd-text"]
 CANDIDATES = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
@@ -54,7 +61,7 @@ def page(vid, result, renderer_html, width=WIDTH):
             '<iframe data-v="%s"></iframe>'
             '<script id="zebra-visuals" type="application/json">%s</script>'
             '<script id="zebra-renderer" type="application/json">%s</script>%s</body></html>'
-            % (width, probe, vid, embed({vid: result}), embed(renderer_html), shim))
+            % (width, probe, vid, embed({vid: result}), embed(story.static_renderer(renderer_html)), shim))
 
 
 def _wait_height(ch, timeout=30):
@@ -114,7 +121,7 @@ def _content_bottom(png, scale):
 def snapshot_all(results, renderer_path, out_dir, width=WIDTH, min_aspect=MIN_ASPECT):
     """results: {id: render_visual result}. Returns ({id: png path}, chrome path or None).
 
-    width is the CSS width each chart is drawn at (captured at 2x); min_aspect the lowest height/width kept."""
+    width is the CSS width each chart is drawn at (captured at SCALE); min_aspect the lowest height/width kept."""
     X.build_dir(out_dir)
     binary = find_chrome()
     out = {}
@@ -125,9 +132,9 @@ def snapshot_all(results, renderer_path, out_dir, width=WIDTH, min_aspect=MIN_AS
         return out, None
     renderer_html = X.read(renderer_path)
     with tempfile.TemporaryDirectory(prefix="zebra-bi-snap-") as tmp:
-        ch = cdp.Chrome(binary, os.path.join(tmp, "profile"))
+        ch = cdp.Chrome(binary, os.path.join(tmp, "profile"), flags=SNAPSHOT_FLAGS)
         try:
-            ch.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=2, mobile=False)
+            ch.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=0, mobile=False)
             for vid, res in results.items():
                 html_path = os.path.join(tmp, vid + ".html")
                 with open(html_path, "w", encoding="utf-8") as f:
@@ -139,7 +146,7 @@ def snapshot_all(results, renderer_path, out_dir, width=WIDTH, min_aspect=MIN_AS
                 h = min(h, 2400)
                 small = ch.call("Page.captureScreenshot", format="png", captureBeyondViewport=True,
                                 clip={"x": 0, "y": 0, "width": width, "height": h, "scale": 0.1})
-                bottom = _content_bottom(base64.b64decode(small["data"]), 0.1 * 2)  # deviceScaleFactor 2
+                bottom = _content_bottom(base64.b64decode(small["data"]), 0.1 * SCALE)
                 if bottom:
                     h = min(h, bottom + 16)
                 h = max(h, int(width * min_aspect))
