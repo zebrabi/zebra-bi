@@ -37,6 +37,7 @@ The tool's own description and the `chart-from-data` skill carry the same rules;
 
 - Aggregate first: one row per category, or per combination of a hierarchy's levels, and per group when `group_columns` is set. Duplicate combinations are rejected.
 - A hierarchy is parent and child only: every child belongs to one parent (Country > City). For two independent dimensions (Region and Channel), keep one as the category and put the one with fewer values in `group_columns`: a chart becomes small multiples, a table gets a column group per value. About six groups read well.
+- Parts of a total over time (orders per month by channel): one group column plus `stacked: true` stacks them in one chart, each column's total labelled. Needs a `time_axis`, `bar` or `area`, actuals only.
 - Totals are summed from the rows. For a ratio, an average or a stock value (Margin %, average price, headcount, balance), compute the totals from the source data and send them in `totals`; its description in the tool gives the format.
 - `columns` lists every column in row order; `rows` is at most 10,000 rows of 50 columns.
 - Numbers as numbers, not strings; nulls allowed for missing scenarios.
