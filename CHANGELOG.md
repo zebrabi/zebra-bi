@@ -193,6 +193,14 @@ though they shipped would misrepresent what anyone could have installed.
   pattern it replaces mapped the selected dates one year back, so no selected date reached a prior-year
   29 February: with month-end data that is the whole of February in the year after a leap year, and
   the year was short by that month. The measure is still additive.
+- New tool `inspect_report`: reads an existing `.pbip` report and writes nothing. Per page and visual it returns the
+  type and product class, position, bindings in the form `write_visual` takes, the property groups present
+  (names only, or the whole derived spec with `includeSpec`), the licence groups, and the sha256 of each file.
+  Two probes say how safe an edit would be: `roundTrip` (would parsing a file and writing it back change a
+  byte) and `writeVisualRewrite` (what `write_visual` would produce from the spec read, and which paths of
+  the file it would not carry). It also reads how `report.json` registers custom visuals and whether each
+  type in use is registered. It does not read the model, Desktop's unsaved state or a render; its result
+  says so. It is the first slice of editing an existing report, and no tool uses its output yet.
 
 ## 0.3.2 — 2026-11-04
 
