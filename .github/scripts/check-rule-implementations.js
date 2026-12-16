@@ -18,7 +18,7 @@
 // ZBI_RULES points the gate at another rules.json, mirroring ZBI_REAL_PROJECT in the test suite.
 // Every rule is implemented today, so this gate passes trivially -- and a gate that has only ever
 // been seen to pass is indistinguishable from a gate that reads nothing. The override is how you
-// watch it fail without editing generated output under skills/.
+// watch it fail without editing the catalogue under skills/.
 //
 // Run: node .github/scripts/check-rule-implementations.js
 

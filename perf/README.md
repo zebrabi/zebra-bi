@@ -51,8 +51,7 @@ Two things it does on purpose:
   material landed. A large fake ceiling was the alternative and was rejected: it would have read
   as coverage while catching nothing.
 - **Any markdown under `skills/` with no budget entry fails the build.** A gate
-  that only checks the files it was told about has the same blind spot as `sha256sum -c`, which is
-  why the `bundle` job counts files as well as verifying them.
+  that only checks the files it was told about says nothing about a file that was added.
 
 **`target` is not a ceiling.** `report-authoring/SKILL.md` carries `"target": 10700` — where a
 relocation-only restructuring should land it, with 8,300 as the eventual goal. The script prints
@@ -134,11 +133,8 @@ the count going stale, would be a joke at our own expense. Run the gate; it prin
 *stay* at 24 and 31 when the count next moves, or the account is destroyed. Those lines are
 exempted with that reason.
 
-**Two known gaps, both recorded in `rule-count-sites.json`:**
+**One known gap, recorded in `rule-count-sites.json`:**
 
-- A **third** prose site lives in the generator's own repository, which is private, so nothing here
-  can reach it. It is the one copy of the count still unguarded, and whoever holds that repository
-  owns keeping it true.
 - Two *code* sites assert a lower bound rather than a count — `checker.yml` ("at least 20") and
   `test-real-project.js` ("the catalogue is down to N"). A floor cannot go stale, so they are
   deliberately out of scope.
@@ -184,7 +180,7 @@ how contributors learn to ignore both.
 only ever seen to pass is indistinguishable from a gate that reads nothing. Both this script and
 `check-rule-count.js` accept **`ZBI_RULES`**, an override pointing at another `rules.json` — the
 same convention as `ZBI_REAL_PROJECT` in the test suite — so either can be watched failing without
-editing generated output under `skills/`:
+editing the catalogue under `skills/`:
 
 ```sh
 ZBI_RULES=/tmp/rules-with-a-bogus-entry.json node .github/scripts/check-rule-implementations.js
@@ -212,8 +208,8 @@ false positives too, so a green tick is not evidence. Three links, each tested s
 
 The third is the one that is easy to assume and easy to get wrong, and the first two do not imply
 it. **Re-run it if you ever change how a gate is invoked** — lowering a ceiling on a throwaway
-branch is the cheapest version, because it leaves the bundle checksum valid and so proves the
-failure is *discriminating* rather than a blanket red.
+branch is the cheapest version, because nothing else changes, which shows the failure is
+*discriminating* rather than a blanket red.
 
 <details><summary>How this briefly ran from somewhere else, and why the patch file is still here</summary>
 

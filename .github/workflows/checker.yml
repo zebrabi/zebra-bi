@@ -1,14 +1,11 @@
 name: Checker
 
-# The Power BI half of the plugin: the local checker in mcp/, the generated report-authoring skill
-# and the gates in .github/scripts/. Moved here from zebrabi/zebra-bi-agentic with the files.
+# The Power BI half of the plugin: the local checker in mcp/, the report-authoring skill and the
+# gates in .github/scripts/. Moved here from zebrabi/zebra-bi-agentic with the files.
 #
-# What this cannot do. The disclosure checks on the generated skill live in the generator, in a
-# private repository, and the list they check against names the things it protects. So this
-# workflow cannot re-check that boundary. It checks that the shipped bundle matches the checksums
-# committed beside it and that no file was added, which turns a hand-edit that skips the checksum
-# update into a failed build. It cannot prove the bundle came from the generator: one commit can
-# change a file and its checksum together. Review is the control for that.
+# What this cannot do. It checks the skill's structure and the wiring between its rule catalogue
+# and the checker. Whether a sentence should ship at all is a review question (AGENTS.md,
+# "Disclosure"); check-public-surface.js catches the mechanical part.
 #
 # No `paths:` filter, deliberately. A gate scoped to the files it watches does not run on the pull
 # request that renames one.
@@ -102,24 +99,19 @@ jobs:
         with:
           node-version: "22"
 
-      # skills/report-authoring/ is emitted by the generator in the private hub. A direct edit is
-      # reverted by the next build and never went through the disclosure checks.
-      - name: Bundle matches its checksums
-        working-directory: skills/report-authoring
-        run: sha256sum -c .bundle-sha256
-
-      # `sha256sum -c` verifies the files it is told about and says nothing about one that was
-      # added, so count as well.
-      - name: No file was added to the bundle
+      # SKILL.md routes to its references by path. A named file that is missing is an instruction
+      # the agent cannot follow; a reference nothing names never loads.
+      - name: Every reference SKILL.md names exists, and every reference is named
         working-directory: skills/report-authoring
         run: |
-          listed=$(wc -l < .bundle-sha256)
-          actual=$(find . -type f ! -name '.bundle-sha256' | wc -l)
-          if [ "$listed" -ne "$actual" ]; then
-            echo "::error::$actual file(s) in the bundle, $listed in .bundle-sha256; re-run the generator"
-            find . -type f ! -name '.bundle-sha256' | sort
-            exit 1
-          fi
+          failed=0
+          for f in $(grep -o 'references/[A-Za-z0-9_-]*\.md' SKILL.md | sort -u); do
+            test -f "$f" || { echo "::error file=skills/report-authoring/SKILL.md::names $f, which does not exist"; failed=1; }
+          done
+          for f in references/*.md; do
+            grep -q "$f" SKILL.md || { echo "::error file=skills/report-authoring/$f::SKILL.md never names $f, so it never loads"; failed=1; }
+          done
+          exit $failed
 
       - name: The rule catalogue parses and is non-empty
         run: |
@@ -134,6 +126,25 @@ jobs:
               }
             }
             console.log(`${r.rules.length} rules, all fields present`);
+          '
+
+      # A rule marked "held": false states its sentence twice: in rules.json and in the skill.
+      - name: Rule ids are unique and every stated rule sentence matches rules.json
+        run: |
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const dir = "skills/report-authoring";
+            const { rules } = JSON.parse(fs.readFileSync(path.join(dir, "rules.json"), "utf8"));
+            const norm = (s) => s.replace(/\s+/g, " ");
+            const prose = norm(["SKILL.md", ...fs.readdirSync(path.join(dir, "references")).map((f) => "references/" + f)]
+              .map((f) => fs.readFileSync(path.join(dir, f), "utf8")).join("\n"));
+            const ids = rules.map((r) => r.id);
+            const dup = ids.filter((id, i) => ids.indexOf(id) !== i);
+            const lost = rules.filter((r) => r.held === false && !prose.includes(norm(r.message))).map((r) => r.id);
+            if (dup.length || lost.length) {
+              throw new Error(`duplicate ids: ${dup.join(", ") || "none"}; sentence not in the prose: ${lost.join(", ") || "none"}`);
+            }
+            console.log(`${rules.length} unique ids; ${rules.filter((r) => r.held === false).length} sentences found in the prose`);
           '
 
       # Claude Code starts the checker from .mcp.json. The entry and the file it names move

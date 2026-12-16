@@ -441,6 +441,15 @@ obey it; Zebra's docs state the same gate). Charts and Tables only: **Cards decl
 `titleSettings` object at all** — the same object authored on a Cards visual produced no title —
 and its header vocabulary is `legend.*`.
 
+**On Charts+, `legendHeaderSettings` tokens print literally.** `actual: '[Header AC]'` with the
+measure in `Filters` renders "Q3 2026" on Tables+; the same setting on a Charts+ variance chart
+shows the text "[Header AC]" on the chart, with the measure in `Filters` or in `Tooltips`. Use
+tokens in Tables+ headers and keep AC/PY on Charts+, with the period in the title. Two more limits:
+- A text measure in `Filters` is never blank, so on a Tables+ with a column `Group` it brings back
+  empty groups. Return BLANK from the header measure wherever the row has no data.
+- Period names as headers widen the columns. On a dense multi-block table (Quarter, YTD, TTM) they
+  can push it into horizontal scrolling; keep AC/PY there and name the period in the block title.
+
 **A caveat on every "does nothing" above.** A *scenario-, reference- or period-dependent*
 property looks inert when nothing is bound for it to act on. Before you treat one as inert, bind
 `PreviousYear` or `Forecast` (and a date hierarchy where it applies) and check the render.

@@ -667,7 +667,7 @@ try {
   assert.ok(!srv.checkers["projection-rename-requires-displayname"],
     "the checker is back; it cannot be made correct, see the note in checkers.js");
   assert.ok(!srv.loadRules().some((r) => r.id === "rename-needs-displayname"),
-    "the rule is back in rules.json; unmark it in the rule source and rebuild");
+    "the rule is back in rules.json; remove its entry");
   results.push(["PASS", "the rename rule stays removed", ""]);
 } catch (err) {
   results.push(["FAIL", "the rename rule stays removed", String(err.message).slice(0, 80)]);

@@ -795,8 +795,8 @@ must carry one of them.
 
 `file.reload/v1 {reloadModelDefinition: true}` on a running Desktop **is** the TMDL validator: it
 deserializes the whole `definition/` folder and returns either success or the message in section 7,
-in 0.4–1.5 s, and a failing reload normally leaves the running instance on the last good model so the
-next attempt costs nothing. `references/verify-loop.md` has the bridge client; the warm-scaffold
+in 0.4–1.5 s. A refused reload can leave part of the refused file in memory (section 7), so when a
+file you know to be good is then refused, restart Desktop. `references/verify-loop.md` has the bridge client; the warm-scaffold
 pattern there means a from-scratch model never needs a cold open just to be checked.
 
 What reload does **not** tell you — check through the engine after a success:

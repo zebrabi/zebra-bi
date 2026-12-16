@@ -115,7 +115,7 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 | `perf/`, `.github/scripts/` | The gates on the Power BI skills: context budget, stated rule count, public surface, tenant identifiers |
 | `microsoft-365/` | The build of the Microsoft 365 Copilot app package from `skills/`, `mcp/` and the manifests |
 
-`skills/report-authoring/` is generated from a private source and is never edited here.
+`skills/report-authoring/` is edited here by pull request like every other skill; `AGENTS.md` covers what a change to it must meet.
 
 `node microsoft-365/build.js` builds the Microsoft 365 Copilot app package: the Zebra BI connector, the chart, data story, in-Excel and Power BI skills, and the checker as scripts inside report-authoring. The Copilot-specific text lives in `microsoft-365/overlay/` and is applied at build time, so the skills here stay the only copy. [`microsoft-365/README.md`](microsoft-365/README.md) covers what the build changes and why.
 

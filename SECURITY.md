@@ -76,13 +76,11 @@ information in each visual's `objects` (`licenseSettings`; Cards also `license`)
 Desktop's local storage. That is normal. Leave it in place: removing it can make a visual render
 unlicensed on a machine whose local storage does not hold the entitlement.
 
-**2. The authoring skill is generated.** The checks that decide what ships in it run in the
-generator, in a private Zebra BI repository. CI here checks that the shipped bundle matches the
-checksums committed beside it in `.bundle-sha256`, and that no file was added to it. Changes to
-the bundle are also reviewed: a change to `main` needs an approval from someone other than its
-author. This is stated in `AGENTS.md` as well. If you find
-internal material in the published bundle, that **is** a defect worth reporting. Email us rather
-than filing it publicly.
+**2. The authoring skill is written in this repository.** Every change to it is a pull request,
+and a change to `main` needs an approval from someone other than its author. CI checks every
+Markdown, JSON, YAML and JavaScript file for paths a reader cannot open and for private-audience
+wording; what may ship at all is decided in review, as `AGENTS.md` describes. If you find internal material in the published skill, that
+**is** a defect worth reporting. Email us rather than filing it publicly.
 
 **3. A licence key pasted into the chat stays in the conversation history, like anything else in
 the chat.**

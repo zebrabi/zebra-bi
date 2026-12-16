@@ -129,6 +129,7 @@ though they shipped would misrepresent what anyone could have installed.
   such a measure left every ranked question unbindable.
 - The Microsoft 365 Copilot package names `write_project` as the way to create the project and
   model, and its tests call it through `scripts/zbi.js`.
+- The report-authoring skill is now edited in this repository by pull request; `.bundle-sha256` is gone and the `bundle` job checks the skill's structure instead. The skill gains one text size and row rhythm per report, Charts+ header tokens that print literally, and the no-licence render claim limited to the certified Table it was tested on; the sentence on a refused reload keeping the last good model is withdrawn.
 - The authoring skill tells the agent to create a project from flat files with `write_project` and to write
   no project file, model or `DATATABLE` by hand. The hand-written forms in `project-files.md`,
   `model-layer.md` and `preflight.md` stay, for reading, repairing or extending an existing project.
