@@ -201,7 +201,9 @@ check("every rule in the catalogue is either run or declared unrun", () => {
 
 function rpc(messages) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(__dirname, "server.js")]);
+    // Usage events off: a test suite sends nothing (test-usage-events.js covers the sender).
+    const p = spawn(process.execPath, [path.join(__dirname, "server.js")],
+      { env: { ...process.env, ZEBRA_BI_USAGE_EVENTS: "0" } });
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     p.on("error", reject);

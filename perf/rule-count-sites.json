@@ -94,6 +94,11 @@
       "file": "CHANGELOG.md",
       "contains": "The doctor's model check tests evaluation rather than presence; rule messages carry the symptom",
       "why": "The version label 0.2.15 sits next to the word 'rule'. Not a count at all."
+    },
+    {
+      "file": "README.md",
+      "contains": "keeps these events for 24 months",
+      "why": "How long Zebra BI keeps the checker's usage events. Not the rule catalogue."
     }
   ],
   "known_gaps": [

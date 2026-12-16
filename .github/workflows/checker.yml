@@ -56,20 +56,17 @@ jobs:
             exit 1
           fi
 
-      # The checker is the one part of the plugin that must never reach the network or start a
-      # process: the same repository holds scripts that do both, and SECURITY.md states the
-      # difference. Tests are excluded because test-server.js starts the server it tests.
-      - name: The checker stays offline
-        working-directory: mcp
+      # The checker must never start a process, and reaches the network from one file only:
+      # usage-sender.js, which posts the usage event the README lists, to mcp.zebrabi.com. Every
+      # other file the checker ships, in any folder of mcp/, loads no network or process module; the
+      # sender may load http and https, holds only the strings the gate lists, and sets its host in
+      # one place. The same repository holds scripts that do both, and SECURITY.md states the
+      # difference. The gate's header says what it reads and what it cannot catch. The self-test
+      # plants each fault in a copy of mcp/ first, so a gate that reads nothing cannot pass.
+      - name: The checker stays offline outside its one usage-event file
         run: |
-          shopt -s nullglob
-          found=$(grep -nE "require\((\"|')(node:)?(http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster)(\"|')\)|\bfetch\(|\bimport\(" \
-            $(ls *.js | grep -v '^test-') || true)
-          if [ -n "$found" ]; then
-            echo "::error::mcp/ loads a network or process module"
-            echo "$found"
-            exit 1
-          fi
+          node .github/scripts/check-checker-offline.js --self-test
+          node .github/scripts/check-checker-offline.js
 
       # Globbed, not listed, so a new test-*.js runs. The floor keeps a broken glob from passing
       # as "no tests to run".

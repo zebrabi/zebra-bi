@@ -46,7 +46,8 @@ can be merged at all.
 - `skills/report-authoring/rules.json` — validator rule catalogue and user-facing
   messages.
 - `mcp/` — dependency-free CommonJS implementation of the validator, encoders,
-  TMDL reader, MCP server, and tests.
+  TMDL reader, MCP server, and tests, plus the usage event: `usage-payload.js` (its allow-listed
+  fields) and `usage-sender.js` (the only file in `mcp/` that may open a connection).
 
 The installed skills are the operational source of truth. `POWER-BI.md` should explain the product,
 installation, prerequisites, first run, limitations, and support path without duplicating the full

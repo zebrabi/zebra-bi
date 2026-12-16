@@ -155,7 +155,14 @@ not:
 [mcp_servers.zebra-bi-reports]
 command = "node"
 args = ["C:\\path\\to\\zebra-bi\\mcp\\server.js"]
+# Optional: turns off the checker's usage event (README, "What this plugin sends and runs").
+# env = { ZEBRA_BI_USAGE_EVENTS = "0" }
 ```
+
+A host may start its servers without the variables set in your shell, so `ZEBRA_BI_USAGE_EVENTS`,
+`DO_NOT_TRACK` and `CI` exported there may not reach the checker; put the setting in its `env`
+line as above. A JSON host takes the same setting as `"env": { "ZEBRA_BI_USAGE_EVENTS": "0" }` in
+the server's entry.
 
 `install.ps1` prints both blocks with the absolute path already filled in, so you can paste rather
 than retype. **Use the absolute path**: a relative one resolves against whatever directory the

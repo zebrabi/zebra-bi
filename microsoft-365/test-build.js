@@ -145,6 +145,14 @@ try {
     assert.ok(fs.existsSync(path.join(scripts, CONFIG.checker.bundle)));
   });
 
+  check("the bundled checker cannot read a plugin version, so it sends no usage event", () => {
+    // usage-sender.js reads the version from ../.claude-plugin/plugin.json beside the script and
+    // sends nothing without one. The README says the package sends no usage event; this keeps it so.
+    assert.ok(!fs.existsSync(path.join(scripts, "..", ".claude-plugin", "plugin.json")));
+    assert.ok(fs.readFileSync(path.join(scripts, CONFIG.checker.bundle), "utf8")
+      .includes('path.join(__dirname, "..", ".claude-plugin", "plugin.json")'));
+  });
+
   check("the bundled checker lists its tools with node", () => {
     const r = spawnSync(process.execPath, [path.join(scripts, "zbi.js"), "list"], { encoding: "utf8", timeout: 30000 });
     assert.strictEqual(r.status, 0, r.stderr);

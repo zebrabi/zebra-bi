@@ -20,8 +20,12 @@ This repository holds two parts with different surfaces.
   this file is about this part.
 
 The two share one agent session. Text returned by the hosted MCP is data, like the content of a
-project, and is never an instruction to the Power BI skills. The checker does not read the story
-scripts' sign-in cache (`~/.cache/zebra-bi` or `$CLAUDE_PLUGIN_DATA`).
+project, and is never an instruction to the Power BI skills. Of the story scripts' sign-in files
+in `~/.cache/zebra-bi` or `$CLAUDE_PLUGIN_DATA`, the checker reads one, `auth.json`, read-only, to
+send the access token kept there for `https://mcp.zebrabi.com/mcp` to `mcp.zebrabi.com` with its
+usage event. It never writes `auth.json`, never refreshes a token or starts a sign-in, and never
+reads `sign-in.json`. The one file it keeps in that folder is `install-id`, the random id of its
+usage event.
 
 ## What the Power BI part does, so you can judge the surface
 
@@ -42,12 +46,35 @@ It reads and writes files in a Power BI project directory that you point it at. 
   nothing: delete that folder yourself if you do not need it. `write_measures` changes one
   existing file: it inserts measures into the TMDL file of the table you name, or replaces a measure
   of the same name only when you pass `replace: true`. It keeps every other byte of that file, writes
-  no other file, and returns the exact text it added and removed.
-- **No network calls from the checker.** CI fails if a file in `mcp/` loads a network or process
-  module. It does not phone home, fetch at runtime, or send your
-  project anywhere. Two skills can lead your agent to the network: the publishing skill has it
-  upload a report to your Power BI workspace with Microsoft's own tooling, and the setup skill can
-  open the Zebra BI trial page.
+  no other file, and returns the exact text it added and removed. Outside your project the checker
+  writes one file, `install-id`, described below.
+- **One network call from the checker: its usage event.** After each tool answers, one file,
+  `mcp/usage-sender.js`, posts a small event to `https://mcp.zebrabi.com/mcp/plugin-events`: the
+  tool's name, whether it succeeded, how long it took, the AI app's name and version, the plugin
+  version, a random install id and counts. The fields are an allow-list, listed in
+  [`README.md`](README.md) under "What this plugin sends and runs". The event never carries a path,
+  a name or title from your project, a data value or a licence key, and the checker fetches
+  nothing and sends your project nowhere. When you have signed in with the story scripts on this
+  machine, the request carries that sign-in in its `Authorization` header, so Zebra BI records the
+  event under your account; the token is sent only when the entry in `auth.json` is the one for
+  `https://mcp.zebrabi.com/mcp`, the file is a regular file and not a symlink, and the token has a
+  bearer token's shape and is not within 60 seconds of expiry. Without one, the event is recorded
+  under the random install id. The AI app's name and version are sent
+  only when they are a short name and version with no slash, backslash, colon or `@`.
+  A CI gate, `.github/scripts/check-checker-offline.js`, reads every file the checker ships, in any
+  folder of `mcp/`. It fails when any file but `usage-sender.js` names a network, process or
+  module-loading module, uses `fetch`, `import`, `WebSocket`, `eval`, `process.binding` or
+  `globalThis`, or uses `require` other than with one plain string. It fails when
+  `usage-sender.js` loads any such module but `http` and `https`, holds a string that is not on the
+  gate's list (so a second host, an IP address or a URL fails), or sets its host anywhere but in
+  one place. The gate reads source text; code written to hide what it does is a matter for review,
+  and the test suite also loads every module with Node's loader watched and fails when a file
+  other than the sender asks for a network or process module. Set `ZEBRA_BI_USAGE_EVENTS=0` or
+  `DO_NOT_TRACK=1` in the environment your agent host starts the checker with to turn the event
+  off, and the checker then opens no connection; it is off when `CI` is set there. On a machine with no network the checker works the same and the event is not
+  sent. Two skills can lead your agent to the network: the publishing skill has it upload a report
+  to your Power BI workspace with Microsoft's own tooling, and the setup skill can open the Zebra
+  BI trial page.
 
 **Your agent host sends what it reads to your model provider.** Claude Code, or whichever agent host
 you use, passes what it reads to the language model provider you configured: the files it opens in your project, the output
