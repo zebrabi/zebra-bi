@@ -741,36 +741,101 @@ check("page furniture through write_page: no warning, and a native chart beside 
     "control: a native chart should still warn");
 });
 
-// Tables+ has been seen to draw its own automatic title instead of an authored titleSettings.text.
-// Only a warning is emitted: what is written is what was asked for, and nothing is routed elsewhere.
+// Tables+ from 8.4.2 draws its title from titleSettings.delta (a Quill delta JSON string) and not
+// from titleSettings.text, and converts text to delta only on a visual that carries a version. A
+// written visual carries none, so the writer adds the delta beside the text.
 const titleWarned = (r) => (r.warnings || []).some((x) => /automatic title/.test(x));
-check("Tables+ with a static title text warns, and writes the text exactly as asked", () => {
+const titleProps = (r) => JSON.parse(r.content).visual.objects.titleSettings[0].properties;
+const deltaOf = (r) => {
+  const v = titleProps(r).delta.expr.Literal.Value;
+  assert.ok(/^'[\s\S]*'$/.test(v), `the delta is not a PBIR string literal: ${v}`);
+  return JSON.parse(v.slice(1, -1));
+};
+check("Tables+ title: the writer adds titleSettings.delta built from the text, and keeps the text", () => {
   const r = w.writeVisual({ ...MIN, visualType: "tables+", title: "Net sales by region" });
-  assert.ok(titleWarned(r), JSON.stringify(r.warnings));
+  assert.ok(!titleWarned(r), JSON.stringify(r.warnings));
   const f = JSON.parse(r.content).visual;
   assert.deepStrictEqual(Object.keys(f.objects), ["titleSettings"], "something else was routed");
   assert.ok(!("visualContainerObjects" in f), "the title was routed to the container");
-  assert.ok(!(r.warnings || []).some((x) => /\[Measure\] token/.test(x)));
+  assert.deepStrictEqual(Object.keys(titleProps(r)), ["text", "delta"]);
+  assert.strictEqual(titleProps(r).text.expr.Literal.Value, "'Net sales by region'");
+  const d = deltaOf(r);
+  assert.strictEqual(d.ops[0].insert, "Net sales by region");
+  assert.strictEqual(d.ops[d.ops.length - 1].insert, "\n");
+  assert.deepStrictEqual(d.ops[0].attributes, { size: "12px", nowrap: true }, "the visual's default size");
 });
-check("Tables+ with the text set through properties warns as well", () => {
+check("Tables+ title through properties: delta carries the size, show is left as asked", () => {
   const r = w.writeVisual({ ...MIN, visualType: "ZebraBITablesPlus3E6085701D7B426980C3859B16327993",
-    properties: { "titleSettings.show": true, "titleSettings.text": "Net sales" } });
-  assert.ok(titleWarned(r), JSON.stringify(r.warnings));
+    properties: { "titleSettings.show": true, "titleSettings.text": "Authored title QX7", "titleSettings.fontSize": 14 } });
+  assert.ok(!titleWarned(r), JSON.stringify(r.warnings));
+  assert.strictEqual(titleProps(r).show.expr.Literal.Value, "true");
+  // The exact shape that drew the authored title on Tables+ 8.5.0.
+  assert.strictEqual(titleProps(r).delta.expr.Literal.Value, "'{\"ops\":[{\"insert\":\"Authored title QX7\","
+    + "\"attributes\":{\"size\":\"14px\",\"nowrap\":true}},{\"insert\":\"\\n\",\"attributes\":{\"nowrap\":true}}]}'");
 });
-check("Tables+ with a [Measure] token in the title says the token may not draw", () => {
+check("Tables+ title delta carries the stored font attributes the way the visual converts them", () => {
+  const r = w.writeVisual({ ...MIN, visualType: "tables+", title: "T", properties: {
+    "titleSettings.fontFamily": "Segoe UI", "titleSettings.fontColor": { __solid: "#1A1A2E" },
+    "titleSettings.fontWeight": "bold", "titleSettings.fontStyle": "italic",
+    "titleSettings.alignment": "center", "titleSettings.wrapLongTitle": true } });
+  const d = deltaOf(r);
+  assert.deepStrictEqual(d.ops[0].attributes, { font: "Segoe-UI", size: "12px", color: "#1A1A2E",
+    italic: true, bold: true, align: "center", nowrap: false });
+  assert.deepStrictEqual(d.ops[1].attributes, { align: "center", nowrap: false });
+});
+check("Tables+ title delta escapes quotes and backslashes so the text survives a JSON round trip", () => {
+  const text = 'Sales "net" \\ region';
+  const d = deltaOf(w.writeVisual({ ...MIN, visualType: "tables+", title: text }));
+  assert.strictEqual(d.ops[0].insert, text);
+});
+check("Tables+ title delta is written even with the title off, so turning it on later draws it", () => {
+  const r = w.writeVisual({ ...MIN, visualType: "tables+", title: { text: "Hidden", show: false } });
+  assert.strictEqual(deltaOf(r).ops[0].insert, "Hidden");
+  assert.strictEqual(titleProps(r).show.expr.Literal.Value, "false");
+  assert.ok(!titleWarned(r));
+});
+check("a delta the caller passes wins over the one the writer would build", () => {
+  const own = '{"ops":[{"insert":"Mine"},{"insert":"\\n"}]}';
+  const r = w.writeVisual({ ...MIN, visualType: "tables+", title: "Other text",
+    properties: { "titleSettings.delta": own } });
+  assert.strictEqual(titleProps(r).delta.expr.Literal.Value, `'${own}'`);
+  assert.ok(!titleWarned(r), JSON.stringify(r.warnings));
+});
+check("Tables+ title with a [Measure] token: no delta, and a warning that names the fix", () => {
   const r = w.writeVisual({ ...MIN, visualType: "tables+", title: "Net sales, in USD - [Period label]" });
-  assert.ok(titleWarned(r) && r.warnings.some((x) => /\[Measure\] token/.test(x)), JSON.stringify(r.warnings));
+  assert.ok(!("delta" in titleProps(r)), "a token was written as literal delta text");
+  assert.ok(titleWarned(r) && r.warnings.some((x) => /\[Measure\] token/.test(x) && /title editor/.test(x)),
+    JSON.stringify(r.warnings));
 });
-check("no Tables+ title warning when there is no text, or the title is off", () => {
+check("Tables+ title written through rawObjects with text and no delta warns: add titleSettings.delta", () => {
+  const r = w.writeVisual({ ...MIN, visualType: "tables+",
+    rawObjects: { titleSettings: [{ properties: { text: { expr: { Literal: { Value: "'Net sales'" } } } } }] } });
+  assert.ok(!("delta" in titleProps(r)), "rawObjects is a verbatim passthrough");
+  assert.ok(r.warnings.some((x) => /automatic title/.test(x) && /Add titleSettings\.delta/.test(x)),
+    JSON.stringify(r.warnings));
+});
+check("no Tables+ title warning when there is no text, the title is off, or a delta is present", () => {
   assert.ok(!titleWarned(w.writeVisual({ ...MIN, visualType: "tables+" })));
   assert.ok(!titleWarned(w.writeVisual({ ...MIN, visualType: "tables+",
     properties: { "titleSettings.show": false } })));
-  assert.ok(!titleWarned(w.writeVisual({ ...MIN, visualType: "tables+", title: { text: "Hidden", show: false } })));
+  assert.ok(!titleWarned(w.writeVisual({ ...MIN, visualType: "tables+",
+    rawObjects: { titleSettings: [{ properties: { show: { expr: { Literal: { Value: "false" } } },
+      text: { expr: { Literal: { Value: "'Hidden'" } } } } }] } })));
+  assert.ok(!titleWarned(w.writeVisual({ ...MIN, visualType: "tables+",
+    rawObjects: { titleSettings: [{ properties: { text: { expr: { Literal: { Value: "'T'" } } },
+      delta: { expr: { Literal: { Value: "'{\"ops\":[]}'" } } } } }] } })));
 });
-check("Charts+ and certified Tables/Charts/Cards titles are not warned about", () => {
+check("Charts+ control: the title is written as before, text only, no delta and no warning", () => {
+  const r = w.writeVisual({ ...MIN, visualType: "charts+",
+    properties: { "titleSettings.show": true, "titleSettings.text": "Authored title QX7", "titleSettings.fontSize": 14 } });
+  assert.deepStrictEqual(Object.keys(titleProps(r)), ["show", "text", "fontSize"]);
+  assert.ok(!titleWarned(r));
+});
+check("certified Tables/Charts/Cards titles get no delta and no warning", () => {
   for (const t of ["charts+", "tables", "charts", "cards", "ZebraBITables98F88148E5424E949E69864664EE1860"]) {
     const r = w.writeVisual({ ...MIN, visualType: t, title: "Net sales by region" });
     assert.ok(!titleWarned(r), `${t} was warned about`);
+    assert.deepStrictEqual(Object.keys(titleProps(r)), ["text"], `${t} got more than its text`);
   }
 });
 
@@ -1044,7 +1109,9 @@ function stripNeverEmit(file) {
 /**
  * The writer stamps a licence key written on Tables+ or Charts+ with an appliedTimestamp (and, on
  * Charts+, proFeaturesSettings). A source file saved before that existed has neither, so the
- * regenerated copy is compared without the additions the source never had.
+ * regenerated copy is compared without the additions the source never had. The same holds for the
+ * titleSettings.delta the writer adds to a Tables+ title: the source carried a `version` that let
+ * the visual convert the text itself, or none and its title never drew.
  */
 function withoutStamp(regenerated, original) {
   const out = JSON.parse(JSON.stringify(regenerated));
@@ -1054,6 +1121,8 @@ function withoutStamp(regenerated, original) {
     for (const e of mine.licenseSettings) if (e.properties) delete e.properties.appliedTimestamp;
   }
   if (mine && had.proFeaturesSettings === undefined) delete mine.proFeaturesSettings;
+  const title = mine && mine.titleSettings && mine.titleSettings[0] && mine.titleSettings[0].properties;
+  if (title && title.delta && !(had.titleSettings || [{}])[0].properties?.delta) delete title.delta;
   return out;
 }
 const sortDeep = (v) => Array.isArray(v) ? v.map(sortDeep)

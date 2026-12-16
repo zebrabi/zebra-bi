@@ -113,26 +113,89 @@ const isZebraType = (t = "") => ZEBRA_PREFIXES.some((p) => t.startsWith(p)) || /
 const PAGE_FURNITURE = new Set(["textbox", "slicer", "actionButton", "shape", "image", "pageNavigator"]);
 
 /**
- * Tables+ draws its own automatic title in place of an authored `titleSettings.text` (three renders
- * across two Desktop sessions, two models and two plugin versions; Charts+ drew the same key). Only
- * the warning is emitted. Which alternative draws on Tables+ is not settled by those renders:
- * `titleSettings.show: false` hid the automatic title, and a text box above the visual carried a
- * title that drew, but the Power BI container title (`visualContainerObjects.title`) was used as a
- * workaround without a recorded render, so nothing is routed there.
+ * Tables+ titles. From Tables+ 8.4.2 the visual draws its title from `titleSettings.delta`, a Quill
+ * delta held as a JSON string, and no longer reads `titleSettings.text` at render. The visual turns
+ * `text` into `delta` in a one-off settings migration, and it runs its migrations only on a visual
+ * that carries a `version` object. A visual written here carries none, so `text` alone is never
+ * drawn and Tables+ shows its automatic title ("AC and PL by ...") in its place. A file that names
+ * an earlier version (8.4.1) runs the migration and draws the text; that is the visual's own upgrade
+ * path and is not used here, because a stamp also runs every other migration.
+ *
+ * So for Tables+ the writer writes the delta itself, built from the same text the way the visual's
+ * migration builds it (one insert carrying the stored font attributes, then a closing newline), and
+ * keeps `text` beside it. A delta the caller wrote wins. Charts+ reads `text` directly and is left
+ * alone. A title with a [Measure] token is not converted: in the delta a token becomes a reference
+ * to the projected Filters field, and that form is not written here.
+ */
+const TITLE_FONTS = ["Arial", "Arial Black", "Arial Unicode MS", "Calibri", "Cambria", "Cambria Math",
+  "Candara", "Comic Sans MS", "Consolas", "Constantia", "Corbel", "Courier New", "DIN", "DIN Light",
+  "Georgia", "Lucida Sans Unicode", "Segoe UI", "Segoe UI Light", "Segoe UI Semibold", "Segoe UI Bold",
+  "Symbol", "Tahoma", "Times New Roman", "Trebuchet MS", "Verdana", "Wingdings"];
+const TITLE_DEFAULT_PX = 12;     // the size the visual's migration uses when no fontSize is stored
+const TITLE_TOKEN = /\[[^\]]+\]/;
+const litValue = (v) => (v && v.expr && v.expr.Literal ? v.expr.Literal.Value : undefined);
+/** The string inside a PBIR string literal, or undefined for any other literal form. */
+const litString = (v) => {
+  const m = /^'([\s\S]*)'$/.exec(litValue(v) ?? "");
+  return m && !m[1].includes("'") ? m[1] : undefined;
+};
+
+/** The attributes the visual's own migration derives from the stored title properties. */
+function titleDeltaAttributes(props) {
+  const family = litString(props.fontFamily);
+  const quoted = family && /["](.*?)["]/.exec(family);
+  const font = family && TITLE_FONTS.find((f) => f === (quoted ? quoted[1] : family));
+  const size = /^(-?\d+(?:\.\d+)?)D$/.exec(litValue(props.fontSize) ?? "");
+  const color = props.fontColor && props.fontColor.solid && litString(props.fontColor.solid.color);
+  const align = litString(props.alignment);
+  return {
+    font: font ? font.replace(/\s+/g, "-") : undefined,
+    size: `${size ? Number(size[1]) : TITLE_DEFAULT_PX}px`,
+    color,
+    italic: litString(props.fontStyle) === "italic" || undefined,
+    bold: litString(props.fontWeight) === "bold" || undefined,
+    align: align === "left" ? undefined : align,
+    nowrap: litValue(props.wrapLongTitle) !== "true",
+  };
+}
+
+/** Adds `titleSettings.delta` to a Tables+ visual whose title has plain text and no delta. */
+function addTablesPlusTitleDelta(objects, visualType) {
+  if (!isTablesPlus(visualType)) return;
+  const props = objects.titleSettings && objects.titleSettings[0] && objects.titleSettings[0].properties;
+  if (!props || props.delta !== undefined) return;
+  const text = litString(props.text);
+  if (!text || TITLE_TOKEN.test(text)) return;
+  const attributes = titleDeltaAttributes(props);
+  const delta = { ops: [
+    { insert: text, attributes },
+    { insert: "\n", attributes: { align: attributes.align, nowrap: attributes.nowrap } },
+  ] };
+  // JSON.stringify drops the undefined attributes, as the visual's own migration does.
+  props.delta = { expr: { Literal: { Value: `'${JSON.stringify(delta)}'` } } };
+}
+
+/**
+ * What is left after the writer adds the delta: a Tables+ title with text and no delta, which the
+ * visual does not draw. It reaches here only through `rawObjects`, a token title, or a literal the
+ * writer cannot read safely.
  */
 function tablesPlusTitleWarning(objects, visualType) {
   if (!isTablesPlus(visualType)) return null;
   const props = objects.titleSettings && objects.titleSettings[0] && objects.titleSettings[0].properties;
-  const lit = (v) => v && v.expr && v.expr.Literal && v.expr.Literal.Value;
-  const text = lit(props && props.text);
-  if (typeof text !== "string") return null;
-  if (lit(props.show) === "false") return null;   // the title is off, so there is nothing to draw
-  const token = /\[[^\]]+\]/.test(text);
-  return "Tables+ has been seen to draw its own automatic title instead of titleSettings.text "
-    + "(for example 'AC and PY by Company, Line'), while Charts+ draws the authored text."
-    + (token ? " This title carries a [Measure] token, which Tables+ may not draw either." : "")
-    + " titleSettings.show: false hides the automatic title, and a text box above the visual carries "
-    + "a title that draws. Check a render of the title text.";
+  const text = litValue(props && props.text);
+  if (typeof text !== "string" || text === "''") return null;
+  if (props.delta !== undefined) return null;
+  if (litValue(props.show) === "false") return null;   // the title is off, so there is nothing to draw
+  if (TITLE_TOKEN.test(text)) {
+    return "This Tables+ title carries a [Measure] token. Tables+ draws its title from "
+      + "titleSettings.delta, and the writer builds the delta only for plain text, so the visual "
+      + "shows its automatic title. Type the title in the visual's title editor in Power BI Desktop, "
+      + "which saves the delta with the token, or use a title without a token.";
+  }
+  return "This Tables+ title has titleSettings.text and no titleSettings.delta. Tables+ draws its "
+    + "title from titleSettings.delta, so the visual shows its automatic title. Add "
+    + "titleSettings.delta, or pass the title through `title` or `properties`, where the writer adds it.";
 }
 
 /**
@@ -698,6 +761,10 @@ function writeVisual(spec = {}) {
     setObjectProperty(objects, dotted, pbirLiteral(value, `properties['${dotted}']`),
       seen, warnings, "properties");
   }
+
+  // After the sugar and the escape hatch, so the delta is built from the final text and a delta
+  // the caller wrote is seen. Before rawObjects, which is a verbatim passthrough and is not touched.
+  addTablesPlusTitleDelta(objects, visualType);
 
   // Groups this writer has no model for: more than one entry, a `selector` beside the properties,
   // any shape a future Power BI schema introduces. Passed through verbatim -- but still checked

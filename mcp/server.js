@@ -696,7 +696,9 @@ const VISUAL_SPEC_SCHEMA = {
       + "Category and Group, Measure for everything else, measured at 100% both ways across 270 "
       + "corpus visuals. queryRef and nativeQueryRef are derived." },
     title: { description: "A string, or {text, show}. Sugar for titleSettings. Zebra titles accept "
-      + "[Measure] tokens, which the visual resolves at render." },
+      + "[Measure] tokens, which the visual resolves at render. On Tables+ the writer also writes "
+      + "titleSettings.delta from the text, the form Tables+ draws; a title with a token gets no delta "
+      + "and a warning." },
     properties: { type: "object", description: PROPERTY_MAP_DESC },
     tableCalculations: { type: "object", description: "Routes to encode_table_calculations: which "
       + "comparison each variance slot draws, as pairs in slot order (never a '-percent' key). The "

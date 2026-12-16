@@ -513,6 +513,24 @@ const silent = (code, name, mutate) => {
   }
 };
 
+// Tables+ from 8.4.2 draws its title from titleSettings.delta, so a token left in `text` beside a
+// delta is not what is drawn. Without the delta the same Tables+ shape still fires.
+silent("title-token-broken-after-save", "a Tables+ title drawn from its delta, with a token left in text", (s, G) => {
+  s.visuals.V1.visual.visualType = G.tablesPlus;
+  s.reportJson.publicCustomVisuals = [G.tablesPlus];
+  s.visuals.V1.visual.objects.titleSettings = [{ properties: { text: W("[Selected Year]"),
+    delta: W('{"ops":[{"insert":"Sales"},{"insert":"\\n"}]}') } }];
+  s.visuals.V1.visual.objects.version = [{ properties: {} }];
+  s.visuals.V1.visual.objects.previewSettings = [{ properties: {} }];
+});
+rule("title-token-broken-after-save", "a Tables+ token title with no delta and the save bookkeeping", (s, G) => {
+  s.visuals.V1.visual.visualType = G.tablesPlus;
+  s.reportJson.publicCustomVisuals = [G.tablesPlus];
+  s.visuals.V1.visual.objects.titleSettings = [{ properties: { text: W("[Selected Year]") } }];
+  s.visuals.V1.visual.objects.version = [{ properties: {} }];
+  s.visuals.V1.visual.objects.previewSettings = [{ properties: {} }];
+});
+
 // The other half of the textbox pair, and the reason the floor was re-measured rather than
 // re-derived: a 12pt caption at exactly the measured floor renders clean, so a rule that fires here
 // is over-demanding. The previous derived floor asked for 36.8px at 12pt and did exactly that.

@@ -1183,7 +1183,7 @@ function applyReportingWindow(spec, fact, sc, dateInfo, fiscalStart, assumptions
   }
   assumptions.push(`Period: each proposed page opens on ${w.label} (${w.fiscal ? "fiscal" : "calendar"} year to date, ending with the last month that has actuals), set as the default of a slicer on ${CALENDAR}[YearMonth] that the reader can change; ${[...roles].length ? `${[...roles].join(" and ")} ${[...roles].length > 1 ? "are" : "is"} read over the same months` : "no comparison is bound"}. With nothing selected the page would add up every year in the data.`);
   for (const l of w.limits) assumptions.push(`Period: ${l}.`);
-  assumptions.push(`Period: the table titles name ${w.label}; a title does not follow the slicer when the reader changes it, and Tables+ may draw its own automatic title instead (see warnings), so the slicer is where the window shows for certain.`);
+  assumptions.push(`Period: the table titles name ${w.label}; a title does not follow the slicer when the reader changes it, so the slicer is where the current window shows.`);
   return w;
 }
 
