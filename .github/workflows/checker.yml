@@ -170,19 +170,41 @@ jobs:
             ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f" || { echo "::error file=$f::GitHub cannot read $f"; exit 1; }
           done
 
-      - name: The public-surface gate can still fail
-        run: node .github/scripts/check-public-surface.js --self-test
+      # A gate that has only ever been seen to pass cannot be told from one that reads nothing, so
+      # each gate that carries a --self-test (it plants its faults in a throwaway tree and expects
+      # each refused) runs it first. Globbed, so a new check-*.js is covered; the floor keeps a
+      # broken glob from passing as "nothing to test".
+      - name: Every gate can still fail
+        run: |
+          set -u
+          shopt -s nullglob
+          failed=0
+          tested=0
+          for g in .github/scripts/check-*.js; do
+            grep -q -e '--self-test' "$g" || continue
+            tested=$((tested + 1))
+            echo "──────── $g --self-test"
+            node "$g" --self-test || failed=1
+          done
+          if [ "$tested" -lt 3 ]; then
+            echo "::error::only $tested gate(s) carry a --self-test, expected at least 3"
+            exit 1
+          fi
+          exit $failed
 
-      - name: The tenant-identifier gate can still fail
-        run: node .github/scripts/check-no-tenant-identifiers.js --self-test
-
-      # All five, then one exit code, so a reviewer sees every number in one log.
+      # Every check-*.js, then one exit code, so a reviewer sees every number in one log.
       - name: Run every gate
         run: |
           set -u
+          shopt -s nullglob
+          gates=(.github/scripts/check-*.js)
+          if [ "${#gates[@]}" -lt 6 ]; then
+            echo "::error::only ${#gates[@]} gate(s) matched check-*.js, expected at least 6"
+            exit 1
+          fi
           failed=0
-          for g in check-context-budget.js check-rule-count.js check-rule-implementations.js check-public-surface.js check-no-tenant-identifiers.js; do
+          for g in "${gates[@]}"; do
             echo "──────── $g"
-            node ".github/scripts/$g" || failed=1
+            node "$g" || failed=1
           done
           exit $failed
