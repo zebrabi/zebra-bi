@@ -93,6 +93,6 @@ Hand over the URL and say which line you reached:
 ## If the Azure CLI is missing
 
 `az rest` needs an admin install. The **Fabric CLI** is the no-admin substitute —
-`pip install ms-fabric-cli` — and `fab api` maps one-for-one: `-X` method, `-i` body, `-q` JMESPath,
+`pip install ms-fabric-cli==1.9.0` — and `fab api` maps one-for-one: `-X` method, `-i` body, `-q` JMESPath,
 `--show_headers` for the LRO id, `-A powerbi` for a Power BI endpoint. Give it a path, not a full
 URL, or every call 404s.

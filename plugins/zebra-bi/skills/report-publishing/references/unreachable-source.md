@@ -73,7 +73,7 @@ An organisation that allows only the official marketplace, or a machine with no
 `~/.claude/plugins/repos/` at all, refuses `/plugin marketplace add microsoft/skills-for-fabric`.
 Do not stop there: the Imports call above needs no plugin and has been run end to end with data
 (the published model's `COUNTROWS`, revenue and prior-year figures matched the local oracle
-exactly). The token is the Fabric CLI's own — `pip install ms-fabric-cli`, `fab auth login`, then
+exactly). The token is the Fabric CLI's own — `pip install ms-fabric-cli==1.9.0`, `fab auth login`, then
 read the cached token rather than asking for a second sign-in. **Git integration is not the
 fallback**: the GitHub provider is commonly off at tenant level while Azure DevOps is on, and the
 Items API rejects a `byPath` dataset reference, so a PBIP pushed through git arrives as a report

@@ -111,6 +111,7 @@ The plugin is the folder `plugins/zebra-bi/`: everything a host installs and not
 | `.claude-plugin/marketplace.json` | Claude Code and GitHub Copilot CLI marketplaces; it points at `plugins/zebra-bi` |
 | `plugins/zebra-bi/.claude-plugin/plugin.json`, `plugins/zebra-bi/.mcp.json` | Claude Code, claude.ai, Claude Desktop, Cowork, the Anthropic directory |
 | `plugins/zebra-bi/plugin.json`, `plugins/zebra-bi/mcp.json` | Agent Plugins 1.0: VS Code, Copilot CLI, ChatGPT and Codex |
+| `plugins/zebra-bi/README.md` | Directory reviews that scan only the plugin folder: what runs locally, what is sent and fetched. The release ZIP carries this README instead |
 | `plugins/zebra-bi/skills/` | Hosts that install the plugin |
 | `plugins/zebra-bi/scripts/`, `plugins/zebra-bi/assets/` | The story skills in Claude Code: profiling, PDF and Office builds, the brand default and the page template |
 | `plugins/zebra-bi/mcp/` | The Power BI checker, started by `.mcp.json` as `zebra-bi-reports`: plain Node.js, no dependencies |
