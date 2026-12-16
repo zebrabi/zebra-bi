@@ -18,7 +18,12 @@
 // Microsoft's converter (atk import openplugin) writes the app manifest, the build sets the name,
 // descriptions and icons, and atk package and atk validate build and check the zip.
 //
-// Usage: node microsoft-365/build.js [--out DIR] [--app-id ID] [--auth-reference-id ID]
+// The connector signs in through an OAuth client registration kept in the Teams Developer Portal,
+// named in the manifest by its reference id. The converter writes a placeholder id that registers
+// nothing: the package passes atk validate, but the connection can never verify. So the build
+// fails when the id is still the placeholder; --allow-placeholder-auth is for test builds only.
+//
+// Usage: node microsoft-365/build.js [--out DIR] [--app-id ID] [--auth-reference-id ID] [--allow-placeholder-auth]
 // Needs Node 20 or later, and network access for npx to fetch the Agents Toolkit CLI.
 
 const fs = require("fs");
@@ -288,6 +293,20 @@ function stage(dir) {
   return report;
 }
 
+// --- the sign-in reference -------------------------------------------------------------------
+
+// `written` is the id the converter put in the manifest, which is its placeholder (made from the
+// plugin and server names). `final` is the id the package will carry. They are equal when no
+// --auth-reference-id was given, or when the one given is the placeholder itself.
+function checkAuthReference(written, final, allowPlaceholder) {
+  if (!final) fail("the connector has no OAuth reference id");
+  if (final !== written || allowPlaceholder) return;
+  fail(`the connector's OAuth reference id is still the converter's placeholder "${final}", which registers no sign-in: ` +
+    "the package would pass atk validate and its connection could never verify. " +
+    "Pass --auth-reference-id with the id of the OAuth client registration from the Teams Developer Portal. " +
+    "A build only for tests passes --allow-placeholder-auth instead; never release such a package.");
+}
+
 // --- the package -----------------------------------------------------------------------------
 
 function atk(args, cwd) {
@@ -331,7 +350,10 @@ function main(argv) {
     if (!conn || conns.length !== 1) fail(`the converter wrote ${conns.length} connector(s); expected one, ${CONFIG.app.connector.id}`);
     conn.displayName = CONFIG.app.connector.displayName;
     conn.description = CONFIG.app.connector.description;
-    if (opt("--auth-reference-id")) conn.toolSource.remoteMcpServer.authorization.referenceId = opt("--auth-reference-id");
+    const authorization = conn.toolSource.remoteMcpServer.authorization;
+    const converterReferenceId = authorization.referenceId;
+    if (opt("--auth-reference-id")) authorization.referenceId = opt("--auth-reference-id");
+    checkAuthReference(converterReferenceId, authorization.referenceId, argv.includes("--allow-placeholder-auth"));
     fs.writeFileSync(manifestPath, JSON.stringify(m, null, 4) + "\n");
     fs.copyFileSync(path.join(HERE, "icons", "color.png"), path.join(app, "color.png"));
     fs.copyFileSync(path.join(HERE, "icons", "outline.png"), path.join(app, "outline.png"));
@@ -350,7 +372,7 @@ function main(argv) {
   }
 }
 
-module.exports = { stage, packagedMcpJson, applyOverlay, moveSections, bundleChecker, descriptionOf, msLength, CONFIG };
+module.exports = { stage, checkAuthReference, packagedMcpJson, applyOverlay, moveSections, bundleChecker, descriptionOf, msLength, CONFIG };
 
 if (require.main === module) {
   try { main(process.argv.slice(2)); } catch (e) {

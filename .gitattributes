@@ -1,0 +1,27 @@
+# Text files are checked out with LF on every platform. The checks hash files and compare their
+# text (microsoft-365/test-build.js, skills/report-authoring/.bundle-sha256), and a CRLF checkout
+# on Windows with core.autocrlf=true changes both.
+* text=auto eol=lf
+
+# One committed fixture is a hand-built manifest with CRLF line endings. Nothing reads its line
+# endings (the tests parse it as JSON), but converting it would change a committed blob, so it is
+# left as committed on every platform.
+mcp/fixtures/sales-variance-dashboard.json -text
+
+# Binary files are never converted.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.zip binary
+*.gz binary
+*.pdf binary
+*.pptx binary
+*.xlsx binary
+*.docx binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary

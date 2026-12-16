@@ -28,7 +28,7 @@ node microsoft-365/test-build.js
 for g in .github/scripts/check-*.js; do node "$g"; done
 ```
 
-The Python line needs Chrome, Edge or Chromium for the two PDF build tests; without one they are skipped. The Node lines need Node 20 or 22, with nothing to install; the `mcp/`, `.bundle-sha256` and `check-*.js` lines are the Power BI part. `microsoft-365/test-build.js` runs in no workflow, so run it on every change that adds or edits a skill and say so in the pull request: a skill missing from `microsoft-365/config.json`, or an included skill that names an excluded one, passes CI and fails only there.
+The Python line needs Chrome, Edge or Chromium for the two PDF build tests; without one they are skipped. The Node lines need Node 20 or 22, with nothing to install; the `mcp/`, `.bundle-sha256` and `check-*.js` lines are the Power BI part. The `checker` jobs run `microsoft-365/test-build.js` on every pull request, so a skill missing from `microsoft-365/config.json`, or an included skill that names an excluded one, fails them. It stages the Microsoft 365 Copilot package offline; building the package itself (`microsoft-365/build.js`) needs the Agents Toolkit CLI from npm and runs in no workflow of this repository.
 
 ## Power BI report authoring
 

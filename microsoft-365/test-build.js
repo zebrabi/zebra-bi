@@ -205,12 +205,32 @@ try {
     assert.throws(() => build.packagedMcpJson({ mcpServers: { "zebra-bi-reports": { command: "node" } } }), /exactly one HTTPS server/);
   });
 
+  // The converter's placeholder reference id registers no sign-in, so a package that carries it
+  // passes atk validate and its connection never verifies. The build refuses it unless asked.
+  check("the build fails when the auth reference id is still the converter's placeholder", () => {
+    const placeholder = "zebra-bi-zebra-bi-auth";
+    assert.throws(() => build.checkAuthReference(placeholder, placeholder, false), /still the converter's placeholder "zebra-bi-zebra-bi-auth".*--auth-reference-id/);
+    // The message names the opt-in for a test build, and an id given on the command line that
+    // equals the placeholder is the placeholder too.
+    assert.throws(() => build.checkAuthReference(placeholder, placeholder, false), /--allow-placeholder-auth/);
+    assert.throws(() => build.checkAuthReference(placeholder, undefined, false), /no OAuth reference id/);
+  });
+
+  check("a real auth reference id passes, and --allow-placeholder-auth lets a test build keep the placeholder", () => {
+    build.checkAuthReference("zebra-bi-zebra-bi-auth", "0123abcd-registered-id", false);
+    build.checkAuthReference("zebra-bi-zebra-bi-auth", "zebra-bi-zebra-bi-auth", true);
+  });
+
   check("the plugin's own files are unchanged by the build", () => {
     const r = spawnSync("git", ["status", "--porcelain", "--", "skills", "mcp", "plugin.json", "mcp.json"], { cwd: ROOT, encoding: "utf8" });
     if (r.status === 0) assert.strictEqual(r.stdout.trim(), "");
   });
 } finally {
-  fs.rmSync(tmp, { recursive: true, force: true });
+  // On Windows a folder a child process or a scanner still holds open can refuse removal for a moment.
+  // Retry, and never let a failed cleanup stop the results from printing: a throw here ended the run
+  // with no output at all.
+  try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); }
+  catch (e) { console.error(`could not remove ${tmp}: ${e.message}`); }
 }
 
 for (const [s, n] of results) console.log(`  ${s}  ${n}`);
