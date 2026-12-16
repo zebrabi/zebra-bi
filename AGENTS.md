@@ -37,7 +37,7 @@ can be merged at all.
 - `skills/setup-doctor/SKILL.md` — setup diagnosis and capability reporting.
   **Authored directly here**, not generated.
 - `skills/report-publishing/SKILL.md` — the Zebra-specific checks around
-  Microsoft's `powerbi-report-management`, which owns the upload itself. **Authored directly
+  Microsoft's `powerbi-report-cli`, which owns the upload itself. **Authored directly
   here**, not generated.
 - `skills/report-authoring/SKILL.md` — the agent's main authoring workflow and
   non-negotiable rules. **Generated** — see the last section of this file.
