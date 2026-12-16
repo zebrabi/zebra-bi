@@ -7,7 +7,7 @@ What you can do with it:
 1. **Charts, dashboards and variances.** Ask how a figure compares with last year, last month, plan or forecast, and see it as a chart or table in the conversation, or several of them side by side as one dashboard.
 2. **Data stories.** Point your assistant at a spreadsheet or a Power BI model and get the story a controller would tell: one key message, the three to five findings that prove it, and one dashboard with a chart for each. Every number is computed from your data, and the story never adds a cause the data does not show.
 3. **Files to share.** A story as a PDF, a web page, or a PowerPoint deck and an Excel workbook, in your company's brand. Made only when you ask for a file.
-4. **Power BI reports.** For report developers: a coding agent writes a Zebra BI report into a Power BI project and checks it before Power BI Desktop opens it. This part needs Windows with Power BI Desktop and has its own guide, [`POWER-BI.md`](POWER-BI.md).
+4. **Power BI reports.** For report developers: a coding agent writes a Zebra BI report into a Power BI project, checks the files, then checks the render in Power BI Desktop on Windows or in the Power BI service. This part has its own guide, [`POWER-BI.md`](POWER-BI.md).
 
 ## What leaves your computer
 
@@ -41,7 +41,7 @@ The plugin bundles the Zebra BI MCP connector with the skills that put it to wor
 | `excel-visual` | Turns the data selected in Excel into a Zebra BI chart or table, in a new workbook that the Zebra BI Charts or Tables for Office add-in draws. It runs inside Excel as an Office.js script and sends nothing. |
 | `story-brand` | Sets the look and voice of story files: colours, fonts, logo, credit line, your PowerPoint template and its layouts, and the tone of the writing. The charts keep their IBCS colours whatever the brand. |
 
-The Power BI skills, for a coding agent on Windows with Power BI Desktop:
+The Power BI skills, for a coding agent with Power BI Desktop on Windows or a Power BI workspace:
 
 | Skill | What it does |
 |---|---|

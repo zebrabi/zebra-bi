@@ -65,9 +65,10 @@
     },
     {
       "path": "skills/setup-doctor/SKILL.md",
-      "ceiling": 2338,
+      "ceiling": 2330,
       "target": null,
       "history": [
+        "2338 -> 2330: a LOWERING of 8. Check 1 told the agent to report a fail on macOS and Linux because there was no headless renderer. A report has since been authored, published and rendered from macOS with no Desktop, through the service, so check 1 is now a capability that names the service route (report-publishing references/service-verify.md), and one line under the tier table says that with no Desktop there is no local tier and the service route is named instead. Both together came out shorter than the sentence they replaced; the ceiling follows the measurement down.",
         "2340 -> 2338 (2026-11-04): a LOWERING of 2. The licence row of check 4 now ends in 'keep it' instead of 'strip', in two fewer words, because the activation flow no longer removes the key after one render. The ceiling follows the measurement down.",
         "2246 -> 2340 (2026-09-05): +94, argued, and the first raise this file has taken. Check 5 is one of the two commercially decisive checks and it tested the WRONG THING: presence of scenario measures, not whether they work. A model passes every check in the doctor with a measure whose DAX is broken -- the file opens, the measure is listed in the Data pane, and the failure appears only on the page as 'Something's wrong with one or more fields', a card that takes every other field in that visual down with it. Rendered on Desktop 2.157 across four arms, including a control that renders and a post-refresh arm; see feedback/2026-09-05-dax-layer-measured.md section 9. That is precisely the class this skill exists to catch before anyone authors anything, and the check is free: one EVALUATE against an already-open Desktop, needing neither Node nor the Bridge, i.e. it works at capability tier 3 where nothing else does. The addition was written at 172 tokens and compressed to 94 before the raise was taken; what is left is the query, the symptom string an author would search for, and the instruction not to report 'could not run' as a pass."
       ],
@@ -75,9 +76,10 @@
     },
     {
       "path": "skills/report-publishing/SKILL.md",
-      "ceiling": 940,
+      "ceiling": 934,
       "target": null,
       "history": [
+        "940 -> 934: a LOWERING of 6. One trigger line added for verifying in the service with no Desktop (references/service-verify.md, on demand) and a trigger phrase in the description; paid for by compressing the section-1 upload sentence, the intro's closing line, the section-2 opening and the entity-name warning. No fact dropped.",
         "928 -> 940 (2026-08-17): +12, argued. The Plus track was published and rendered in the service as the second arm of a controlled pair -- same report, same data, only the Tables/Charts GUIDs different -- so the file now states that both tracks survive a publish, and states it as a render-verified fact rather than the warning it replaced. That matters because Tables+/Charts+ are the AUTHORING DEFAULT: without this the skill reads as a reason to talk users off the default, which is the opposite of what the evidence says. What Plus actually costs is downstream only (export, print, subscriptions), and the file now separates the two. Most of the addition was paid for in the same change by compressing the empty-report diagnosis and the Fabric CLI paragraph; the residual 12 is argued, not absorbed.",
         "940 -> 940 (2026-09-05): NO raise. A fourth publishing failure mode was added and paid for in the same change. The failure: when the service cannot reach the model's source (a personal workbook, a local path, a gateway-less database) the definition route publishes a correct report with no data, and section 3's refresh fails on the source rather than on anything authored -- the same 'succeeded but empty' symptom section 3 already exists for, which is why it folded in there instead of becoming a fifth section. The recipe went to references/unreachable-source.md (ungated, on demand); only the decision stayed in the body. Paid for by compressing four passages that restate a neighbour: the section-1 closing, the section-2 opening (the claim table is the operative version), the section-3 opening, and the entity-name-mismatch warning. A raise was considered and rejected on this entry's own terms -- choosing between imports and definition is transport, which is Microsoft's to own, so growth here would have been the wrong signal."
       ],
@@ -91,6 +93,15 @@
         "new 2026-09-05, 443 tokens, created rather than added to the skill body."
       ],
       "why": "Loaded ON DEMAND, so ungated: the skill body carries only the decision (can the service reach the source?) and this file carries the .pbix Imports recipe, the timing and the snapshot caveat. It exists because the alternative was a 244-token raise to a ceiling whose own note says a raise means we have decided to own more of publishing than we do -- and we have not. The trigger is in the body precisely so this is not a reference nobody reaches: a recipe the agent never learns to open is worth nothing, which is the same argument the two report-authoring raises turn on. The failure mode it documents is silent -- publish succeeds, layout renders, every visual is empty, and a definition diff finds nothing wrong because nothing is."
+    },
+    {
+      "path": "skills/report-publishing/references/service-verify.md",
+      "ceiling": null,
+      "target": null,
+      "history": [
+        "new, 1,500 tokens, created rather than added to the skill body. The body gained one trigger line (No Desktop? Verify in the service) and paid for it by compressing four passages in the same change, so its ceiling did not move."
+      ],
+      "why": "Loaded ON DEMAND, so ungated. Verification in the Power BI service with no Desktop: the route a macOS or Linux user has, run end to end on macOS (text authoring, validate_report, Fabric REST publish, refresh, executeQueries against the published model, signed-in headless render). Transport stays Microsoft's where their skill is installed; this file owns what is Zebra-specific about verifying there: the render checks for Tables+ and Charts+, the licence step, and the list of what a service render does not prove. The trigger sits in the skill body and in setup-doctor check 1, so the file is reachable from both places a Desktop-less user arrives."
     },
     {
       "path": "skills/report-authoring/references/formatting.md",

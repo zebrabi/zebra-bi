@@ -39,7 +39,7 @@ smaller one reads its gaps as defects.
 
 Run them in this order. It puts the cheap, decisive ones first.
 
-### 1. Power BI Desktop present — *fail*
+### 1. Power BI Desktop present — *capability*
 
 Windows only. Look for `PBIDesktop.exe` or the Store build:
 
@@ -48,12 +48,11 @@ Windows only. Look for `PBIDesktop.exe` or the Store build:
 %ProgramFiles%\Microsoft Power BI Desktop\bin\PBIDesktop.exe
 ```
 
-Absent means nothing can be verified: no render, no screenshot, no bridge. Authoring the files
-still works, and you should say that rather than implying the whole thing is dead. Point at
-AppSource or the Microsoft Store for Desktop.
+Absent means no local render, screenshot or bridge. Authoring still works, and the Power BI
+service can render instead: report-publishing's `references/service-verify.md` covers that route
+and what it cannot prove. Point at AppSource or the Microsoft Store for Desktop.
 
-On macOS or Linux, report this as a fail with the reason: the product depends on Power BI
-Desktop, and there is no headless renderer. Do not soften it into a capability.
+On macOS or Linux, Desktop cannot run: report a capability, name the service route.
 
 ### 2. The `.pbip` project shape — *fail*
 
@@ -178,6 +177,8 @@ Derive it from checks 8 and 9 only, and state it:
 | 1 | Microsoft's modelling MCP server | DAX through the supported path |
 | 2 | The bridge answers | Bridge verification, about a second per round trip |
 | 3 | Neither | Cold restart per page, structural checks only |
+
+With no Desktop there is no local tier: name the service route instead.
 
 **Probe tier 1, never infer it.** `fabric-skills` and `powerbi-authoring` are separate bundles, so
 a user who installed the general Fabric bundle has neither.

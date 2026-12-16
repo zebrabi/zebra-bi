@@ -14,6 +14,24 @@ though they shipped would misrepresent what anyone could have installed.
 
 ## Unreleased
 
+- A new reference in the publishing skill, `references/service-verify.md`, covers authoring and
+  verifying with no Power BI Desktop, from macOS or any other system: publish over the Fabric REST
+  API with a `byConnection` report, refresh, check every measure with `executeQueries` against the
+  published model, render each page in a signed-in headless browser, and what that route does not
+  prove (Desktop's stricter file checks, interactions, other viewers' licences, export).
+- Changed: the setup skill's check 1 (Power BI Desktop present) is now a capability, not a fail.
+  On macOS and Linux it no longer says there is no headless renderer; it names the service route.
+  `POWER-BI.md`, `README.md` and `INSTALL.md` now name a Power BI workspace as the alternative to
+  Desktop on Windows.
+- The licence reference of the setup skill now says what a Free render cannot prove: Tables+ did
+  not apply `chartSettings.invert` until licensed, and a Free Tables+ with three scenario
+  measures and a `Filters` measure shows "Feature Limit Reached" instead of the table. A Free render
+  is evidence about numbers and layout only.
+- `dax-var-named-after-a-function` now also catches a variable named `id` or `rows`, in any case.
+  Neither is a function name, and the engine refuses both: a measure using one publishes, then every
+  query that touches it fails with *"Failed to resolve name 'SYNTAXERROR'"*. Names that only contain
+  them, such as `idValue` or `RowsCount`, stay silent. The finding's detail now says "reserved name"
+  rather than "function name", since these two are not functions.
 - Two more checks. `tmdl-sort-column-reads-the-column-it-sorts` catches a column sorted by a calculated
   column whose expression reads that column, directly or through other calculated columns of the table:
   Power BI loads the model and then refuses to evaluate it as a circular dependency, so no data loads and
