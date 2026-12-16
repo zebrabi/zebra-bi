@@ -141,6 +141,21 @@ function rule(code, name, mutate) {
   }
 }
 
+/**
+ * The near-miss half of a rule: a bare silent-run. Built from the project the positive builds with
+ * the one fault corrected, it must not fire `code`. `rule` already proves silence on the bare clean
+ * project; this is the control one edit away from the fault, where a rule that over-reaches fires.
+ * Pass the rule id as a literal so a search for the id finds both halves.
+ */
+function silent(code, name, mutate) {
+  try {
+    assert.ok(!codes(project(mutate)).has(code), `FIRES ON A CORRECT REPORT: ${code}`);
+    results.push(["PASS", name, ""]);
+  } catch (e) {
+    results.push(["FAIL", name, String(e.message).slice(0, 80)]);
+  }
+}
+
 // --- will not open -------------------------------------------------------------------------
 
 rule("pbip-schema-wrong", "a guessed .pbip $schema", (s) => {
@@ -270,6 +285,12 @@ check("a report.json that declares an unknown schema major (4.0.0) is NOT judged
 });
 
 rule("file-starts-with-bom", "a BOM in a report file", (s) => { s.bom = true; });
+// The BOM is the three bytes at the start of the file. A U+FEFF inside a string, and non-ASCII text
+// written as UTF-8 with no BOM, are correct files.
+silent("file-starts-with-bom", "a U+FEFF inside a title and non-ASCII text, with no BOM at byte 0, is NOT flagged", (s) => {
+  s.bom = false;
+  s.visuals.V1.visual.objects.titleSettings = [{ properties: { text: W("Umsätze \uFEFF 東京") } }];
+});
 
 rule("interaction-target-missing", "an interaction naming a visual not on disk", (s) => {
   s.page.visualInteractions = [{ source: "V1", target: "GhostVisual", type: "NoFilter" }];
@@ -282,11 +303,21 @@ rule("interaction-target-missing", "a declared page with no page.json", (s) => {
 rule("visual-object-not-an-array", "a bare object under visual.objects", (s) => {
   s.visuals.V1.visual.objects.titleSettings = { properties: { text: W("Hi") } };
 });
+silent("visual-object-not-an-array", "the same titleSettings written as a one-item list is NOT flagged", (s) => {
+  s.visuals.V1.visual.objects.titleSettings = [{ properties: { text: W("Hi") } }];
+});
 
 // --- renders blank -------------------------------------------------------------------------
 
 rule("dataset-path-does-not-resolve", "a dataset path pointing nowhere", (s) => {
   s.pbir.datasetReference.byPath.path = "../Renamed.SemanticModel";
+});
+// The same path once the folder it names exists: the report and its model, after the rename the path
+// was written for.
+check("the same dataset path is NOT flagged once the folder it names exists", () => {
+  const root = project((s) => { s.pbir.datasetReference.byPath.path = "../Renamed.SemanticModel"; });
+  fs.renameSync(path.join(root, "Demo.SemanticModel"), path.join(root, "Renamed.SemanticModel"));
+  assert.ok(!codes(root).has("dataset-path-does-not-resolve"), "FIRES ON A CORRECT REPORT: dataset-path-does-not-resolve");
 });
 
 rule("report-has-no-base-theme", "no base theme", (s) => { delete s.reportJson.themeCollection; });
@@ -320,6 +351,10 @@ check("a customTheme with no name is flagged, at the customTheme", () => {
 rule("native-anti-pattern-visual", "a native pie chart where a bar table belongs", (s) => {
   s.visuals.V1.visual.visualType = "pieChart";
 });
+// The deny list is the angle, area and colour encodings. A native bar or line chart is not on it.
+for (const t of ["clusteredBarChart", "lineChart"]) {
+  silent("native-anti-pattern-visual", `a native ${t} is NOT flagged`, (s) => { s.visuals.V1.visual.visualType = t; });
+}
 
 // View-mode comments. The storage link on a CERTIFIED visual is declared and ignored; the clean
 // project is a certified Table with no link, and the Tables+ and Charts+ silence fixtures at the end prove the
@@ -337,6 +372,26 @@ rule("view-mode-storage-with-comment-box-off", "a storage link with the panel sw
     [{ properties: { annotationsStorageConfig: STORAGE_LINK } }];
   s.visuals.V1.visual.objects.commentBoxSettings =
     [{ properties: { show: { expr: { Literal: { Value: "false" } } } } }];
+});
+// The same link on the two visuals that read it, and the same visuals with the panel on, or off with
+// no link: the storage rules fire on the pair, not on either half.
+for (const kind of ["tablesPlus", "chartsPlus"]) {
+  silent("view-mode-storage-on-certified-visual", `the same storage link on ${kind} is NOT flagged as a certified-visual link`, (s, G) => {
+    s.visuals.V1.visual.visualType = G[kind];
+    s.visuals.V1.visual.objects.annotationLayerSettings = [{ properties: { annotationsStorageConfig: STORAGE_LINK } }];
+  });
+}
+silent("view-mode-storage-on-certified-visual", "certified Tables with annotationLayerSettings but no storage link is NOT flagged", (s) => {
+  s.visuals.V1.visual.objects.annotationLayerSettings = [{ properties: { annotationPosition: W("Right") } }];
+});
+silent("view-mode-storage-with-comment-box-off", "the same link with the comment panel switched on is NOT flagged", (s, G) => {
+  s.visuals.V1.visual.visualType = G.tablesPlus;
+  s.visuals.V1.visual.objects.annotationLayerSettings = [{ properties: { annotationsStorageConfig: STORAGE_LINK } }];
+  s.visuals.V1.visual.objects.commentBoxSettings = [{ properties: { show: { expr: { Literal: { Value: "true" } } } } }];
+});
+silent("view-mode-storage-with-comment-box-off", "the comment panel switched off with no storage link is NOT flagged", (s, G) => {
+  s.visuals.V1.visual.visualType = G.tablesPlus;
+  s.visuals.V1.visual.objects.commentBoxSettings = [{ properties: { show: { expr: { Literal: { Value: "false" } } } } }];
 });
 // The silence half of the second rule, constructed rather than assumed: a link with NO
 // commentBoxSettings at all is the corpus norm for comments and must not fire.
@@ -361,6 +416,13 @@ try {
 // next open fail with "Cannot find file 'version.json'".
 rule("report-missing-version-json", "definition/version.json deleted",
      (s) => { s.versionJson = null; });
+// Only a PBIR report (a definition/ folder with report.json) needs the file. A report in the legacy
+// format has neither, and is not told to write one.
+check("a report with no definition/report.json and no version.json (the legacy format) is NOT flagged", () => {
+  const root = project((s) => { s.versionJson = null; });
+  fs.rmSync(path.join(root, "Demo.Report", "definition", "report.json"));
+  assert.ok(!codes(root).has("report-missing-version-json"), "FIRES ON A CORRECT REPORT: report-missing-version-json");
+});
 
 // `multiline-measure-dax-on-equals-line` is a TMDL rule and its fixtures live in test-tmdl.js,
 // which is the suite whose project() helper can write a fact table.
@@ -453,6 +515,17 @@ rule("colour-gate", "colours set without style Custom", (s) => {
     positiveColor: { solid: { color: W("#00A")} }, negativeColor: { solid: { color: W("#A00")} },
   } }];
 });
+// The same colours under style Custom (4) apply, and a style other than Custom with no colour set is
+// the default look: neither is a fault.
+silent("colour-gate", "the same colours under style Custom (4) are NOT flagged", (s) => {
+  s.visuals.V1.visual.objects.designSettings = [{ properties: {
+    style: N(4),
+    positiveColor: { solid: { color: W("#00A")} }, negativeColor: { solid: { color: W("#A00")} },
+  } }];
+});
+silent("colour-gate", "a style other than Custom with no colour written is NOT flagged", (s) => {
+  s.visuals.V1.visual.objects.designSettings = [{ properties: { style: N(1) } }];
+});
 
 // RESTORED 2026-08-05 after being wrongly re-based to 20px the same day. This fixture is not
 // arbitrary: the held catalogue records that a 22pt title in a 40px box makes Power BI draw its own native
@@ -495,6 +568,19 @@ rule("title-token-broken-after-save", "a measure token plus Desktop's save bookk
   s.visuals.V1.visual.objects.version = [{ properties: {} }];
   s.visuals.V1.visual.objects.previewSettings = [{ properties: {} }];
 });
+// The fault is the token together with BOTH entries Desktop adds. Take any one of the three away and
+// the title renders.
+for (const [what, keep] of [["only version", ["version"]], ["only previewSettings", ["previewSettings"]], ["neither", []]]) {
+  silent("title-token-broken-after-save", `a measure token with ${what} is NOT flagged`, (s) => {
+    s.visuals.V1.visual.objects.titleSettings = [{ properties: { text: W("[Selected Year]") } }];
+    for (const k of keep) s.visuals.V1.visual.objects[k] = [{ properties: {} }];
+  });
+}
+silent("title-token-broken-after-save", "a plain title with both save entries is NOT flagged", (s) => {
+  s.visuals.V1.visual.objects.titleSettings = [{ properties: { text: W("Revenue by region") } }];
+  s.visuals.V1.visual.objects.version = [{ properties: {} }];
+  s.visuals.V1.visual.objects.previewSettings = [{ properties: {} }];
+});
 
 rule("table-ignores-sort-definition", "a Table given the standard sort definition", (s) => {
   s.visuals.V1.visual.query.sortDefinition = { sort: [{ field: {}, direction: "Ascending" }] };
@@ -503,16 +589,7 @@ rule("table-ignores-sort-definition", "a Table given the standard sort definitio
 // The three silent-run tests below are the vendor-template shapes from the 5 August corpus run.
 // Each one fired on a shipped reference template, which makes it a product defect and not a tuning
 // question. They are written as bare silent-runs rather than `rule(...)` because what is being
-// asserted is the absence of a finding on a shape that is correct.
-const silent = (code, name, mutate) => {
-  try {
-    assert.ok(!codes(project(mutate)).has(code), `FIRES ON A SHIPPED TEMPLATE SHAPE: ${code}`);
-    results.push(["PASS", name, ""]);
-  } catch (e) {
-    results.push(["FAIL", name, String(e.message).slice(0, 80)]);
-  }
-};
-
+// asserted is the absence of a finding on a shape that is correct. `silent` is defined beside `rule`.
 // The other half of the textbox pair, and the reason the floor was re-measured rather than
 // re-derived: a 12pt caption at exactly the measured floor renders clean, so a rule that fires here
 // is over-demanding. The previous derived floor asked for 36.8px at 12pt and did exactly that.
@@ -685,6 +762,38 @@ rule("table-sort-field-not-shown", "a sort naming a field the table does not sho
 rule("filterconfig-entry-needs-name", "a filterConfig entry with no name", (s) => {
   s.visuals.V1.filterConfig = { filters: [{ queryRef: "Accounts.Account" }] };
 });
+// The same entry with a name, on a visual, on the page and on the report, and an empty list.
+silent("filterconfig-entry-needs-name", "the same filterConfig entry with a name is NOT flagged, on a visual, a page or the report", (s) => {
+  const entry = { name: "f1", queryRef: "Accounts.Account" };
+  s.visuals.V1.filterConfig = { filters: [entry] };
+  s.page.filterConfig = { filters: [{ ...entry, name: "f2" }] };
+  s.reportJson.filterConfig = { filters: [{ ...entry, name: "f3" }] };
+});
+silent("filterconfig-entry-needs-name", "a filterConfig with an empty filter list is NOT flagged", (s) => {
+  s.visuals.V1.filterConfig = { filters: [] };
+});
+
+// A page pinned to one period with no slicer for it. Its only other mention was the absence check on a
+// proposed project (test-project.js), so the positive lives here with its near misses.
+const periodFilter = (col, name = "pf1") => ({ name, type: "Categorical",
+  field: { Column: { Expression: { SourceRef: { Entity: "Calendar" } }, Property: col } } });
+const periodSlicer = (col) => ({ name: "S1", position: { x: 0, y: 0, width: 200, height: 60 },
+  visual: { visualType: "slicer", objects: {},
+    query: { queryState: { Values: { projections: [{ field: { Column: { Expression: { SourceRef: { Entity: "Calendar" } }, Property: col } },
+      queryRef: `Calendar.${col}`, nativeQueryRef: col }] } } } } });
+rule("page-filter-hardcodes-the-period", "a page filtered to one Year with no slicer for it", (s) => {
+  s.page.filterConfig = { filters: [periodFilter("Year")] };
+});
+silent("page-filter-hardcodes-the-period", "the same page filter with a slicer on Year on that page is NOT flagged", (s) => {
+  s.page.filterConfig = { filters: [periodFilter("Year")] };
+  s.visuals.S1 = periodSlicer("Year");
+});
+silent("page-filter-hardcodes-the-period", "a page filter on a column that is not a period is NOT flagged", (s) => {
+  s.page.filterConfig = { filters: [periodFilter("Region")] };
+});
+silent("page-filter-hardcodes-the-period", "the same Year filter on a visual, not the page, is NOT flagged", (s) => {
+  s.visuals.V1.filterConfig = { filters: [periodFilter("Year")] };
+});
 
 rule("slicer-filter-double-nested", "a slicer selection written one level too shallow", (s) => {
   s.visuals.V1.visual.objects.general = [{ properties: {
@@ -704,6 +813,18 @@ rule("cards-size-written-into-data", "a card size with no cards to apply it to",
     uniformData: W(JSON.stringify({ instance: 0, globalCardSize: { w: 256, h: 104 }, cards: {} })),
   } }];
 });
+// The rule is about a size with nothing to size. The same size beside a card, no size beside empty
+// cards, and the same payload on a visual that is not Cards are not the fault.
+const cardsData = (uniform, visualType) => (s, G) => {
+  s.visuals.V1.visual.visualType = visualType ?? G.cards;
+  s.visuals.V1.visual.objects.customData = [{ properties: { uniformData: W(JSON.stringify(uniform)) } }];
+};
+silent("cards-size-written-into-data", "a card size beside a card that exists is NOT flagged",
+  cardsData({ instance: 0, globalCardSize: { w: 256, h: 104 }, cards: { c1: { title: "Revenue" } } }));
+silent("cards-size-written-into-data", "empty cards with no card size are NOT flagged",
+  cardsData({ instance: 0, cards: {} }));
+silent("cards-size-written-into-data", "the same size and empty cards on a Tables visual are NOT flagged",
+  cardsData({ instance: 0, globalCardSize: { w: 256, h: 104 }, cards: {} }, GUID.tables));
 
 // The fault that cost a launch on 2026-08-14: a `visual` member written at the container root.
 // Desktop refuses to open the report and reports it in a window a title check cannot see, so this
@@ -714,6 +835,13 @@ for (const k of ["visualContainerObjects", "visualType", "query", "objects",
     s.visuals.V1[k] = k === "drillFilterOtherVisuals" ? true : {};
   });
 }
+// The same names inside `visual`, where they belong, and keys that are the container's own at the root.
+silent("visual-property-at-the-json-root", "the same names inside visual, beside the container's own root keys, are NOT flagged", (s) => {
+  s.visuals.V1.visual.visualContainerObjects = {};
+  s.visuals.V1.visual.drillFilterOtherVisuals = true;
+  s.visuals.V1.filterConfig = { filters: [{ name: "f1" }] };
+  s.visuals.V1.parentGroupName = "G1";
+});
 
 // A tooltip page Desktop accepts and then never opens on hover. Three arms, because the property
 // is UNREACHABLE on the old schema and merely absent on the current one, and because a visual

@@ -31,8 +31,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 20 and 22: the suites have to pass on the LTS a customer plausibly already has.
-        node: ["20", "22"]
+        # 20, 22 and 24: the suites have to pass on the LTS a customer plausibly already has, and on
+        # the current one.
+        node: ["20", "22", "24"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,8 +80,8 @@ jobs:
           set -u
           shopt -s nullglob
           suites=(test-*.js)
-          if [ "${#suites[@]}" -lt 8 ]; then
-            echo "::error::only ${#suites[@]} suite(s) matched test-*.js, expected at least 8"
+          if [ "${#suites[@]}" -lt 11 ]; then
+            echo "::error::only ${#suites[@]} suite(s) matched test-*.js, expected at least 11"
             exit 1
           fi
           failed=0
@@ -125,8 +126,8 @@ jobs:
         run: |
           node -e '
             const r = require("./skills/report-authoring/rules.json");
-            if (!Array.isArray(r.rules) || r.rules.length < 20) {
-              throw new Error(`rule catalogue is ${r.rules?.length} rules, expected at least 20`);
+            if (!Array.isArray(r.rules) || r.rules.length < 79) {
+              throw new Error(`rule catalogue is ${r.rules?.length} rules, expected at least 79`);
             }
             for (const rule of r.rules) {
               for (const f of ["id", "severity", "check", "message"]) {
