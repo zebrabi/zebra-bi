@@ -8,7 +8,7 @@
   "repository": "https://github.com/zebrabi/zebra-bi",
   "license": "Apache-2.0",
   "keywords": ["charts", "ibcs", "variance", "analytics", "visualization", "data-story", "pdf", "powerpoint", "excel", "power-bi", "pbip", "report-authoring"],
-  "icon": "./assets/icon.png",
+  "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://help.zebrabi.com/",
   "supportUrl": "https://help.zebrabi.com/",
   "privacyPolicyUrl": "https://zebrabi.com/legal/?doc=privacy-policy",
