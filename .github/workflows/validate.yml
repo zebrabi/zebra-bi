@@ -66,6 +66,19 @@ jobs:
               and ([.authorizationUrl, .tokenUrl, .registrationUrl] | all(type == "string" and startswith($origin + "/")))' mcp.json \
             || { echo "::error::mcp.json: the zebra-bi server needs extensions.com.openai.auth (oauth, dcr, endpoints on its own origin)"; exit 1; }
 
+      # The OpenAI listing's ZIP, built by the script release.yml runs, from a folder staged the way
+      # release.yml stages the full ZIP. The script removes the Power BI part, edits the copy, runs the
+      # schema and skill checks on it, and fails when the ZIP still names the Power BI part or lacks a
+      # file a skill names.
+      - name: OpenAI ZIP
+        run: |
+          stage="$RUNNER_TEMP/plugin-zip"
+          mkdir "$stage"
+          git archive HEAD:plugins/zebra-bi | tar -x -C "$stage"
+          git archive HEAD -- install.ps1 README.md POWER-BI.md INSTALL.md SECURITY.md | tar -x -C "$stage"
+          tools/openai-zip.sh "$stage" "$RUNNER_TEMP/zebra-bi-openai.zip"
+          unzip -Z1 "$RUNNER_TEMP/zebra-bi-openai.zip" | sort
+
       # The plugin folder is what a marketplace install and the directory receive, so it carries its
       # own copies of the licence files. They must not drift from the ones at the repository root.
       - name: The plugin's licence files match the repository's
