@@ -6,6 +6,9 @@ This file covers the Power BI report authoring part of the Zebra BI plugin: the 
 chart and story skills, `scripts/` and `assets/` are covered by `CONTRIBUTING.md`, which also owns
 branches and releases for the whole repository.
 
+The plugin is the folder `plugins/zebra-bi/`. In this file `skills/` and `mcp/` mean the ones in
+that folder; the checker's suites and fixtures are in `tests/mcp/` at the repository root.
+
 This file is for anyone editing those paths — Zebra BI engineers, outside contributors, and
 coding agents alike. It is not end-user documentation. Keep customer onboarding in `POWER-BI.md`;
 keep contributor workflow and repository guardrails here.
@@ -305,22 +308,22 @@ Node.js 18 or later is the only requirement for the local suite. There is no ins
 Run from the repository root:
 
 ```sh
-node mcp/test-checkers.js
-node mcp/test-encoders.js
-node mcp/test-server.js
-node mcp/test-tmdl.js
-node mcp/test-real-project.js
+node tests/mcp/test-checkers.js
+node tests/mcp/test-encoders.js
+node tests/mcp/test-server.js
+node tests/mcp/test-tmdl.js
+node tests/mcp/test-real-project.js
 ```
 
 The real-project test runs unattended. Its fixture lives at
-`mcp/fixtures/sales-variance-dashboard.json` as a **manifest** — a path-to-content
+`tests/mcp/fixtures/sales-variance-dashboard.json` as a **manifest** — a path-to-content
 map that the test materialises into a temp directory per run and deletes afterwards. Point
 `ZBI_REAL_PROJECT` at another PBIP project to run the generic assertions against it instead; the
 pinned checks then **skip rather than pass**, because the pins were measured on this fixture and
 mean nothing anywhere else:
 
 ```sh
-ZBI_REAL_PROJECT=/path/to/project node mcp/test-real-project.js
+ZBI_REAL_PROJECT=/path/to/project node tests/mcp/test-real-project.js
 ```
 
 **A manifest rather than a project tree, deliberately.** The repository `.gitignore` blocks
@@ -387,7 +390,7 @@ audience rather than secrecy — rather than into something a person remembers.
   provide their location through `ZBI_REAL_PROJECT`.
 - Tests and examples must use synthetic names and values unless an approved, redistributable fixture
   is intentionally being added. **One such fixture exists**, added 2026-08-14 with the product owner's
-  approval: `mcp/fixtures/sales-variance-dashboard.json`, hand-built, wholly
+  approval: `tests/mcp/fixtures/sales-variance-dashboard.json`, hand-built, wholly
   synthetic, and checked for licence keys, credentials and absolute paths before it was committed.
   It ships in-repo because an out-of-repo fixture is one nobody configures, and an unconfigured
   fixture made the suite that depends on it a no-op — but as a **manifest**, so the `*.pbip` /

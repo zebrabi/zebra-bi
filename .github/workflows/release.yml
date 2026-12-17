@@ -2,8 +2,8 @@ name: Release
 
 # Run from develop with the new plugin version. Commits the version bump on top of the develop commit,
 # pushes it to develop and main with the v<version> tag and creates the GitHub release with the plugin
-# ZIP. main moves only here, because the Anthropic directory and /plugin marketplace add publish whatever
-# main holds. The MCP server has its own version and is not published from here.
+# ZIP. main moves only here, because /plugin marketplace add publishes whatever main holds and the
+# Anthropic directory reads plugins/zebra-bi from it. The MCP server has its own version and is not published from here.
 on:
   workflow_dispatch:
     inputs:
@@ -36,6 +36,7 @@ jobs:
       checks: read # the CI conclusions on the commit to release
     env:
       VERSION: ${{ inputs.version }}
+      PLUGIN: plugins/zebra-bi
     steps:
       - name: Run from develop
         run: test "$GITHUB_REF" = refs/heads/develop || { echo "::error::run this workflow from develop, not $GITHUB_REF"; exit 1; }
@@ -50,7 +51,7 @@ jobs:
       - name: Version is new
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3, got '$VERSION'"; exit 1; }
-          current=$(jq -er .version .claude-plugin/plugin.json plugin.json | sort -u)
+          current=$(jq -er .version "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/plugin.json" | sort -u)
           test "$(wc -l <<< "$current")" -eq 1 || { echo "::error::.claude-plugin/plugin.json and plugin.json disagree: $current"; exit 1; }
           newest=$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -n 1)
           if [ "$VERSION" = "$current" ] || [ "$newest" != "$VERSION" ]; then
@@ -91,33 +92,37 @@ jobs:
       # on $GITHUB_SHA covers it. sed rather than jq keeps the files' formatting.
       - name: Bump the version
         run: |
-          sed -i -E "s/^(  \"version\": )\"[^\"]*\"/\1\"$VERSION\"/" .claude-plugin/plugin.json plugin.json
-          test "$(jq -er .version .claude-plugin/plugin.json plugin.json | sort -u)" = "$VERSION"
-          test "$(git diff --numstat | awk '{print $1, $2, $3}')" = "$(printf '1 1 .claude-plugin/plugin.json\n1 1 plugin.json')"
+          sed -i -E "s/^(  \"version\": )\"[^\"]*\"/\1\"$VERSION\"/" "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/plugin.json"
+          test "$(jq -er .version "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/plugin.json" | sort -u)" = "$VERSION"
+          test "$(git diff --numstat | awk '{print $1, $2, $3}')" = "$(printf '1 1 %s/.claude-plugin/plugin.json\n1 1 %s/plugin.json' "$PLUGIN" "$PLUGIN")"
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -q -m "Release v$VERSION" -- .claude-plugin/plugin.json plugin.json
+            commit -q -m "Release v$VERSION" -- "$PLUGIN/.claude-plugin/plugin.json" "$PLUGIN/plugin.json"
           echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           git show --stat HEAD
 
       # One ZIP for ChatGPT and Codex (plugin.json) and the claude.ai upload (.claude-plugin), built from
-      # the release commit before anything is pushed, so a broken one stops the release. It carries
-      # scripts/ because the story skills run them, and mcp/ because .mcp.json starts the Power BI
-      # checker from it; every ${CLAUDE_PLUGIN_ROOT} path a skill or .mcp.json names must be in it.
-      # install.ps1 is the skills-folder route in INSTALL.md.
+      # the release commit before anything is pushed, so a broken one stops the release. It is the
+      # plugin folder with the user documents and install.ps1 from the repository root beside it:
+      # tests, CI and developer tools live outside the folder and so stay out. Every
+      # ${CLAUDE_PLUGIN_ROOT} path a skill or .mcp.json names must be in it. install.ps1 is the
+      # skills-folder route in INSTALL.md.
       - name: Plugin ZIP
         run: |
           zip="zebra-bi-v$VERSION.zip"
-          git archive --format=zip -o "$zip" "$RELEASE_SHA" -- .claude-plugin .mcp.json plugin.json mcp.json assets scripts ':(exclude)scripts/tests' skills \
-            mcp ':(exclude)mcp/test-*.js' ':(exclude)mcp/fixtures' install.ps1 \
-            README.md POWER-BI.md INSTALL.md SECURITY.md LICENSE LICENSE-ZEBRA-AGENT-SKILLS NOTICE
+          stage="$RUNNER_TEMP/plugin-zip"
+          mkdir "$stage"
+          git archive "$RELEASE_SHA:$PLUGIN" | tar -x -C "$stage"
+          # Extracted second on purpose: the full root README replaces the folder's short one.
+          git archive "$RELEASE_SHA" -- install.ps1 README.md POWER-BI.md INSTALL.md SECURITY.md | tar -x -C "$stage"
+          (cd "$stage" && zip -qrX "$GITHUB_WORKSPACE/$zip" .)
           listed=$(unzip -Z1 "$zip")
           missing=0
-          for path in $(grep -rhoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' skills .mcp.json | sed 's|^${CLAUDE_PLUGIN_ROOT}/||' | sort -u); do
+          for path in $(grep -rhoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' "$PLUGIN/skills" "$PLUGIN/.mcp.json" | sed 's|^${CLAUDE_PLUGIN_ROOT}/||' | sort -u); do
             grep -qxF "$path" <<< "$listed" || { echo "missing from the ZIP: $path"; missing=1; }
           done
           test "$missing" -eq 0
           # Every file the checker loads, so a new module cannot be left out of the ZIP.
-          for path in $(git ls-tree -r --name-only "$RELEASE_SHA" -- mcp | grep -vE '^mcp/(test-[^/]*\.js|fixtures/)'); do
+          for path in $(git ls-tree -r --name-only "$RELEASE_SHA:$PLUGIN" mcp); do
             grep -qxF "$path" <<< "$listed" || { echo "missing from the ZIP: $path"; exit 1; }
           done
           sha256sum "$zip" | tee "$zip.sha256"

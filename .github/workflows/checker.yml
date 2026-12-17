@@ -1,7 +1,7 @@
 name: Checker
 
-# The Power BI half of the plugin: the local checker in mcp/, the generated report-authoring skill
-# and the gates in .github/scripts/. Moved here from zebrabi/zebra-bi-agentic with the files.
+# The Power BI half of the plugin: the local checker in plugins/zebra-bi/mcp/ with its suites in
+# tests/mcp/, the generated report-authoring skill and the gates in .github/scripts/. Moved here from zebrabi/zebra-bi-agentic with the files.
 #
 # What this cannot do. The disclosure checks on the generated skill live in the generator, in a
 # private repository, and the list they check against names the things it protects. So this
@@ -58,15 +58,16 @@ jobs:
 
       # The checker is the one part of the plugin that must never reach the network or start a
       # process: the same repository holds scripts that do both, and SECURITY.md states the
-      # difference. Tests are excluded because test-server.js starts the server it tests.
+      # difference. The suites live in tests/mcp/, so they are not read here: test-server.js starts
+      # the server it tests.
       - name: The checker stays offline
-        working-directory: mcp
+        working-directory: plugins/zebra-bi/mcp
         run: |
           shopt -s nullglob
           found=$(grep -nE "require\((\"|')(node:)?(http|https|http2|net|tls|dgram|dns|child_process|worker_threads|cluster)(\"|')\)|\bfetch\(|\bimport\(" \
-            $(ls *.js | grep -v '^test-') || true)
+            *.js || true)
           if [ -n "$found" ]; then
-            echo "::error::mcp/ loads a network or process module"
+            echo "::error::plugins/zebra-bi/mcp/ loads a network or process module"
             echo "$found"
             exit 1
           fi
@@ -74,7 +75,7 @@ jobs:
       # Globbed, not listed, so a new test-*.js runs. The floor keeps a broken glob from passing
       # as "no tests to run".
       - name: Run every suite
-        working-directory: mcp
+        working-directory: tests/mcp
         run: |
           set -u
           shopt -s nullglob
@@ -102,16 +103,16 @@ jobs:
         with:
           node-version: "22"
 
-      # skills/report-authoring/ is emitted by the generator in the private hub. A direct edit is
+      # plugins/zebra-bi/skills/report-authoring/ is emitted by the generator in the private hub. A direct edit is
       # reverted by the next build and never went through the disclosure checks.
       - name: Bundle matches its checksums
-        working-directory: skills/report-authoring
+        working-directory: plugins/zebra-bi/skills/report-authoring
         run: sha256sum -c .bundle-sha256
 
       # `sha256sum -c` verifies the files it is told about and says nothing about one that was
       # added, so count as well.
       - name: No file was added to the bundle
-        working-directory: skills/report-authoring
+        working-directory: plugins/zebra-bi/skills/report-authoring
         run: |
           listed=$(wc -l < .bundle-sha256)
           actual=$(find . -type f ! -name '.bundle-sha256' | wc -l)
@@ -124,7 +125,7 @@ jobs:
       - name: The rule catalogue parses and is non-empty
         run: |
           node -e '
-            const r = require("./skills/report-authoring/rules.json");
+            const r = require("./plugins/zebra-bi/skills/report-authoring/rules.json");
             if (!Array.isArray(r.rules) || r.rules.length < 20) {
               throw new Error(`rule catalogue is ${r.rules?.length} rules, expected at least 20`);
             }
@@ -139,6 +140,7 @@ jobs:
       # Claude Code starts the checker from .mcp.json. The entry and the file it names move
       # together or the installed plugin lists a server that cannot start.
       - name: The checker's server entry names a file that exists
+        working-directory: plugins/zebra-bi
         run: |
           entry=$(jq -er '.mcpServers["zebra-bi-reports"].args[0]' .mcp.json)
           test "$entry" = '${CLAUDE_PLUGIN_ROOT}/mcp/server.js' || { echo "::error::unexpected checker path: $entry"; exit 1; }

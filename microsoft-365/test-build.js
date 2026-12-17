@@ -13,7 +13,7 @@ const { spawnSync } = require("child_process");
 
 const build = require("./build.js");
 const { CONFIG } = build;
-const ROOT = path.resolve(__dirname, "..");
+const ROOT = path.resolve(__dirname, "..", "plugins", "zebra-bi");
 
 const results = [];
 const check = (name, fn) => {

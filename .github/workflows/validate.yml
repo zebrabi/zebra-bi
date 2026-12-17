@@ -22,22 +22,28 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      # Validates the marketplace, then the plugin it lists with its .mcp.json and skills.
+      # The marketplace at the repository root, then the plugin it lists with its .mcp.json and skills.
       - name: Claude marketplace and plugin
-        run: npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict .
+        run: |
+          npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict .
+          npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict plugins/zebra-bi
+          test "$(jq -er '.plugins[0].source' .claude-plugin/marketplace.json)" = ./plugins/zebra-bi
 
       - name: Agent Plugins schemas
+        working-directory: plugins/zebra-bi
         run: |
           uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json plugin.json
           uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/mcp.schema.json mcp.json
 
       - name: Skills
+        working-directory: plugins/zebra-bi
         run: |
           for skill in skills/*/; do
             uvx --from skills-ref==0.1.1 agentskills validate "$skill"
           done
 
       - name: One plugin version and one server URL in every manifest
+        working-directory: plugins/zebra-bi
         run: |
           versions=$(jq -er .version .claude-plugin/plugin.json plugin.json | sort -u)
           urls=$(jq -er '.mcpServers["zebra-bi"].url' .mcp.json mcp.json)
@@ -46,3 +52,11 @@ jobs:
           echo "urls: $urls"
           test "$(wc -l <<< "$versions")" -eq 1
           test "$(wc -l <<< "$urls")" -eq 1
+
+      # The plugin folder is what a marketplace install and the directory receive, so it carries its
+      # own copies of the licence files. They must not drift from the ones at the repository root.
+      - name: The plugin's licence files match the repository's
+        run: |
+          for f in LICENSE LICENSE-ZEBRA-AGENT-SKILLS NOTICE; do
+            cmp "$f" "plugins/zebra-bi/$f"
+          done

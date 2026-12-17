@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the report builder's flows in the dev host with agent-browser; print one line per step. Dev only.
 
-  ZEBRA_BI_REPORTS=<copy of reports> CLAUDE_PLUGIN_DATA=<scratch> python3 tools/devhost/devhost.py scripts/report_server.py 8768 &
+  ZEBRA_BI_REPORTS=<copy of reports> CLAUDE_PLUGIN_DATA=<scratch> python3 tools/devhost/devhost.py plugins/zebra-bi/scripts/report_server.py 8768 &
   ZEBRA_BI_REPORTS=<same copy> CLAUDE_PLUGIN_DATA=<same scratch> python3 -I tools/devhost/flows.py <out dir> [all|main|sign-in|card]
 
 The copy needs "october-close-test" and "p-l-close-october-2026" with their cached charts; the flows change it. The
@@ -38,7 +38,7 @@ def ab(*args):
 
 def seed():
     """A draft report: key message, two KPI tiles, a message and reason on the first chart, two untraced numbers."""
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    sys.path.insert(0, os.path.join(ROOT, "plugins", "zebra-bi", "scripts"))
     import report as R
     slug = R.duplicate("p-l-close-october-2026", "Draft test")
     path = R.path_for(slug)
@@ -147,7 +147,7 @@ def main_flows():
 
 def seed_sign_in():
     """A copy of the P&L report whose charts the dev host hides, so the builder shows them as ghosts."""
-    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    sys.path.insert(0, os.path.join(ROOT, "plugins", "zebra-bi", "scripts"))
     import report as R
     for r in R.reports():  # one "Sign-in test" in the list, so the steps open this run's copy
         if r["title"] == "Sign-in test":

@@ -91,7 +91,7 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 - **A local browser.** `story-pdf`, `story-artifact`, `story-office` and the `story-brand` preview start Chrome, Edge or Chromium headless, with a throwaway profile and its background traffic (updates, sync, metrics, safe-browsing lists) turned off. The scripts drive it over a private pipe that no other program can reach; on Windows over a remote-debugging port bound to 127.0.0.1. The browser closes when the file is done.
 - **A web font, if a brand sets one.** With `fonts.web_css` set, the headless browser loads that stylesheet while it builds the PDF, and an artifact page loads it in every reader's browser, so the font host (for an artifact, always Google Fonts) sees each reader's address. The default brand sets none.
 - **What is written.** Files under `.zebra/` in your working folder (sources, stories, brand, and the PDF, PowerPoint and Excel files) and the renderer cache. A source read from SharePoint or a Power BI model keeps a full copy of the sheet or query result in `.zebra/sources/`. Saved sources stay out of git: `data-source` writes `.zebra/sources/.gitignore` with the first source, so the manifests and data copies are not committed. The rest of `.zebra/` (stories, brand and the files built from them) is not ignored, so add `.zebra/` to your `.gitignore` when the working folder is a repository and the story figures are confidential.
-- **Sign-in.** The MCP asks for sign-in, and the scripts sign in on their own, apart from the connector: `python3 -I scripts/story.py sign-in` opens the Zebra BI sign-in page in your browser (OAuth with PKCE, answered on a 127.0.0.1 port) and keeps the token in `auth.json` next to the renderer cache, readable only by you. Sign-in stops when the MCP's sign-in metadata names another server. The token is sent only to the MCP it was issued for, and to its sign-in server to refresh or revoke it. Without a valid token a build stops with `Zebra BI needs sign-in` and writes no file. `story.py sign-out` revokes and forgets every kept sign-in, an older MCP address included. The report builder's server runs the same sign-in without blocking when the user clicks "Sign in to Zebra BI" or asks for it in the chat: it opens the page in the browser, takes the answer on a 127.0.0.1 port in the background, and keeps `sign-in.json` (whether a sign-in is waiting) and `refusal.json` (Zebra BI's last licence refusal) next to `auth.json`, readable only by you.
+- **Sign-in.** The MCP asks for sign-in, and the scripts sign in on their own, apart from the connector: `python3 -I plugins/zebra-bi/scripts/story.py sign-in` opens the Zebra BI sign-in page in your browser (OAuth with PKCE, answered on a 127.0.0.1 port) and keeps the token in `auth.json` next to the renderer cache, readable only by you. Sign-in stops when the MCP's sign-in metadata names another server. The token is sent only to the MCP it was issued for, and to its sign-in server to refresh or revoke it. Without a valid token a build stops with `Zebra BI needs sign-in` and writes no file. `story.py sign-out` revokes and forgets every kept sign-in, an older MCP address included. The report builder's server runs the same sign-in without blocking when the user clicks "Sign in to Zebra BI" or asks for it in the chat: it opens the page in the browser, takes the answer on a 127.0.0.1 port in the background, and keeps `sign-in.json` (whether a sign-in is waiting) and `refusal.json` (Zebra BI's last licence refusal) next to `auth.json`, readable only by you.
 
 - **The Power BI checker.** `zebra-bi-reports` is a local Node.js process with no dependencies. It reads the Power BI project you point it at and returns findings and file content as text, and makes no network calls. Two tools write to disk. `write_project` creates a new project in a folder that does not exist or is empty, never overwrites or deletes a file, and returns the list of files it wrote. `write_measures` inserts measures into one existing table file (or replaces a measure of the same name when asked), keeps every other byte of that file, writes no other file, and returns the text it added. The Power BI skills have your agent run PowerShell, start Power BI Desktop and write the report files. [`SECURITY.md`](SECURITY.md) covers that part.
 
@@ -104,18 +104,22 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 
 ## Repository layout
 
+The plugin is the folder `plugins/zebra-bi/`: everything a host installs and nothing else. Tests, CI and developer tools sit outside it.
+
 | Path | Read by |
 |---|---|
-| `.claude-plugin/plugin.json`, `.mcp.json` | Claude Code, claude.ai, Claude Desktop, Cowork, the Anthropic directory |
-| `.claude-plugin/marketplace.json` | Claude Code and GitHub Copilot CLI marketplaces |
-| `plugin.json`, `mcp.json` | Agent Plugins 1.0: VS Code, Copilot CLI, ChatGPT and Codex |
-| `skills/` | Hosts that install the plugin |
-| `scripts/`, `assets/` | The story skills in Claude Code: profiling, PDF and Office builds, the brand default and the page template |
-| `mcp/` | The Power BI checker, started by `.mcp.json` as `zebra-bi-reports`: plain Node.js, no dependencies |
+| `.claude-plugin/marketplace.json` | Claude Code and GitHub Copilot CLI marketplaces; it points at `plugins/zebra-bi` |
+| `plugins/zebra-bi/.claude-plugin/plugin.json`, `plugins/zebra-bi/.mcp.json` | Claude Code, claude.ai, Claude Desktop, Cowork, the Anthropic directory |
+| `plugins/zebra-bi/plugin.json`, `plugins/zebra-bi/mcp.json` | Agent Plugins 1.0: VS Code, Copilot CLI, ChatGPT and Codex |
+| `plugins/zebra-bi/README.md` | Directory reviews that scan only the plugin folder: what runs locally, what is sent and fetched. The release ZIP carries this README instead |
+| `plugins/zebra-bi/skills/` | Hosts that install the plugin |
+| `plugins/zebra-bi/scripts/`, `plugins/zebra-bi/assets/` | The story skills in Claude Code: profiling, PDF and Office builds, the brand default and the page template |
+| `plugins/zebra-bi/mcp/` | The Power BI checker, started by `.mcp.json` as `zebra-bi-reports`: plain Node.js, no dependencies |
+| `tests/scripts/`, `tests/mcp/` | The tests of the story scripts and of the checker, with their fixtures |
 | `perf/`, `.github/scripts/` | The gates on the Power BI skills: context budget, stated rule count, public surface, tenant identifiers |
-| `microsoft-365/` | The build of the Microsoft 365 Copilot app package from `skills/`, `mcp/` and the manifests |
+| `microsoft-365/` | The build of the Microsoft 365 Copilot app package from the plugin's `skills/`, `mcp/` and manifests |
 
-`skills/report-authoring/` is generated from a private source and is never edited here.
+`plugins/zebra-bi/skills/report-authoring/` is generated from a private source and is never edited here.
 
 `node microsoft-365/build.js` builds the Microsoft 365 Copilot app package: the Zebra BI connector, the chart, data story, in-Excel and Power BI skills, and the checker as scripts inside report-authoring. The Copilot-specific text lives in `microsoft-365/overlay/` and is applied at build time, so the skills here stay the only copy. [`microsoft-365/README.md`](microsoft-365/README.md) covers what the build changes and why.
 
@@ -123,13 +127,13 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 
 ## Versions
 
-The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `.claude-plugin/plugin.json` and `plugin.json`, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
+The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `plugins/zebra-bi/.claude-plugin/plugin.json` and `plugins/zebra-bi/plugin.json`, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
 
 Releases are cut from `develop`; `CONTRIBUTING.md` covers how.
 
 ## License
 
-Two licences, by path:
+Two licences, by path. Paths without a folder are in `plugins/zebra-bi/`, which carries its own copy of the licence files:
 
 - [Apache-2.0](LICENSE) covers the plugin: the chart and story skills, `scripts/`, `assets/` and the manifests.
 - The [Zebra BI Agent Skills Licence](LICENSE-ZEBRA-AGENT-SKILLS) covers the Power BI part: `skills/report-authoring/`, `skills/report-publishing/`, `skills/setup-doctor/`, `mcp/`, `perf/`, `.github/scripts/`, `AGENTS.md`, `POWER-BI.md`, `INSTALL.md` and `install.ps1`. It permits use with Zebra BI, including commercial use, and does not permit modification or redistribution, apart from a fork made to propose a contribution.

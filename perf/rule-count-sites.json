@@ -7,13 +7,13 @@
       "README.md",
       "POWER-BI.md",
       "AGENTS.md",
-      "skills/setup-doctor/SKILL.md",
-      "skills/report-authoring/SKILL.md",
-      "skills/report-authoring/references/formatting.md",
-      "skills/report-authoring/references/model-layer.md",
-      "skills/report-authoring/references/preflight.md",
-      "skills/report-authoring/references/recipes.md",
-      "skills/report-authoring/references/visuals.md"
+      "plugins/zebra-bi/skills/setup-doctor/SKILL.md",
+      "plugins/zebra-bi/skills/report-authoring/SKILL.md",
+      "plugins/zebra-bi/skills/report-authoring/references/formatting.md",
+      "plugins/zebra-bi/skills/report-authoring/references/model-layer.md",
+      "plugins/zebra-bi/skills/report-authoring/references/preflight.md",
+      "plugins/zebra-bi/skills/report-authoring/references/recipes.md",
+      "plugins/zebra-bi/skills/report-authoring/references/visuals.md"
     ],
     "noun": "\\b(rules?|checks?|checkers?|catalogue)\\b",
     "window": 40
@@ -33,7 +33,7 @@
     },
     {
       "id": "setup-doctor-example-output",
-      "file": "skills/setup-doctor/SKILL.md",
+      "file": "plugins/zebra-bi/skills/setup-doctor/SKILL.md",
       "pattern": "Zebra validator\\s+pass\\s+(\\d+) rules",
       "why": "The worked example of doctor output. The prose two sections above it already tells the agent to report the number the tool returns rather than this one, but the example is still a stated count and it is still read as one."
     },
@@ -66,12 +66,12 @@
       "why": "The narrative of the exact drift this gate exists to prevent. Both numbers in it are history. If a future count is 32, this sentence still correctly says 24 and 31."
     },
     {
-      "file": "skills/report-authoring/SKILL.md",
+      "file": "plugins/zebra-bi/skills/report-authoring/SKILL.md",
       "contains": "15 vessels + *Other vessels*",
       "why": "Row count in a worked Top-N example."
     },
     {
-      "file": "skills/report-authoring/references/recipes.md",
+      "file": "plugins/zebra-bi/skills/report-authoring/references/recipes.md",
       "contains": "(The title moved from `y=16 h=40` to `y=8 h=56`",
       "why": "Pixel geometry that happens to sit next to the word 'rule'."
     },
@@ -98,6 +98,6 @@
   ],
   "known_gaps": [
     "A THIRD prose site lives in the generator's own repository, which is private, so no check here can reach it. It is the one copy of the count that is still unguarded.",
-    "Two code sites assert a lower bound rather than a count: .github/workflows/checker.yml ('at least 20') and mcp/test-real-project.js ('the catalogue is down to N'). A floor does not go stale, so they are deliberately out of scope for this gate."
+    "Two code sites assert a lower bound rather than a count: .github/workflows/checker.yml ('at least 20') and tests/mcp/test-real-project.js ('the catalogue is down to N'). A floor does not go stale, so they are deliberately out of scope for this gate."
   ]
 }
