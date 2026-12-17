@@ -1,0 +1,13 @@
+{
+  "_comment": "Codes from Microsoft's Power BI report validator that .github/scripts/microsoft-validator.js does not report as warnings. Each entry says why. A code goes here only when Microsoft's own documentation contradicts it, never because it is inconvenient. Everything else is printed as a warning annotation.",
+  "allow": {
+    "PBIR_PLATFORM_MISSING": {
+      "reason": "The validator treats .platform as required. Microsoft Learn's PBIP file table does not mark .platform as required for a report folder.",
+      "source": "https://learn.microsoft.com/power-bi/developer/projects/projects-report"
+    },
+    "PBIR_PAGES_JSON_MISSING": {
+      "reason": "The validator treats pages.json as required. Microsoft Learn's PBIP file table lists pages.json as not required.",
+      "source": "https://learn.microsoft.com/power-bi/developer/projects/projects-report"
+    }
+  }
+}
