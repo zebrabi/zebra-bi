@@ -63,10 +63,10 @@
               "expected_behavior": "Calls render_visual with region as the category and plan as the comparison. Shows a table with inline charts; South is below plan and marked red, North and West are above plan."
             },
             {
-              "description": "Quarters against forecast, drawn as a variance chart",
-              "prompt": "Chart quarterly revenue against forecast: Q1 210 vs 200, Q2 190 vs 205, Q3 230 vs 220, Q4 240 vs 235.",
-              "tools_triggered": "render_visual",
-              "expected_behavior": "Calls render_visual with a quarter time axis and forecast as the comparison. Shows a column chart with the variance to forecast; Q2 is below forecast."
+              "description": "A quarter told as a short story, with two charts drawn together as one dashboard",
+              "prompt": "Tell me how Q1 went. Revenue against plan by month: Jan 120 vs 110, Feb 115 vs 118, Mar 130 vs 125. By region: North 150 vs 140, South 95 vs 108, West 120 vs 105.",
+              "tools_triggered": "render_dashboard",
+              "expected_behavior": "Calls render_dashboard once with two visuals, revenue by month on a month time axis and revenue by region as a table, both with plan as the comparison. Leads with one key message: Q1 revenue is 365 against a plan of 353, 12 above. February is the only month below plan and South the only region below plan, by 13."
             },
             {
               "description": "Products against previous month, drawn as a table",
