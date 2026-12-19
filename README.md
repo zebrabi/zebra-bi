@@ -72,7 +72,7 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 1. **Claude Code**: `/plugin marketplace add zebrabi/zebra-bi`, then `/plugin install zebra-bi@zebrabi`. Installs the MCP, the skills and the Power BI checker.
 2. **VS Code**: run "Chat: Install Plugin From Source" and enter `https://github.com/zebrabi/zebra-bi`. Installs the MCP and the skills. The VS Code buttons above install the MCP only.
 3. **claude.ai, Claude Desktop and Cowork**: add the MCP URL as a custom connector under Settings > Connectors. This adds the MCP only.
-4. **ChatGPT**: in developer mode, add the MCP URL with "Add custom MCP server". This adds the MCP only.
+4. **ChatGPT**: install Zebra BI from ChatGPT's plugin directory, which carries an earlier version without Power BI report building. For the current version, a workspace admin on ChatGPT Business, Enterprise or Edu adds the MCP URL as a custom MCP server; developer mode is no longer needed. This adds the MCP only.
 
 **Where the charts draw.** Claude Desktop chat and claude.ai show the visual inline. The Claude Code desktop tab draws it only through the MCP added as a connector in the Claude Desktop app (step 3). The plugin's own copy, which Claude Code loads too, returns the chart's data, so the skills use the connector when both are there. The Claude Code terminal cannot show MCP Apps and prints the chart data instead.
 
