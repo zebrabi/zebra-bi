@@ -6,7 +6,8 @@
   python3 -I story.py sign-out               forget (and revoke) every kept token
 
 Library for pdf.py and office.py. Standard library only. The Zebra BI server
-is the `zebra-bi` URL in the plugin's .mcp.json, so the scripts and the
+is the `zebra-bi` URL in the plugin's .mcp.json, or in mcp.json where a host
+installs the plugin without Claude's manifest, so the scripts and the
 connector always use the same one; $ZEBRA_BI_MCP_URL overrides it for testing.
 It must be https://, or http:// on 127.0.0.1 or localhost, and must not
 redirect. The renderer
@@ -48,19 +49,21 @@ except ImportError:  # Windows: no flock; two sign-ins started at the same momen
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "..", "assets", "story-template.html")
 MANIFEST = os.path.join(HERE, "..", ".claude-plugin", "plugin.json")
-PLUGIN_MCP = os.path.join(HERE, "..", ".mcp.json")
+# Claude's manifest, then the one ChatGPT, Codex and VS Code read: the OpenAI ZIP carries only the second.
+PLUGIN_MCP = [os.path.join(HERE, "..", name) for name in (".mcp.json", "mcp.json")]
 
 
 def plugin_endpoint():
-    """The zebra-bi server URL from the plugin's .mcp.json, so scripts and connector never drift apart."""
-    try:
-        with open(PLUGIN_MCP, encoding="utf-8") as f:
-            url = json.load(f)["mcpServers"]["zebra-bi"]["url"]
-    except (OSError, ValueError, KeyError, TypeError):
-        sys.exit("Cannot read the zebra-bi server URL from %s" % PLUGIN_MCP)
-    if not isinstance(url, str) or not url:
-        sys.exit("The zebra-bi server URL in %s is empty" % PLUGIN_MCP)
-    return url
+    """The zebra-bi server URL from the plugin's manifest, so scripts and connector never drift apart."""
+    for path in PLUGIN_MCP:
+        try:
+            with open(path, encoding="utf-8") as f:
+                url = json.load(f)["mcpServers"]["zebra-bi"]["url"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(url, str) and url:
+            return url
+    sys.exit("Cannot read the zebra-bi server URL from %s" % " or ".join(PLUGIN_MCP))
 
 
 ENDPOINT = os.environ.get("ZEBRA_BI_MCP_URL") or plugin_endpoint()

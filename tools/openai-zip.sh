@@ -64,10 +64,6 @@ PY
 replace "$copy/plugin.json" \
   " It also authors Zebra BI reports in a Power BI project (PBIP) and checks them before Power BI Desktop opens them." ""
 
-replace "$copy/skills/data-story/SKILL.md" \
-  "Only when the user names it: report-authoring for Power BI Desktop (.pbip), story-pdf for a PDF," \
-  "Only when the user names it: story-pdf for a PDF,"
-
 # The folder's README names the Power BI plugin, which ChatGPT cannot install.
 replace "$copy/README.md" \
   " Authoring Zebra BI reports in a Power BI project is a separate plugin, \`zebra-bi-power-bi\`, in the same marketplace." ""
@@ -113,6 +109,11 @@ fi
 for path in $(grep -rhoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' "$unzipped/skills" | sed 's|^${CLAUDE_PLUGIN_ROOT}/||' | sort -u); do
   grep -qxF "$path" <<< "$listed" || { echo "::error::missing from the OpenAI ZIP: $path"; failed=1; }
 done
+
+# The story scripts read the server's address from Claude's .mcp.json, which is not in this ZIP, and
+# fall back to mcp.json. Importing story.py from the unzipped ZIP proves it still finds one.
+(cd "$unzipped" && env -u ZEBRA_BI_MCP_URL python3 -I -c 'import sys; sys.path.insert(0, "scripts"); import story' > /dev/null) \
+  || { echo "::error::scripts/story.py cannot start from the OpenAI ZIP"; failed=1; }
 
 # The listing's icons, and the two manifests ChatGPT reads; Claude's manifests must be gone.
 for path in plugin.json mcp.json $(jq -r '.extensions["com.openai"].interface | .logo, .composerIcon' "$unzipped/plugin.json" | sed 's|^\./||'); do
