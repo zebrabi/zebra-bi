@@ -65,13 +65,13 @@ checker inside the installed plugin.
 Windows, in PowerShell:
 
 ```
-copilot mcp add zebra-bi-reports -- node "$HOME\.copilot\installed-plugins\zebrabi\zebra-bi\mcp\server.js"
+copilot mcp add zebra-bi-reports -- node "$HOME\.copilot\installed-plugins\zebrabi\zebra-bi-power-bi\mcp\server.js"
 ```
 
 macOS and Linux:
 
 ```
-copilot mcp add zebra-bi-reports -- node "$HOME/.copilot/installed-plugins/zebrabi/zebra-bi/mcp/server.js"
+copilot mcp add zebra-bi-reports -- node "$HOME/.copilot/installed-plugins/zebrabi/zebra-bi-power-bi/mcp/server.js"
 ```
 
 If you set `COPILOT_HOME`, use that folder in place of `~/.copilot`. `copilot mcp list` then shows
@@ -84,8 +84,8 @@ does not register the local server still gets them. The skill names it to the ag
 are not in its list, and you can run it yourself:
 
 ```
-node "$HOME/.copilot/installed-plugins/zebrabi/zebra-bi/mcp/cli.js" list
-node "$HOME/.copilot/installed-plugins/zebrabi/zebra-bi/mcp/cli.js" validate_report @args.json
+node "$HOME/.copilot/installed-plugins/zebrabi/zebra-bi-power-bi/mcp/cli.js" list
+node "$HOME/.copilot/installed-plugins/zebrabi/zebra-bi-power-bi/mcp/cli.js" validate_report @args.json
 ```
 
 `list` names every tool; `<tool> @args.json` calls one with its arguments from a JSON file and prints
