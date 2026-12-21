@@ -33,7 +33,7 @@ const ROOT = path.resolve(__dirname, "..", "..");
 const SITES = path.join(ROOT, "perf", "rule-count-sites.json");
 const RULES = process.env.ZBI_RULES
   ? path.resolve(process.env.ZBI_RULES)
-  : path.join(ROOT, "plugins", "zebra-bi", "skills", "report-authoring", "rules.json");
+  : path.join(ROOT, "plugins", "zebra-bi-power-bi", "skills", "report-authoring", "rules.json");
 
 const cfg = JSON.parse(fs.readFileSync(SITES, "utf8"));
 const rules = JSON.parse(fs.readFileSync(RULES, "utf8")).rules;

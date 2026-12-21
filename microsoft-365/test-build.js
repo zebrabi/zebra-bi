@@ -14,6 +14,7 @@ const { spawnSync } = require("child_process");
 const build = require("./build.js");
 const { CONFIG } = build;
 const ROOT = path.resolve(__dirname, "..", "plugins", "zebra-bi");
+const { skillDir } = build;
 
 const results = [];
 const check = (name, fn) => {
@@ -37,7 +38,7 @@ try {
   check("the plugin stages without error", () => { staged = build.stage(dir); });
 
   check("every skill in skills/ is in config.json with a reason", () => {
-    for (const s of fs.readdirSync(path.join(ROOT, "skills"))) {
+    for (const s of build.skillsOnDisk()) {
       assert.ok(CONFIG.skills[s], `${s} is not in config.json`);
       assert.ok(CONFIG.skills[s].reason, `${s} has no reason`);
     }
@@ -66,7 +67,7 @@ try {
   });
 
   check("the source report-authoring/SKILL.md is over the limit, so the move is exercised", () => {
-    const src = fs.readFileSync(path.join(ROOT, "skills", "report-authoring", "SKILL.md"), "utf8");
+    const src = fs.readFileSync(path.join(skillDir("report-authoring"), "SKILL.md"), "utf8");
     assert.ok(build.msLength(src) > CONFIG.limits.skillMdCharacters);
   });
 
@@ -78,7 +79,7 @@ try {
       assert.ok(moved.split("\n").some((l) => l.startsWith(h)), `${h} not in the moved file`);
       assert.ok(kept.split("\n").some((l) => l.startsWith(h)), `${h} heading not kept in SKILL.md`);
     }
-    const src = fs.readFileSync(path.join(ROOT, "skills", "report-authoring", "SKILL.md"), "utf8");
+    const src = fs.readFileSync(path.join(skillDir("report-authoring"), "SKILL.md"), "utf8");
     // A paragraph the overlay drops on purpose is not a lost line.
     const dropped = (CONFIG.skills["report-authoring"].overlay || []).filter((o) => o.op === "drop-paragraph").map((o) => o.startsWith);
     let inDropped = false;
@@ -119,14 +120,16 @@ try {
   check("outside the overlay, every packaged file is the plugin's own", () => {
     for (const f of walk(path.join(dir, "skills"))) {
       const rel = `skills/${f}`;
-      const src = path.join(ROOT, rel);
-      if (!fs.existsSync(src) || f.endsWith("/SKILL.md")) continue;
+      const [skill, ...rest] = f.split("/");
+      const from = skillDir(skill);
+      const src = from && path.join(from, ...rest);
+      if (!src || !fs.existsSync(src) || f.endsWith("/SKILL.md")) continue;
       assert.ok(fs.readFileSync(src).equals(fs.readFileSync(path.join(dir, rel))), `${rel} differs`);
     }
     for (const s of staged.included) {
       const conf = CONFIG.skills[s];
       if ((conf.overlay || []).length || conf.moveSections) continue;
-      assert.strictEqual(read(`skills/${s}/SKILL.md`), fs.readFileSync(path.join(ROOT, "skills", s, "SKILL.md"), "utf8"), `${s}/SKILL.md differs`);
+      assert.strictEqual(read(`skills/${s}/SKILL.md`), fs.readFileSync(path.join(skillDir(s), "SKILL.md"), "utf8"), `${s}/SKILL.md differs`);
     }
   });
 
@@ -166,7 +169,7 @@ try {
     const res = JSON.parse(r.stdout);
     assert.ok(res.files.some((f) => f.path === "Demo.SemanticModel/definition/model.tmdl"));
     assert.strictEqual(res.validation.wontOpen + res.validation.blank, 0);
-    const rules = JSON.parse(fs.readFileSync(path.join(ROOT, "skills", "report-authoring", "rules.json"), "utf8")).rules;
+    const rules = JSON.parse(fs.readFileSync(path.join(skillDir("report-authoring"), "rules.json"), "utf8")).rules;
     assert.strictEqual(res.validation.rulesRun, rules.length);
     assert.ok(fs.existsSync(path.join(out, "Demo.pbip")));
   });
@@ -178,7 +181,7 @@ try {
     fs.writeFileSync(path.join(proj, "Demo.Report", "definition", "report.json"), "{}");
     const r = spawnSync(process.execPath, [path.join(scripts, "zbi.js"), "validate_report", JSON.stringify({ projectPath: proj })], { encoding: "utf8", timeout: 30000 });
     const out = JSON.parse(r.stdout);
-    const rules = JSON.parse(fs.readFileSync(path.join(ROOT, "skills", "report-authoring", "rules.json"), "utf8")).rules;
+    const rules = JSON.parse(fs.readFileSync(path.join(skillDir("report-authoring"), "rules.json"), "utf8")).rules;
     assert.strictEqual(out.rulesRun, rules.length, `rulesRun ${out.rulesRun}, catalogue ${rules.length}`);
     assert.ok(out.findings.length > 0, "a project with no version.json must have findings");
   });
@@ -206,7 +209,7 @@ try {
   });
 
   check("the plugin's own files are unchanged by the build", () => {
-    const r = spawnSync("git", ["status", "--porcelain", "--", "skills", "mcp", "plugin.json", "mcp.json"], { cwd: ROOT, encoding: "utf8" });
+    const r = spawnSync("git", ["status", "--porcelain", "--", "zebra-bi/skills", "zebra-bi-power-bi/skills", "zebra-bi-power-bi/mcp", "zebra-bi/plugin.json", "zebra-bi/mcp.json"], { cwd: path.dirname(ROOT), encoding: "utf8" });
     if (r.status === 0) assert.strictEqual(r.stdout.trim(), "");
   });
 } finally {

@@ -18,11 +18,11 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const project = require("../../plugins/zebra-bi/mcp/project.js");
-const measures = require("../../plugins/zebra-bi/mcp/measures.js");
-const srv = require("../../plugins/zebra-bi/mcp/server.js");
-const tmdl = require("../../plugins/zebra-bi/mcp/tmdl.js");
-const T = require("../../plugins/zebra-bi/mcp/tmdl-tree.js");
+const project = require("../../plugins/zebra-bi-power-bi/mcp/project.js");
+const measures = require("../../plugins/zebra-bi-power-bi/mcp/measures.js");
+const srv = require("../../plugins/zebra-bi-power-bi/mcp/server.js");
+const tmdl = require("../../plugins/zebra-bi-power-bi/mcp/tmdl.js");
+const T = require("../../plugins/zebra-bi-power-bi/mcp/tmdl-tree.js");
 
 const results = [];
 const check = (name, fn) => {
@@ -30,7 +30,7 @@ const check = (name, fn) => {
   catch (e) { results.push(["FAIL", name, String(e && e.stack || e).split("\n").slice(0, 2).join(" | ").slice(0, 220)]); }
 };
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "zbi-wm-"));
-const RULES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "plugins", "zebra-bi", "skills", "report-authoring", "rules.json"), "utf8")).rules;
+const RULES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "plugins", "zebra-bi-power-bi", "skills", "report-authoring", "rules.json"), "utf8")).rules;
 const deps = { validateReport: srv.validateReport, resolveProject: srv.resolveProject, loadRules: srv.loadRules };
 const add = (args) => measures.writeMeasures(args, deps);
 

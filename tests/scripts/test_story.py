@@ -418,6 +418,36 @@ class Endpoint(Base):  # item 13
         msg = self.exit_message(self.render)
         self.assertEqual(msg, "ZEBRA_BI_MCP_URL redirects to %s; set it to the final address" % (BASE + "ok"))
 
+    def manifests(self, **content):
+        """Point story.py at manifests in the temp folder; a name left out is a file that is not there."""
+        paths = [os.path.join(self.tmp, name) for name in (".mcp.json", "mcp.json")]
+        for path, key in zip(paths, ("claude", "agent_plugins")):
+            if key in content:
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(content[key])
+        saved, S.PLUGIN_MCP = S.PLUGIN_MCP, paths
+        self.addCleanup(setattr, S, "PLUGIN_MCP", saved)
+
+    def test_address_comes_from_claudes_manifest_first(self):
+        self.manifests(claude='{"mcpServers": {"zebra-bi": {"url": "https://a.example/mcp"}}}',
+                       agent_plugins='{"mcpServers": {"zebra-bi": {"url": "https://b.example/mcp"}}}')
+        self.assertEqual(S.plugin_endpoint(), "https://a.example/mcp")
+
+    def test_address_falls_back_to_mcp_json(self):  # the OpenAI ZIP carries no .mcp.json
+        for claude in (None, "not json", '{"mcpServers": {"zebra-bi-reports": {}}}', '{"mcpServers": {"zebra-bi": {"url": ""}}}'):
+            with self.subTest(claude=claude):
+                files = {"agent_plugins": '{"mcpServers": {"zebra-bi": {"url": "https://b.example/mcp"}}}'}
+                if claude is not None:
+                    files["claude"] = claude
+                self.manifests(**files)
+                self.assertEqual(S.plugin_endpoint(), "https://b.example/mcp")
+                if claude is not None:
+                    os.remove(S.PLUGIN_MCP[0])
+
+    def test_no_manifest_with_the_address_stops(self):
+        self.manifests(agent_plugins='{"mcpServers": {}}')
+        self.assertIn("Cannot read the zebra-bi server URL", self.exit_message(S.plugin_endpoint))
+
 
 class Size(Base):  # item 14
     def test_oversize_response_is_refused(self):

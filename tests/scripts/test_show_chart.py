@@ -10,7 +10,9 @@ import json, os, sys, time, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN = os.path.join(os.path.dirname(os.path.dirname(HERE)), "plugins", "zebra-bi")
 SCRIPTS = os.path.join(PLUGIN, "scripts")
+REPORT_BUILDER = os.path.join(os.path.dirname(os.path.dirname(HERE)), "report-builder")  # report_server.py and its pages
 sys.path.insert(0, SCRIPTS)
+sys.path.insert(0, os.path.join(REPORT_BUILDER, "scripts"))
 sys.path.insert(0, HERE)
 
 import report as R  # noqa: E402

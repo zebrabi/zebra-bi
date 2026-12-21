@@ -13,8 +13,8 @@ const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const srv = require("../../plugins/zebra-bi/mcp/server.js");
-const { lit } = require("../../plugins/zebra-bi/mcp/checkers.js");
+const srv = require("../../plugins/zebra-bi-power-bi/mcp/server.js");
+const { lit } = require("../../plugins/zebra-bi-power-bi/mcp/checkers.js");
 
 const GUID = {
   tables: "ZebraBITablesBAE31B370F254F808553548EFB35BFA5",
@@ -1109,7 +1109,7 @@ check("a drill hierarchy is judged on its first level: Account then Month is a r
 
 // One implementation of the visual's slot logic: the checker, the encoder and the writers agree.
 check("the calculations rule and tableComparisonSlots agree on 3,000 role and list combinations", () => {
-  const enc = require("../../plugins/zebra-bi/mcp/encoders.js");
+  const enc = require("../../plugins/zebra-bi-power-bi/mcp/encoders.js");
   const names = ["actual", "previousYear", "plan", "plan2", "plan3", "forecast", "forecast2", "forecast3", "plan4"];
   let seed = 12345; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
   const rule = srv.checkers["tables-calculations-must-name-distinct-drawn-pairs"];
@@ -1133,7 +1133,7 @@ check("the calculations rule and tableComparisonSlots agree on 3,000 role and li
 });
 
 check("a table with no Values is judged as the visual's role assignment does, and a role counts three measures at most", () => {
-  const enc = require("../../plugins/zebra-bi/mcp/encoders.js");
+  const enc = require("../../plugins/zebra-bi-power-bi/mcp/encoders.js");
   // no Values: Previous year becomes the value scenario, Plan its reference; ["previousYear-plan2"] then repeats nothing
   const noValues = { PreviousYear: 1, Plan: 2 };
   assert.deepStrictEqual(enc.tableReferences(noValues), { value: "previousYear", references: ["plan", "plan2"] });

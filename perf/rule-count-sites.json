@@ -7,13 +7,13 @@
       "README.md",
       "POWER-BI.md",
       "AGENTS.md",
-      "plugins/zebra-bi/skills/setup-doctor/SKILL.md",
-      "plugins/zebra-bi/skills/report-authoring/SKILL.md",
-      "plugins/zebra-bi/skills/report-authoring/references/formatting.md",
-      "plugins/zebra-bi/skills/report-authoring/references/model-layer.md",
-      "plugins/zebra-bi/skills/report-authoring/references/preflight.md",
-      "plugins/zebra-bi/skills/report-authoring/references/recipes.md",
-      "plugins/zebra-bi/skills/report-authoring/references/visuals.md"
+      "plugins/zebra-bi-power-bi/skills/setup-doctor/SKILL.md",
+      "plugins/zebra-bi-power-bi/skills/report-authoring/SKILL.md",
+      "plugins/zebra-bi-power-bi/skills/report-authoring/references/formatting.md",
+      "plugins/zebra-bi-power-bi/skills/report-authoring/references/model-layer.md",
+      "plugins/zebra-bi-power-bi/skills/report-authoring/references/preflight.md",
+      "plugins/zebra-bi-power-bi/skills/report-authoring/references/recipes.md",
+      "plugins/zebra-bi-power-bi/skills/report-authoring/references/visuals.md"
     ],
     "noun": "\\b(rules?|checks?|checkers?|catalogue)\\b",
     "window": 40
@@ -33,7 +33,7 @@
     },
     {
       "id": "setup-doctor-example-output",
-      "file": "plugins/zebra-bi/skills/setup-doctor/SKILL.md",
+      "file": "plugins/zebra-bi-power-bi/skills/setup-doctor/SKILL.md",
       "pattern": "Zebra validator\\s+pass\\s+(\\d+) rules",
       "why": "The worked example of doctor output. The prose two sections above it already tells the agent to report the number the tool returns rather than this one, but the example is still a stated count and it is still read as one."
     },
@@ -66,12 +66,12 @@
       "why": "The narrative of the exact drift this gate exists to prevent. Both numbers in it are history. If a future count is 32, this sentence still correctly says 24 and 31."
     },
     {
-      "file": "plugins/zebra-bi/skills/report-authoring/SKILL.md",
+      "file": "plugins/zebra-bi-power-bi/skills/report-authoring/SKILL.md",
       "contains": "15 vessels + *Other vessels*",
       "why": "Row count in a worked Top-N example."
     },
     {
-      "file": "plugins/zebra-bi/skills/report-authoring/references/recipes.md",
+      "file": "plugins/zebra-bi-power-bi/skills/report-authoring/references/recipes.md",
       "contains": "(The title moved from `y=16 h=40` to `y=8 h=56`",
       "why": "Pixel geometry that happens to sit next to the word 'rule'."
     },

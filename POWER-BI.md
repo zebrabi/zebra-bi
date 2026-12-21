@@ -63,14 +63,15 @@ rendered page, and you lose the checker and those tools.
 
 ## Installing
 
-Two commands, once. Paste them into Claude Code. They install the whole Zebra BI plugin, which also draws charts and tells data stories in the conversation ([`README.md`](README.md)):
+Three commands, once. Paste them into Claude Code. The second installs the Power BI plugin; the third installs the Zebra BI plugin that draws charts and tells data stories in the conversation ([`README.md`](README.md)), which the Power BI part works without:
 
 ```
 /plugin marketplace add zebrabi/zebra-bi
+/plugin install zebra-bi-power-bi@zebrabi
 /plugin install zebra-bi@zebrabi
 ```
 
-The first tells Claude where to find our things. The second installs them. Restart Claude Code
+The first tells Claude where to find our things. The others install them. Restart Claude Code
 afterwards.
 
 No account, no login, no key: the repository is public and the marketplace step reads it
@@ -81,15 +82,18 @@ real error.
 To get updates later:
 
 ```
+/plugin update zebra-bi-power-bi@zebrabi
 /plugin update zebra-bi@zebrabi
 ```
+
+If you installed version 1.4.1 or earlier, the Power BI part was inside `zebra-bi`. It is now its own plugin, so run `/plugin install zebra-bi-power-bi@zebrabi` once after updating.
 
 ## Your first ten minutes
 
 **Step one: check the machine.**
 
 ```
-/zebra-bi:setup-doctor
+/zebra-bi-power-bi:setup-doctor
 ```
 
 Ten checks, a few seconds. It tells you what is ready, what is missing, and how to fix each thing
@@ -109,7 +113,7 @@ in the project passes about 260 characters, and embedded custom visuals add abou
 **Step two: ask for a report.**
 
 ```
-/zebra-bi:report-authoring
+/zebra-bi-power-bi:report-authoring
 ```
 
 Or simply tell Claude what you want, in your own words:
@@ -126,9 +130,9 @@ before it builds instead of deciding for you.
 
 | | What it does |
 |---|---|
-| **`/zebra-bi:setup-doctor`** | Checks this machine can do the job: Power BI Desktop, your project, the visuals, your licence, your model, and what it can verify. Ten checks, each with a fix. |
-| **`/zebra-bi:report-authoring`** | The authoring itself. Planning a page, binding data, variance semantics, formatting, small multiples, comments, and page layouts proven against real Zebra BI templates. |
-| **`/zebra-bi:report-publishing`** | The Zebra-specific parts of putting a finished report in a workspace. Microsoft's own skill does the upload; this covers the choice of visuals you have to make before you publish, and the refresh without which the report arrives empty. |
+| **`/zebra-bi-power-bi:setup-doctor`** | Checks this machine can do the job: Power BI Desktop, your project, the visuals, your licence, your model, and what it can verify. Ten checks, each with a fix. |
+| **`/zebra-bi-power-bi:report-authoring`** | The authoring itself. Planning a page, binding data, variance semantics, formatting, small multiples, comments, and page layouts proven against real Zebra BI templates. |
+| **`/zebra-bi-power-bi:report-publishing`** | The Zebra-specific parts of putting a finished report in a workspace. Microsoft's own skill does the upload; this covers the choice of visuals you have to make before you publish, and the refresh without which the report arrives empty. |
 | **The checker** | Reads your project and reports faults before you open it: 79 of them, each one a real problem we have hit and fixed. Recommended; needs Node.js, see below. |
 
 ### About the checker

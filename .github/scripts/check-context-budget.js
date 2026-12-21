@@ -32,7 +32,7 @@ const BUDGET = path.join(ROOT, "perf", "context-budget.json");
 // be budgeted rather than appearing unmeasured. `sha256sum -c` in the bundle job has the same
 // blind spot for the same reason: verifying what you were told about says nothing about what was
 // added.
-const COVERED_TREE = path.join(ROOT, "plugins", "zebra-bi", "skills");
+const COVERED_TREES = ["zebra-bi", "zebra-bi-power-bi"].map((plugin) => path.join(ROOT, "plugins", plugin, "skills"));
 
 function tokens(text) {
   return Math.ceil(text.split(/\s+/).filter(Boolean).length * (4 / 3));
@@ -79,7 +79,7 @@ for (const entry of budget.files) {
 
 // Coverage: a new always-loaded file must not slip in unbudgeted.
 const budgeted = new Set(budget.files.map((f) => f.path));
-const onDisk = fs.existsSync(COVERED_TREE) ? walk(COVERED_TREE, []) : [];
+const onDisk = COVERED_TREES.flatMap((tree) => (fs.existsSync(tree) ? walk(tree, []) : []));
 const unbudgeted = onDisk.filter((f) => !budgeted.has(f));
 if (unbudgeted.length) {
   failures.push(

@@ -28,8 +28,8 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..", "..");
 const RULES = process.env.ZBI_RULES
   ? path.resolve(process.env.ZBI_RULES)
-  : path.join(ROOT, "plugins", "zebra-bi", "skills", "report-authoring", "rules.json");
-const CHECKERS = path.join(ROOT, "plugins", "zebra-bi", "mcp", "checkers.js");
+  : path.join(ROOT, "plugins", "zebra-bi-power-bi", "skills", "report-authoring", "rules.json");
+const CHECKERS = path.join(ROOT, "plugins", "zebra-bi-power-bi", "mcp", "checkers.js");
 
 const { checkers } = require(CHECKERS);
 const rules = JSON.parse(fs.readFileSync(RULES, "utf8")).rules;

@@ -17,7 +17,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const srv = require("../../plugins/zebra-bi/mcp/server.js");
+const srv = require("../../plugins/zebra-bi-power-bi/mcp/server.js");
 
 const results = [];
 function check(name, fn) {
@@ -250,7 +250,7 @@ check("no rows on disk means an EMPTY ranking, not a fabricated one", () => {
 
 // --- propose_pages ------------------------------------------------------------------------------
 
-const propose = require("../../plugins/zebra-bi/mcp/propose.js");
+const propose = require("../../plugins/zebra-bi-power-bi/mcp/propose.js");
 const proposed = (opts, popts) => propose.proposePages(prof(opts), popts);
 
 check("every proposed page shows the SAME measure", () => {
@@ -444,14 +444,14 @@ check("a pair on a different metric is reported, not drawn", () => {
 });
 
 check("propose_pages never writes computed rows, so it cannot propose a value sort over them", () => {
-  const enc = require("../../plugins/zebra-bi/mcp/encoders.js");
+  const enc = require("../../plugins/zebra-bi-power-bi/mcp/encoders.js");
   const r = propose.proposePages(prof({ fact: SIGNAL_FACT, measures: MEASURES }), { maxPages: 4 });
   assert.strictEqual(r.ok, true, r.error);
   assert.ok(r.spec.pages.length > 0);
   for (const page of r.spec.pages) for (const v of page.visuals) {
     assert.ok(!v.addedFormulas && !JSON.stringify(v).includes("addedFormulas"), "a proposed visual carries computed rows");
     // the writer agrees: the proposed spec draws no computed-row sort warning
-    const written = require("../../plugins/zebra-bi/mcp/writers.js").writeVisual(v);
+    const written = require("../../plugins/zebra-bi-power-bi/mcp/writers.js").writeVisual(v);
     assert.ok(!(written.warnings || []).some((x) => /computed row/.test(x)), "the writer warned about a proposed visual");
     assert.strictEqual(enc.computedRowsSortedByValue({}, []), null);
   }

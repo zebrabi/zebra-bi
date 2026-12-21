@@ -57,8 +57,8 @@ In Claude Code the skills run as `/zebra-bi:<skill>`, for example:
 /zebra-bi:story-artifact sales-2026-q3          # one shareable artifact page
 /zebra-bi:story-office sales-2026-q3            # PowerPoint deck and Excel workbook
 /zebra-bi:story-brand                           # dress story files in your company's brand
-/zebra-bi:setup-doctor                          # is this machine ready to author Power BI reports?
-/zebra-bi:report-authoring                      # write a Zebra BI report into a Power BI project
+/zebra-bi-power-bi:setup-doctor                          # is this machine ready to author Power BI reports?
+/zebra-bi-power-bi:report-authoring                      # write a Zebra BI report into a Power BI project
 ```
 
 `excel-visual` only does its job inside Excel, in an agent that can run Office.js: select a range there and ask for a Zebra BI chart or table of it. Elsewhere it hands over to `chart-from-data`.
@@ -69,7 +69,7 @@ In Claude Code the skills run as `/zebra-bi:<skill>`, for example:
 
 The MCP URL is `https://mcp.zebrabi.com/mcp`.
 
-1. **Claude Code**: `/plugin marketplace add zebrabi/zebra-bi`, then `/plugin install zebra-bi@zebrabi`. Installs the MCP, the skills and the Power BI checker.
+1. **Claude Code**: `/plugin marketplace add zebrabi/zebra-bi`, then `/plugin install zebra-bi@zebrabi`. Installs the MCP and the chart and story skills. `/plugin install zebra-bi-power-bi@zebrabi` adds the Power BI skills and the checker, which were part of `zebra-bi` up to version 1.4.1.
 2. **VS Code**: run "Chat: Install Plugin From Source" and enter `https://github.com/zebrabi/zebra-bi`. Installs the MCP and the skills. The VS Code buttons above install the MCP only.
 3. **claude.ai, Claude Desktop and Cowork**: add the MCP URL as a custom connector under Settings > Connectors. This adds the MCP only.
 4. **ChatGPT**: in developer mode, add the MCP URL with "Add custom MCP server". This adds the MCP only.
@@ -104,23 +104,26 @@ The MCP URL is `https://mcp.zebrabi.com/mcp`.
 
 ## Repository layout
 
-The plugin is the folder `plugins/zebra-bi/`: everything a host installs and nothing else. Tests, CI and developer tools sit outside it.
+There are two plugins, each a folder with everything a host installs and nothing else: `plugins/zebra-bi/` (charts and data stories, the folder the Anthropic directory reviews) and `plugins/zebra-bi-power-bi/` (Power BI report authoring). Tests, CI and developer tools sit outside them. The release ZIPs carry both as one plugin, put together by `tools/stage-zip.sh`.
 
 | Path | Read by |
 |---|---|
-| `.claude-plugin/marketplace.json` | Claude Code and GitHub Copilot CLI marketplaces; it points at `plugins/zebra-bi` |
+| `.claude-plugin/marketplace.json` | Claude Code and GitHub Copilot CLI marketplaces; it lists both plugin folders |
 | `plugins/zebra-bi/.claude-plugin/plugin.json`, `plugins/zebra-bi/.mcp.json` | Claude Code, claude.ai, Claude Desktop, Cowork, the Anthropic directory |
 | `plugins/zebra-bi/plugin.json`, `plugins/zebra-bi/mcp.json` | Agent Plugins 1.0 (`mcp.json` declares 1.0.0, which ChatGPT reads; CI checks its OpenAI auth block against 1.1.0): VS Code, Copilot CLI, ChatGPT and Codex |
+| `plugins/zebra-bi-power-bi/.claude-plugin/plugin.json`, `plugins/zebra-bi-power-bi/.mcp.json`, `plugins/zebra-bi-power-bi/skills/` | Claude Code: the Power BI plugin, with the checker as its one server |
+| `tools/stage-zip.sh` | The release and CI: stages the one folder both release ZIPs are built from |
 | `tools/openai-zip.sh` | The release and CI: builds the ZIP for the OpenAI listing, the plugin without the Power BI part, and checks it |
 | `plugins/zebra-bi/README.md` | Directory reviews that scan only the plugin folder: what runs locally, what is sent and fetched. The release ZIP carries this README instead |
 | `plugins/zebra-bi/skills/` | Hosts that install the plugin |
 | `plugins/zebra-bi/scripts/`, `plugins/zebra-bi/assets/` | The story skills in Claude Code: profiling, PDF and Office builds, the brand default and the page template |
-| `plugins/zebra-bi/mcp/` | The Power BI checker, started by `.mcp.json` as `zebra-bi-reports`: plain Node.js, no dependencies |
+| `plugins/zebra-bi-power-bi/mcp/` | The Power BI checker, started by that plugin's `.mcp.json` as `zebra-bi-reports`: plain Node.js, no dependencies |
+| `report-builder/` | The report builder: its local server, pages and skill, installed by a separate dev step. The release ZIPs carry its server and pages |
 | `tests/scripts/`, `tests/mcp/` | The tests of the story scripts and of the checker, with their fixtures |
 | `perf/`, `.github/scripts/` | The gates on the Power BI skills: context budget, stated rule count, public surface, tenant identifiers |
 | `microsoft-365/` | The build of the Microsoft 365 Copilot app package from the plugin's `skills/`, `mcp/` and manifests |
 
-`plugins/zebra-bi/skills/report-authoring/` is generated from a private source and is never edited here.
+`plugins/zebra-bi-power-bi/skills/report-authoring/` is generated from a private source and is never edited here.
 
 `node microsoft-365/build.js` builds the Microsoft 365 Copilot app package: the Zebra BI connector, the chart, data story, in-Excel and Power BI skills, and the checker as scripts inside report-authoring. The Copilot-specific text lives in `microsoft-365/overlay/` and is applied at build time, so the skills here stay the only copy. [`microsoft-365/README.md`](microsoft-365/README.md) covers what the build changes and why.
 
@@ -128,15 +131,15 @@ The plugin is the folder `plugins/zebra-bi/`: everything a host installs and not
 
 ## Versions
 
-The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `plugins/zebra-bi/.claude-plugin/plugin.json` and `plugins/zebra-bi/plugin.json`, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
+The plugin and the MCP carry separate versions. Every plugin release bumps `version` in `plugins/zebra-bi/.claude-plugin/plugin.json`, `plugins/zebra-bi/plugin.json` and `plugins/zebra-bi-power-bi/.claude-plugin/plugin.json`, so both plugins carry one version, because Claude Code updates an install only when `version` changes and third-party marketplaces do not update plugins automatically; the release workflow makes that bump, and CI checks the two match and that every manifest carries the same MCP URL. The MCP server, its version and its MCP Registry entry are released from its own repository.
 
 Releases are cut from `develop`; `CONTRIBUTING.md` covers how.
 
 ## License
 
-Two licences, by path. Paths without a folder are in `plugins/zebra-bi/`, which carries its own copy of the licence files:
+Two licences, by path. Each plugin folder carries its own copy of its licence and of `NOTICE`:
 
 - [Apache-2.0](LICENSE) covers the plugin: the chart and story skills, `scripts/`, `assets/` and the manifests.
-- The [Zebra BI Agent Skills Licence](LICENSE-ZEBRA-AGENT-SKILLS) covers the Power BI part: `skills/report-authoring/`, `skills/report-publishing/`, `skills/setup-doctor/`, `mcp/`, `perf/`, `.github/scripts/`, `AGENTS.md`, `POWER-BI.md`, `INSTALL.md` and `install.ps1`. It permits use with Zebra BI, including commercial use, and does not permit modification or redistribution, apart from a fork made to propose a contribution.
+- The [Zebra BI Agent Skills Licence](LICENSE-ZEBRA-AGENT-SKILLS) covers the Power BI part: `plugins/zebra-bi-power-bi/` (`skills/report-authoring/`, `skills/report-publishing/`, `skills/setup-doctor/`, `mcp/`), `perf/`, `.github/scripts/`, `AGENTS.md`, `POWER-BI.md`, `INSTALL.md` and `install.ps1`. It permits use with Zebra BI, including commercial use, and does not permit modification or redistribution, apart from a fork made to propose a contribution.
 
 Neither includes a licence for the Zebra BI visuals.

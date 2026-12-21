@@ -17,7 +17,7 @@ const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
 
-const srv = require("../../plugins/zebra-bi/mcp/server.js");
+const srv = require("../../plugins/zebra-bi-power-bi/mcp/server.js");
 
 const results = [];
 const check = (name, fn) => {
@@ -201,7 +201,7 @@ check("every rule in the catalogue is either run or declared unrun", () => {
 
 function rpc(messages) {
   return new Promise((resolve, reject) => {
-    const p = spawn(process.execPath, [path.join(__dirname, "..", "..", "plugins", "zebra-bi", "mcp", "server.js")]);
+    const p = spawn(process.execPath, [path.join(__dirname, "..", "..", "plugins", "zebra-bi-power-bi", "mcp", "server.js")]);
     let out = "";
     p.stdout.on("data", (d) => { out += d; });
     p.on("error", reject);

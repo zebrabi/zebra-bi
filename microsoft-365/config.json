@@ -47,7 +47,7 @@
       "reason": "Needs the Zebra BI connector and a code interpreter to analyse the attached file. Without data-source it profiles the file itself, as its step 1 says.",
       "mayName": { "data-source": "Step 1 follows data-source only when it is available and says what to do without it." },
       "overlay": [
-        { "op": "drop-text", "text": ", story-pdf for a PDF, story-artifact for a page, story-office for PowerPoint or Excel" },
+        { "op": "drop-text", "text": " Only when the user names it: story-pdf for a PDF, story-artifact for a page, story-office for PowerPoint or Excel." },
         { "op": "insert-before", "line": "## 1. Resolve the source", "file": "overlay/copilot-tools.md" },
         { "op": "insert-before", "line": "1. Say in one line that each chart's labels and aggregated values go to Zebra BI to be drawn.", "file": "overlay/data-story-code-step.md" },
         { "op": "drop-paragraph", "startsWith": "Claude Code hands you the charts' data" },

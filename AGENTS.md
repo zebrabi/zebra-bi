@@ -1,12 +1,12 @@
 # Contributor instructions for the Power BI part
 
-This file covers the Power BI report authoring part of the Zebra BI plugin: the skills
+This file covers the Power BI plugin, `plugins/zebra-bi-power-bi/`: the skills
 `report-authoring`, `report-publishing` and `setup-doctor`, the checker in `mcp/`, the gates in
 `.github/scripts/` and their data in `perf/`. It moved here from `zebrabi/zebra-bi-agentic`. The
 chart and story skills, `scripts/` and `assets/` are covered by `CONTRIBUTING.md`, which also owns
 branches and releases for the whole repository.
 
-The plugin is the folder `plugins/zebra-bi/`. In this file `skills/` and `mcp/` mean the ones in
+The plugin is the folder `plugins/zebra-bi-power-bi/`. In this file `skills/` and `mcp/` mean the ones in
 that folder; the checker's suites and fixtures are in `tests/mcp/` at the repository root.
 
 This file is for anyone editing those paths — Zebra BI engineers, outside contributors, and
@@ -35,8 +35,8 @@ can be merged at all.
 
 - `.claude-plugin/marketplace.json` — marketplace metadata and the plugin entry.
 - `.claude-plugin/plugin.json` — installed plugin metadata and version.
-- `.mcp.json` — the plugin's two MCP servers: `zebra-bi` (hosted charts) and `zebra-bi-reports`
-  (the checker in `mcp/`).
+- `.mcp.json` — the plugin's one MCP server, `zebra-bi-reports` (the checker in `mcp/`). The
+  hosted chart server is in the other plugin, `plugins/zebra-bi/`.
 - `skills/setup-doctor/SKILL.md` — setup diagnosis and capability reporting.
   **Authored directly here**, not generated.
 - `skills/report-publishing/SKILL.md` — the Zebra-specific checks around

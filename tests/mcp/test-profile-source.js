@@ -21,8 +21,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const ps = require("../../plugins/zebra-bi/mcp/profile-source.js");
-const srv = require("../../plugins/zebra-bi/mcp/server.js");
+const ps = require("../../plugins/zebra-bi-power-bi/mcp/profile-source.js");
+const srv = require("../../plugins/zebra-bi-power-bi/mcp/server.js");
 
 const results = [];
 function check(name, fn) {

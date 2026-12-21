@@ -1,6 +1,6 @@
 ---
 name: data-story
-description: "Turn a dataset into an IBCS data story told in the conversation: one key message, supporting messages, and one Zebra BI dashboard with a chart for each. Takes a CSV or Excel file (local or SharePoint/OneDrive), a Power BI semantic model, or a saved source. Use whenever the user asks how the business did from data they point to or keep: a month-end or quarter close, actuals against plan, budget, forecast or last year across several views, a performance review, revenue, cost or P&L questions. Also for 'data story', 'tell me what this data says', 'run the same story on the October file', a data file with a question, and 'build me a report' or 'make a report': by default a report is this story, told in the conversation, so with no data named ask only for the data. For one chart from figures already given, chart-from-data or variance-analysis. Only when the user names it: report-authoring for Power BI Desktop (.pbip), story-pdf for a PDF, story-artifact for a page, story-office for PowerPoint or Excel."
+description: "Turn a dataset into an IBCS data story told in the conversation: one key message, supporting messages, and one Zebra BI dashboard with a chart for each. Takes a CSV or Excel file (local or SharePoint/OneDrive), a Power BI semantic model, or a saved source. Use whenever the user asks how the business did from data they point to or keep: a month-end or quarter close, actuals against plan, budget, forecast or last year across several views, a performance review, revenue, cost or P&L questions. Also for 'data story', 'tell me what this data says', 'run the same story on the October file', a data file with a question, and 'build me a report' or 'make a report': by default a report is this story, told in the conversation, so with no data named ask only for the data. For one chart from figures already given, chart-from-data or variance-analysis. Only when the user names it: story-pdf for a PDF, story-artifact for a page, story-office for PowerPoint or Excel."
 compatibility: "Needs the Zebra BI MCP (render_dashboard; render_visual on an MCP without it). Charts render inline in Claude Desktop chat, claude.ai and the desktop Code tab; the Claude Code terminal shows the chart data instead."
 license: Apache-2.0
 ---
@@ -21,7 +21,7 @@ Without the `data-source` skill (this skill added on its own in Claude chat), pr
 
 Work from the manifest: its encoding, `date_order`, measures, categories and notes.
 
-- Claude Code: Python. Prefer `uv run --no-project --with pandas python -I <script>` when `uv` exists, else the standard library. Keep scripts in a scratch folder, never next to the data, and never modify the source file.
+- Claude Code: Python, run as `python3 -I <script>`. Use pandas when it is already installed, else the standard library; install nothing. Keep scripts in a scratch folder, never next to the data, and never modify the source file.
 - Chat: your analysis tool.
 
 Every number in the story comes from a computation. Look for, in this order:

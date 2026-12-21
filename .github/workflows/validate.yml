@@ -22,12 +22,32 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      # The marketplace at the repository root, then the plugin it lists with its .mcp.json and skills.
-      - name: Claude marketplace and plugin
+      # The marketplace at the repository root, then the two plugins it lists, each with its
+      # .mcp.json and skills. plugins/zebra-bi is the folder the Anthropic directory reviews.
+      - name: Claude marketplace and plugins
         run: |
           npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict .
           npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict plugins/zebra-bi
-          test "$(jq -er '.plugins[0].source' .claude-plugin/marketplace.json)" = ./plugins/zebra-bi
+          npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict plugins/zebra-bi-power-bi
+          test "$(jq -c '[.plugins[] | [.name, .source]]' .claude-plugin/marketplace.json)" \
+            = '[["zebra-bi","./plugins/zebra-bi"],["zebra-bi-power-bi","./plugins/zebra-bi-power-bi"]]'
+
+      # The directory's policy review stops a plugin that starts a local program, tells the agent to
+      # install a package, or carries files too large for it to read. All of that is in the Power BI
+      # plugin and the report builder; this keeps it from coming back into the reviewed folder.
+      - name: The reviewed plugin stays small and installs nothing
+        working-directory: plugins/zebra-bi
+        run: |
+          failed=0
+          for path in mcp skills/report-authoring skills/report-publishing skills/setup-doctor scripts/report_server.py; do
+            test ! -e "$path" || { echo "::error::plugins/zebra-bi/$path belongs outside the reviewed plugin"; failed=1; }
+          done
+          if hits=$(grep -rnIE '\b(pip3?|npm|pnpm|yarn|brew|winget|choco) install\b|\buvx? .*--with\b|\bnpx\b' skills README.md); then
+            echo "::error::an install or package-runner line in the reviewed plugin"; echo "$hits"; failed=1
+          fi
+          big=$(find . -type f -size +100k)
+          test -z "$big" || { echo "::error::files over 100 KB in the reviewed plugin"; echo "$big"; failed=1; }
+          exit $failed
 
       - name: Agent Plugins schemas
         working-directory: plugins/zebra-bi
@@ -41,16 +61,15 @@ jobs:
           uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json "$RUNNER_TEMP/mcp-1.1.0.json"
 
       - name: Skills
-        working-directory: plugins/zebra-bi
         run: |
-          for skill in skills/*/; do
+          for skill in plugins/*/skills/*/; do
             uvx --from skills-ref==0.1.1 agentskills validate "$skill"
           done
 
       - name: One plugin version and one server URL in every manifest
         working-directory: plugins/zebra-bi
         run: |
-          versions=$(jq -er .version .claude-plugin/plugin.json plugin.json | sort -u)
+          versions=$(jq -er .version .claude-plugin/plugin.json plugin.json ../zebra-bi-power-bi/.claude-plugin/plugin.json | sort -u)
           urls=$(jq -er '.mcpServers["zebra-bi"].url' .mcp.json mcp.json)
           urls=$(sort -u <<< "$urls")
           echo "versions: $versions"
@@ -71,23 +90,22 @@ jobs:
               and ([.authorizationUrl, .tokenUrl, .registrationUrl] | all(type == "string" and startswith($origin + "/")))' mcp.json \
             || { echo "::error::mcp.json: the zebra-bi server needs extensions.com.openai.auth (oauth, dcr, endpoints on its own origin)"; exit 1; }
 
-      # The OpenAI listing's ZIP, built by the script release.yml runs, from a folder staged the way
-      # release.yml stages the full ZIP. The script removes the Power BI part, edits the copy, runs the
+      # The OpenAI listing's ZIP, built by the script release.yml runs, from the folder
+      # tools/stage-zip.sh stages for the full ZIP. The script removes the Power BI part, edits the copy, runs the
       # schema and skill checks on it, and fails when the ZIP still names the Power BI part or lacks a
       # file a skill names.
       - name: OpenAI ZIP
         run: |
           stage="$RUNNER_TEMP/plugin-zip"
-          mkdir "$stage"
-          git archive HEAD:plugins/zebra-bi | tar -x -C "$stage"
-          git archive HEAD -- install.ps1 README.md POWER-BI.md INSTALL.md SECURITY.md | tar -x -C "$stage"
+          tools/stage-zip.sh HEAD "$stage"
           tools/openai-zip.sh "$stage" "$RUNNER_TEMP/zebra-bi-openai.zip"
           unzip -Z1 "$RUNNER_TEMP/zebra-bi-openai.zip" | sort
 
-      # The plugin folder is what a marketplace install and the directory receive, so it carries its
-      # own copies of the licence files. They must not drift from the ones at the repository root.
-      - name: The plugin's licence files match the repository's
+      # A plugin folder is what a marketplace install and the directory receive, so each carries its
+      # own copy of its licence and the notice. They must not drift from the ones at the repository root.
+      - name: The plugins' licence files match the repository's
         run: |
-          for f in LICENSE LICENSE-ZEBRA-AGENT-SKILLS NOTICE; do
-            cmp "$f" "plugins/zebra-bi/$f"
-          done
+          cmp LICENSE plugins/zebra-bi/LICENSE
+          cmp NOTICE plugins/zebra-bi/NOTICE
+          cmp LICENSE-ZEBRA-AGENT-SKILLS plugins/zebra-bi-power-bi/LICENSE-ZEBRA-AGENT-SKILLS
+          cmp NOTICE plugins/zebra-bi-power-bi/NOTICE
