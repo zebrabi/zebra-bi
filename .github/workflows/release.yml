@@ -127,6 +127,14 @@ jobs:
           done
           sha256sum "$zip" | tee "$zip.sha256"
 
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      # The ZIP uploaded to the OpenAI listing: a copy of the same staged folder without the Power BI
+      # part, which ChatGPT cannot run. Built before anything is pushed, so a broken one stops the
+      # release; validate runs the same script on every pull request, so it breaks there first.
+      - name: OpenAI ZIP
+        run: tools/openai-zip.sh "$RUNNER_TEMP/plugin-zip" "zebra-bi-openai-v$VERSION.zip"
+
       # Atomic, so develop, main and the tag move together or not at all. Without --force, a develop or
       # main that moved since the checks above is rejected rather than overwritten. The deploy key exists
       # only in this step; github.com's host keys come from the API over HTTPS.
@@ -149,5 +157,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" "zebra-bi-v$VERSION.zip" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            --notes "SHA-256 of zebra-bi-v$VERSION.zip: $(cut -d' ' -f1 "zebra-bi-v$VERSION.zip.sha256")"
+          gh release create "v$VERSION" "zebra-bi-v$VERSION.zip" "zebra-bi-openai-v$VERSION.zip" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --notes "SHA-256 of zebra-bi-v$VERSION.zip: $(cut -d' ' -f1 "zebra-bi-v$VERSION.zip.sha256")
+          SHA-256 of zebra-bi-openai-v$VERSION.zip, for the OpenAI listing: $(cut -d' ' -f1 "zebra-bi-openai-v$VERSION.zip.sha256")"
