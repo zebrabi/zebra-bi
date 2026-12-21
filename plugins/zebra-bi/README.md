@@ -16,7 +16,7 @@ This folder is the whole plugin: the skills, the two MCP server entries, and the
 - **A sign-in token**, only to the Zebra BI MCP it was issued for and to its sign-in server.
 - **A report you publish**, to your own Power BI workspace with Microsoft's tooling, and only when you ask for it.
 
-The plugin sends no telemetry. A chart that fails to render is reported to Zebra BI's error monitoring with the arguments that were sent.
+The plugin sends no telemetry. A chart that fails to render is reported to Zebra BI's error monitoring as the kind of error and where it happened. The chart's labels, values and titles are stripped from the report before it is sent.
 
 ## What is fetched
 
