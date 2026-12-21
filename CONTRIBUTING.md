@@ -22,7 +22,7 @@ CI runs these on every pull request and on pushes to `develop` and `main`. Run t
 npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict .
 npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict plugins/zebra-bi
 uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json plugins/zebra-bi/plugin.json
-uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json plugins/zebra-bi/mcp.json
+jq '."$schema" = "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json"' plugins/zebra-bi/mcp.json > /tmp/mcp-1.1.0.json && uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json /tmp/mcp-1.1.0.json
 for skill in plugins/zebra-bi/skills/*/; do uvx --from skills-ref==0.1.1 agentskills validate "$skill"; done
 python3 -I -m unittest discover -s tests/scripts
 (cd tests/mcp && for t in test-*.js; do node "$t"; done)

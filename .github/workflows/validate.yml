@@ -33,7 +33,12 @@ jobs:
         working-directory: plugins/zebra-bi
         run: |
           uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json plugin.json
-          uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json mcp.json
+          # mcp.json declares 1.0.0, the version OpenAI's example uses: a ChatGPT upload whose mcp.json
+          # declares 1.1.0 reads no server from it. The auth block is a per-server extension, which
+          # only 1.1.0 allows, so its content is checked against 1.1.0 under that schema's own id.
+          test "$(jq -er '."$schema"' mcp.json)" = https://agent-plugins.org/schemas/1.0.0/mcp.schema.json
+          jq '."$schema" = "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json"' mcp.json > "$RUNNER_TEMP/mcp-1.1.0.json"
+          uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json "$RUNNER_TEMP/mcp-1.1.0.json"
 
       - name: Skills
         working-directory: plugins/zebra-bi

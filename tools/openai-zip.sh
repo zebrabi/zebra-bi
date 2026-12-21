@@ -94,7 +94,12 @@ Zebra BI Agent Skills Licence in LICENSE-ZEBRA-AGENT-SKILLS, not under the Apach
 
 # The same schema and skill checks validate.yml runs on the source, on the edited copy.
 uvx -q check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json "$copy/plugin.json"
-uvx -q check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json "$copy/mcp.json"
+# mcp.json declares 1.0.0 for ChatGPT, which reads no server from one declaring 1.1.0; its auth
+# block is checked against 1.1.0, the first version with per-server extensions (see validate.yml).
+test "$(jq -er '."$schema"' "$copy/mcp.json")" = https://agent-plugins.org/schemas/1.0.0/mcp.schema.json \
+  || { echo "::error::mcp.json must declare the 1.0.0 schema: ChatGPT reads no server from one declaring 1.1.0"; exit 1; }
+jq '."$schema" = "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json"' "$copy/mcp.json" > "$work/mcp-1.1.0.json"
+uvx -q check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json "$work/mcp-1.1.0.json"
 for skill in "$copy"/skills/*/; do
   uvx -q --from skills-ref==0.1.1 agentskills validate "$skill" > /dev/null
 done
