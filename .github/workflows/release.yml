@@ -126,7 +126,7 @@ jobs:
           done
           sha256sum "$zip" | tee "$zip.sha256"
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       # The ZIP uploaded to the OpenAI listing: a copy of the same staged folder without the Power BI
       # part, which ChatGPT cannot run. Built before anything is pushed, so a broken one stops the
