@@ -70,7 +70,7 @@ function Stop-WithMessage {
 # Try both rather than assuming, so the same script serves route 2 and route 3.
 
 $candidates = @(
-    (Join-Path $PSScriptRoot "plugins\zebra-bi"),
+    (Join-Path $PSScriptRoot "plugins\zebra-bi-power-bi"),
     $PSScriptRoot
 )
 

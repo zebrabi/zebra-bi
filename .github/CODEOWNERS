@@ -1,19 +1,20 @@
 # Who is asked to review a change. The last matching line wins.
 # Everything not named below.
-*                             @rokpv-zbi @LukaLeskovsek-ZebraBI
+*                                                       @rokpv-zbi @LukaLeskovsek-ZebraBI
 
 # Code that runs on a customer's machine, and the Power BI skills that drive it.
-/plugins/zebra-bi/mcp/                         @dhaval-zebra @LukaLeskovsek-ZebraBI @rokpv-zbi
-/install.ps1                  @dhaval-zebra @LukaLeskovsek-ZebraBI @rokpv-zbi
-/plugins/zebra-bi/skills/report-authoring/     @dhaval-zebra @LukaLeskovsek-ZebraBI
-/plugins/zebra-bi/skills/report-publishing/    @dhaval-zebra @LukaLeskovsek-ZebraBI
-/plugins/zebra-bi/skills/setup-doctor/         @dhaval-zebra @LukaLeskovsek-ZebraBI
-/plugins/zebra-bi/scripts/                     @rokpv-zbi @LukaLeskovsek-ZebraBI
+/plugins/zebra-bi-power-bi/mcp/                         @dhaval-zebra @LukaLeskovsek-ZebraBI @rokpv-zbi
+/install.ps1                                            @dhaval-zebra @LukaLeskovsek-ZebraBI @rokpv-zbi
+/plugins/zebra-bi-power-bi/skills/report-authoring/     @dhaval-zebra @LukaLeskovsek-ZebraBI
+/plugins/zebra-bi-power-bi/skills/report-publishing/    @dhaval-zebra @LukaLeskovsek-ZebraBI
+/plugins/zebra-bi-power-bi/skills/setup-doctor/         @dhaval-zebra @LukaLeskovsek-ZebraBI
+/plugins/zebra-bi/scripts/                              @rokpv-zbi @LukaLeskovsek-ZebraBI
+/report-builder/                                       @rokpv-zbi @LukaLeskovsek-ZebraBI
 
 # What builds, checks and releases the plugin, and what tells people how it handles their data.
-/.github/                     @rokpv-zbi @LukaLeskovsek-ZebraBI
-/plugins/zebra-bi/.mcp.json                    @rokpv-zbi @LukaLeskovsek-ZebraBI
-/plugins/zebra-bi/mcp.json                     @rokpv-zbi @LukaLeskovsek-ZebraBI
-/SECURITY.md                  @rokpv-zbi @LukaLeskovsek-ZebraBI
-/LICENSE*                     @rokpv-zbi @LukaLeskovsek-ZebraBI
-/NOTICE                       @rokpv-zbi @LukaLeskovsek-ZebraBI
+/.github/                                               @rokpv-zbi @LukaLeskovsek-ZebraBI
+/plugins/*/.mcp.json                                  @rokpv-zbi @LukaLeskovsek-ZebraBI
+/plugins/zebra-bi/mcp.json                              @rokpv-zbi @LukaLeskovsek-ZebraBI
+/SECURITY.md                                            @rokpv-zbi @LukaLeskovsek-ZebraBI
+/LICENSE*                                               @rokpv-zbi @LukaLeskovsek-ZebraBI
+/NOTICE                                                 @rokpv-zbi @LukaLeskovsek-ZebraBI

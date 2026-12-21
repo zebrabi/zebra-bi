@@ -3,7 +3,7 @@
 #
 #   tools/openai-zip.sh <staged-folder> <out.zip>
 #
-# <staged-folder> is the folder the full release ZIP is zipped from (release.yml, "Plugin ZIP"). It is
+# <staged-folder> is the folder the full release ZIP is zipped from (tools/stage-zip.sh). It is
 # copied and never changed. The Power BI skills need Windows, Power BI Desktop, PowerShell and the local
 # checker, none of which ChatGPT has, so the copy drops them, Claude's manifests and the documents that
 # only describe them, and rewrites the few sentences that name them. Every rewrite fails the build when
@@ -68,21 +68,9 @@ replace "$copy/skills/data-story/SKILL.md" \
   "Only when the user names it: report-authoring for Power BI Desktop (.pbip), story-pdf for a PDF," \
   "Only when the user names it: story-pdf for a PDF,"
 
+# The folder's README names the Power BI plugin, which ChatGPT cannot install.
 replace "$copy/README.md" \
-  "from a spreadsheet or a Power BI model, exports them as a PDF, a web page, or PowerPoint and Excel files, and authors Zebra BI reports in a Power BI project." \
-  "from a spreadsheet or a Power BI model and exports them as a PDF, a web page, or PowerPoint and Excel files." \
-  "the skills, the two MCP server entries, and the scripts the skills run." \
-  "the skills, the MCP server entry, and the scripts the skills run." \
-  "- **The Power BI checker** (\`mcp/\`, started as \`zebra-bi-reports\`). A local Node.js process with no dependencies. It reads the Power BI project you point it at and makes no network calls. Two of its tools write files: one creates a new project in an empty folder, the other adds measures to one table file.
-" "" \
-  "- **The Power BI skills.** They have your agent run PowerShell, start Power BI Desktop and write the report files.
-" "" \
-  "- **A report you publish**, to your own Power BI workspace with Microsoft's tooling, and only when you ask for it.
-" "" \
-  "- The Power BI part: [POWER-BI.md](https://github.com/zebrabi/zebra-bi/blob/main/POWER-BI.md) and [SECURITY.md](https://github.com/zebrabi/zebra-bi/blob/main/SECURITY.md)
-" "" \
-  "- Licences: Apache-2.0 (\`LICENSE\`) for the chart and story part, and the Zebra BI Agent Skills Licence (\`LICENSE-ZEBRA-AGENT-SKILLS\`) for the Power BI part. Both are in this folder, with \`NOTICE\`" \
-  "- Licence: Apache-2.0 (\`LICENSE\`). It is in this folder, with \`NOTICE\`"
+  " Authoring Zebra BI reports in a Power BI project is a separate plugin, \`zebra-bi-power-bi\`, in the same marketplace." ""
 
 # The paragraph names the Power BI files under the Agent Skills Licence; none of them is in this ZIP.
 replace "$copy/NOTICE" \
@@ -115,7 +103,7 @@ listed=$(unzip -Z1 "$out")
 failed=0
 
 # Nothing may name the Power BI part, whose skills and checker are not in this ZIP.
-if hits=$(cd "$unzipped" && grep -rlE 'report-authoring|report-publishing|setup-doctor|zebra-bi-reports' .); then
+if hits=$(cd "$unzipped" && grep -rlE 'report-authoring|report-publishing|setup-doctor|zebra-bi-reports|zebra-bi-power-bi|Power BI plugin' .); then
   while read -r hit; do echo "::error::${hit#./} names the Power BI part, which is not in the OpenAI ZIP"; done <<< "$hits"
   failed=1
 fi

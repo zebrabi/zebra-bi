@@ -17,11 +17,11 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const project = require("../../plugins/zebra-bi/mcp/project.js");
-const srv = require("../../plugins/zebra-bi/mcp/server.js");
-const tmdl = require("../../plugins/zebra-bi/mcp/tmdl.js");
-const T = require("../../plugins/zebra-bi/mcp/tmdl-tree.js");
-const wr = require("../../plugins/zebra-bi/mcp/writers.js");
+const project = require("../../plugins/zebra-bi-power-bi/mcp/project.js");
+const srv = require("../../plugins/zebra-bi-power-bi/mcp/server.js");
+const tmdl = require("../../plugins/zebra-bi-power-bi/mcp/tmdl.js");
+const T = require("../../plugins/zebra-bi-power-bi/mcp/tmdl-tree.js");
+const wr = require("../../plugins/zebra-bi-power-bi/mcp/writers.js");
 
 const results = [];
 const check = (name, fn) => {
@@ -43,7 +43,7 @@ function bed(files) {
 }
 /** A target folder that does not exist yet. */
 const target = () => path.join(TMP, `out${++n}`);
-const RULES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "plugins", "zebra-bi", "skills", "report-authoring", "rules.json"), "utf8")).rules;
+const RULES = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "plugins", "zebra-bi-power-bi", "skills", "report-authoring", "rules.json"), "utf8")).rules;
 
 function write(args) {
   return project.writeProject(args, { validateReport: srv.validateReport, resolveProject: srv.resolveProject });

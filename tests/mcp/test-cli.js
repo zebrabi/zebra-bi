@@ -16,9 +16,9 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
-const srv = require("../../plugins/zebra-bi/mcp/server.js");
+const srv = require("../../plugins/zebra-bi-power-bi/mcp/server.js");
 
-const CLI = path.join(__dirname, "..", "..", "plugins", "zebra-bi", "mcp", "cli.js");
+const CLI = path.join(__dirname, "..", "..", "plugins", "zebra-bi-power-bi", "mcp", "cli.js");
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), "zbi-cli-"));
 const CWD = path.join(TMP, "elsewhere");
 fs.mkdirSync(CWD);

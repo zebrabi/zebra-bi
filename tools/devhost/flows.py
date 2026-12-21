@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Drive the report builder's flows in the dev host with agent-browser; print one line per step. Dev only.
 
-  ZEBRA_BI_REPORTS=<copy of reports> CLAUDE_PLUGIN_DATA=<scratch> python3 tools/devhost/devhost.py plugins/zebra-bi/scripts/report_server.py 8768 &
+  ZEBRA_BI_REPORTS=<copy of reports> CLAUDE_PLUGIN_DATA=<scratch> python3 tools/devhost/devhost.py report-builder/scripts/report_server.py 8768 &
   ZEBRA_BI_REPORTS=<same copy> CLAUDE_PLUGIN_DATA=<same scratch> python3 -I tools/devhost/flows.py <out dir> [all|main|sign-in|card]
 
 The copy needs "october-close-test" and "p-l-close-october-2026" with their cached charts; the flows change it. The

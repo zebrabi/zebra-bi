@@ -19,18 +19,19 @@ them.
 | Codex, Cursor, Gemini CLI, OpenCode, Kiro, or anything else that reads agent skills | **[2. Skills folder](#2-the-skills-folder-any-other-agent)** | The skills are plain Markdown and the checker is a plain stdio MCP server |
 | A machine with no git, or a locked-down build | **[3. Release zip](#3-release-zip-no-git)** | Same bytes, downloaded instead of cloned |
 
-There is one bundle. Every route installs the same Power BI files; none of them is a cut-down version. The marketplace routes install the whole Zebra BI plugin, charts and data stories included. The skills folder and release zip routes cover the three Power BI skills and the checker.
+There is one bundle. Every route installs the same Power BI files; none of them is a cut-down version. The marketplace holds two plugins: `zebra-bi-power-bi`, the three Power BI skills and the checker, and `zebra-bi`, charts and data stories in the conversation. The commands below install both; the Power BI part needs only the first. The skills folder and release zip routes cover the three Power BI skills and the checker.
 
 ## 1. Claude Code (marketplace)
 
 ```
 /plugin marketplace add zebrabi/zebra-bi
+/plugin install zebra-bi-power-bi@zebrabi
 /plugin install zebra-bi@zebrabi
 ```
 
-Restart Claude Code. Then run `/zebra-bi:setup-doctor`.
+Restart Claude Code. Then run `/zebra-bi-power-bi:setup-doctor`.
 
-This is the only route where the checker configures itself: installing the plugin registers the
+This is the only route where the checker configures itself: installing `zebra-bi-power-bi` registers the
 MCP server as `zebra-bi-reports`, so there is no config file to edit. It sits beside `zebra-bi`,
 the hosted server that draws charts.
 
@@ -45,15 +46,16 @@ remove the marketplace and add it again.
 
 ## 1b. GitHub Copilot CLI
 
-Copilot CLI reads the same marketplace file, so it is the same two commands with a different
+Copilot CLI reads the same marketplace file, so it is the same commands with a different
 prefix:
 
 ```
 copilot plugin marketplace add zebrabi/zebra-bi
+copilot plugin install zebra-bi-power-bi@zebrabi
 copilot plugin install zebra-bi@zebrabi
 ```
 
-That installs the 11 skills and registers `zebra-bi`, the hosted server that draws charts. Copilot
+That installs the skills and registers `zebra-bi`, the hosted server that draws charts. Copilot
 CLI takes a plugin's servers from its `mcp.json` only, and that file lists the hosted server alone,
 so the checker and the writers are not in the agent's tool list until you register them. The next
 command does that, and it is optional: without it the skill tells the agent to call the same tools
@@ -115,9 +117,9 @@ default copies to `~\.agents\skills`. `-Destination <path>` puts them somewhere 
 `-WhatIf` shows you what it would do and writes nothing. It refuses to run if the source folders
 are missing rather than creating an empty install.
 
-In a clone of this repository the `skills` and `mcp` folders are in `plugins\zebra-bi`; in the
+In a clone of this repository the `skills` and `mcp` folders are in `plugins\zebra-bi-power-bi`; in the
 release zip they are at the top. The paths below are written for the zip, so in a clone put
-`plugins\zebra-bi\` in front of them. `install.ps1` finds either.
+`plugins\zebra-bi-power-bi\` in front of them. `install.ps1` finds either.
 
 By hand, if you would rather see it:
 
@@ -202,6 +204,7 @@ For Claude Code specifically, a local clone works as a marketplace too:
 
 ```
 /plugin marketplace add C:\path\to\zebra-bi
+/plugin install zebra-bi-power-bi@zebrabi
 /plugin install zebra-bi@zebrabi
 ```
 
@@ -233,7 +236,7 @@ manual `git clone` once will cache the credentials.
 ## Check it worked
 
 ```
-/zebra-bi:setup-doctor
+/zebra-bi-power-bi:setup-doctor
 ```
 
 or, on any other host, *"run the setup-doctor skill"*.
@@ -250,7 +253,7 @@ them and that you restarted the agent.
 
 | Route | How |
 |---|---|
-| Marketplace | `/plugin update zebra-bi@zebrabi` |
+| Marketplace | `/plugin update zebra-bi-power-bi@zebrabi`, and `/plugin update zebra-bi@zebrabi`. Updating from 1.4.1 or earlier, when the Power BI part was inside `zebra-bi`: also run `/plugin install zebra-bi-power-bi@zebrabi` once |
 | Skills folder | Pull or download the new version and run `install.ps1` again; it overwrites |
 | Release zip | Download the new zip, re-extract, re-run `install.ps1` |
 
@@ -260,6 +263,7 @@ The skills folder route has **no auto-update**. Nothing tells you a version ship
 ## Uninstalling
 
 ```
+/plugin uninstall zebra-bi-power-bi@zebrabi
 /plugin uninstall zebra-bi@zebrabi
 ```
 

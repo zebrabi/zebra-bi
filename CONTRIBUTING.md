@@ -1,6 +1,6 @@
 # Contributing
 
-The plugin root is `plugins/zebra-bi/`, and `.claude-plugin/marketplace.json` at the repository root points at it. Only what a host installs goes in that folder: tests are in `tests/`, and CI, gates and developer tools stay at the repository root, so the folder stays small enough for the directories that review it. In this file, `skills/`, `scripts/`, `assets/`, `mcp/` and the manifests mean the ones in `plugins/zebra-bi/`. The folder's `LICENSE`, `LICENSE-ZEBRA-AGENT-SKILLS` and `NOTICE` are copies of the ones at the repository root, and CI fails when they differ. Skills live in `skills/<name>/SKILL.md`, with `name` equal to the folder and only spec frontmatter (`name`, `description`, `license`, `compatibility`, and `metadata` for the host tags of a skill that runs inside Excel). The skills must never contradict the `render_visual` and `render_dashboard` tool descriptions; where they would, the tool wins and the skill changes.
+There are two plugin roots, and `.claude-plugin/marketplace.json` at the repository root lists both: `plugins/zebra-bi/` (charts and data stories) and `plugins/zebra-bi-power-bi/` (the Power BI skills and `mcp/`, covered by `AGENTS.md`). `plugins/zebra-bi/` is the folder the Anthropic directory reviews; its policy review stops a plugin that starts a local program, tells the agent to install a package or carries files too large for it to read, so none of that goes in it, and `validate` fails when it does. The report builder (`report-builder/`) is kept out of it for the same reason. The release ZIPs carry all three as one plugin, staged by `tools/stage-zip.sh`. Only what a host installs goes in that folder: tests are in `tests/`, and CI, gates and developer tools stay at the repository root, so the folder stays small enough for the directories that review it. In this file, `skills/`, `scripts/`, `assets/` and the manifests mean the ones in `plugins/zebra-bi/`, and `mcp/` the one in `plugins/zebra-bi-power-bi/`. Each folder's licence file and `NOTICE` are copies of the ones at the repository root, and CI fails when they differ. Skills live in `skills/<name>/SKILL.md`, with `name` equal to the folder and only spec frontmatter (`name`, `description`, `license`, `compatibility`, and `metadata` for the host tags of a skill that runs inside Excel). The skills must never contradict the `render_visual` and `render_dashboard` tool descriptions; where they would, the tool wins and the skill changes.
 
 ## Branches
 
@@ -21,12 +21,13 @@ CI runs these on every pull request and on pushes to `develop` and `main`. Run t
 ```
 npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict .
 npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict plugins/zebra-bi
+npx --yes @anthropic-ai/claude-code@2.1.300 plugin validate --strict plugins/zebra-bi-power-bi
 uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.0.0/plugin.schema.json plugins/zebra-bi/plugin.json
 jq '."$schema" = "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json"' plugins/zebra-bi/mcp.json > /tmp/mcp-1.1.0.json && uvx check-jsonschema@0.38.2 --schemafile https://agent-plugins.org/schemas/1.1.0/mcp.schema.json /tmp/mcp-1.1.0.json
-for skill in plugins/zebra-bi/skills/*/; do uvx --from skills-ref==0.1.1 agentskills validate "$skill"; done
+for skill in plugins/*/skills/*/; do uvx --from skills-ref==0.1.1 agentskills validate "$skill"; done
 python3 -I -m unittest discover -s tests/scripts
 (cd tests/mcp && for t in test-*.js; do node "$t"; done)
-(cd plugins/zebra-bi/skills/report-authoring && sha256sum -c .bundle-sha256)
+(cd plugins/zebra-bi-power-bi/skills/report-authoring && sha256sum -c .bundle-sha256)
 node microsoft-365/test-build.js
 for g in .github/scripts/check-*.js; do node "$g"; done
 ```
@@ -41,7 +42,7 @@ The Power BI part moved here from `zebrabi/zebra-bi-agentic` at its 0.3.2. It is
 - **The checker has no dependencies and stays offline.** No `package.json`, no lockfile, no `node_modules`, and no network or process module in `mcp/`. The `checker` jobs fail on each. It has to run on a locked-down machine, and `SECURITY.md` states that it makes no network calls.
 - **A rule is a sentence and a function.** The sentence is in `rules.json` (generated), the function in `mcp/checkers.js` (authored here), and `check-rule-implementations.js` fails when they disagree. Every rule needs a fixture where it fires and an otherwise identical one where it stays silent. A rule that fires on a correct report is a defect.
 - **Stated numbers are pinned.** The rule count is stated in `POWER-BI.md`, `CHANGELOG.md` and the setup skill, and `check-rule-count.js` fails when one drifts. Skill sizes are budgeted in `perf/context-budget.json`: every markdown file under `skills/` has an entry, and a raised ceiling is argued in its history.
-- **Two server names.** `.mcp.json` lists the hosted server as `zebra-bi` and the checker as `zebra-bi-reports`. The plugin's `mcp.json`, which ChatGPT, Codex and VS Code read, carries the hosted server only: the OpenAI directory connects one server per plugin, and each host names the plugin root differently. The `bundle` job checks both.
+- **Two server names.** The hosted server is `zebra-bi`, in `plugins/zebra-bi/.mcp.json`; the checker is `zebra-bi-reports`, in `plugins/zebra-bi-power-bi/.mcp.json`. The release ZIP's `.mcp.json` lists both. `plugins/zebra-bi/mcp.json`, which ChatGPT, Codex and VS Code read, carries the hosted server only: the OpenAI directory connects one server per plugin, and each host names the plugin root differently. The `bundle` job checks both.
 - **Licence.** These paths are under the Zebra BI Agent Skills Licence (`LICENSE-ZEBRA-AGENT-SKILLS`), not Apache-2.0. Section 5 of that licence sets the terms of a contribution to them.
 - **Test the built bundle from somewhere else.** A skill on the path auto-activates, so a run inside a checkout cannot tell which copy answered. Copy `skills/` and `mcp/` to a bare directory and test there.
 

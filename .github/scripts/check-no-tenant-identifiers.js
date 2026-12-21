@@ -33,7 +33,7 @@ const GUID_EXEMPTIONS = [
     file: "tests/mcp/test-encoders.js",
     why: "Synthetic asymmetric bytes preserve the driveId decoder's little-endian regression test." },
   { value: "6e1a2b3c-0000-4000-8000-000000000001",
-    file: "plugins/zebra-bi/skills/report-authoring/references/tmdl.md",
+    file: "plugins/zebra-bi-power-bi/skills/report-authoring/references/tmdl.md",
     why: "A worked lineageTag in a TMDL example. Hand-built to a valid v4 shape so the sample is "
        + "copy-pasteable; the 0000-4000-8000 middle makes it obviously synthetic." },
   { value: "521415d9-36f7-43e2-ab2f-b90af26b5e84",

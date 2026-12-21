@@ -27,7 +27,12 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const HERE = __dirname;
+// The package is one app built from both plugin folders: the manifests and the chart and story
+// skills from plugins/zebra-bi, the Power BI skills and the checker from plugins/zebra-bi-power-bi.
 const ROOT = path.resolve(HERE, "..", "plugins", "zebra-bi");
+const POWER_BI = path.resolve(HERE, "..", "plugins", "zebra-bi-power-bi");
+const skillDir = (skill) => [ROOT, POWER_BI].map((r) => path.join(r, "skills", skill)).find((d) => fs.existsSync(path.join(d, "SKILL.md")));
+const skillsOnDisk = () => [ROOT, POWER_BI].flatMap((r) => fs.readdirSync(path.join(r, "skills")).filter((s) => fs.existsSync(path.join(r, "skills", s, "SKILL.md"))));
 const CONFIG = JSON.parse(fs.readFileSync(path.join(HERE, "config.json"), "utf8"));
 
 class BuildError extends Error {}
@@ -157,7 +162,7 @@ function moveSections(body, move, skill) {
 // complete bundle. server.js reads rules.json from skills/report-authoring/; in the package the
 // bundle sits in the skill's scripts/ folder, so the path points one folder up.
 function bundleChecker() {
-  const mcp = path.join(ROOT, "mcp");
+  const mcp = path.join(POWER_BI, "mcp");
   // cli.js is the plugin's own front end; the package has zbi.js.
   const files = fs.readdirSync(mcp).filter((f) => f.endsWith(".js") && !f.startsWith("test-") && f !== "cli.js").sort();
   if (!files.includes("server.js")) fail("mcp/server.js not found");
@@ -233,7 +238,7 @@ function stage(dir) {
   const mcpJson = JSON.parse(fs.readFileSync(path.join(ROOT, "mcp.json"), "utf8"));
   const packaged = packagedMcpJson(mcpJson);
 
-  const onDisk = fs.readdirSync(path.join(ROOT, "skills")).filter((s) => fs.existsSync(path.join(ROOT, "skills", s, "SKILL.md")));
+  const onDisk = skillsOnDisk();
   const unlisted = onDisk.filter((s) => !(s in CONFIG.skills));
   if (unlisted.length) fail(`skill(s) not in config.json, say whether each goes in the package: ${unlisted.join(", ")}`);
   const included = Object.entries(CONFIG.skills).filter(([, c]) => c.include).map(([s]) => s);
@@ -248,7 +253,7 @@ function stage(dir) {
   for (const skill of included) {
     const conf = CONFIG.skills[skill];
     const dst = path.join(dir, "skills", skill);
-    copyVisible(path.join(ROOT, "skills", skill), dst);
+    copyVisible(skillDir(skill), dst);
     let text = fs.readFileSync(path.join(dst, "SKILL.md"), "utf8").replace(/\r\n/g, "\n");
     text = applyOverlay(text, conf.overlay || [], skill);
     if (conf.moveSections) {
@@ -350,7 +355,7 @@ function main(argv) {
   }
 }
 
-module.exports = { stage, packagedMcpJson, applyOverlay, moveSections, bundleChecker, descriptionOf, msLength, CONFIG };
+module.exports = { stage, packagedMcpJson, applyOverlay, moveSections, bundleChecker, descriptionOf, msLength, skillDir, skillsOnDisk, CONFIG };
 
 if (require.main === module) {
   try { main(process.argv.slice(2)); } catch (e) {

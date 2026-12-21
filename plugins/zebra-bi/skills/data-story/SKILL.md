@@ -21,7 +21,7 @@ Without the `data-source` skill (this skill added on its own in Claude chat), pr
 
 Work from the manifest: its encoding, `date_order`, measures, categories and notes.
 
-- Claude Code: Python. Prefer `uv run --no-project --with pandas python -I <script>` when `uv` exists, else the standard library. Keep scripts in a scratch folder, never next to the data, and never modify the source file.
+- Claude Code: Python, run as `python3 -I <script>`. Use pandas when it is already installed, else the standard library; install nothing. Keep scripts in a scratch folder, never next to the data, and never modify the source file.
 - Chat: your analysis tool.
 
 Every number in the story comes from a computation. Look for, in this order:

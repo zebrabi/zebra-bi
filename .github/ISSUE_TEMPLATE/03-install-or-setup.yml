@@ -16,7 +16,7 @@ body:
         - "`/plugin install` — installing the plugin"
         - "`/plugin update` — updating an existing install"
         - "The skills installed but did not load"
-        - "`/zebra-bi:setup-doctor` reported something I cannot fix"
+        - "`/zebra-bi-power-bi:setup-doctor` reported something I cannot fix"
         - "The MCP tools are missing (validate_report and the encoders)"
     validations: { required: true }
   - type: textarea
@@ -30,7 +30,7 @@ body:
     id: doctor
     attributes:
       label: setup-doctor output
-      description: If you got far enough to run `/zebra-bi:setup-doctor`, paste all of it.
+      description: If you got far enough to run `/zebra-bi-power-bi:setup-doctor`, paste all of it.
       render: text
   - type: input
     id: env

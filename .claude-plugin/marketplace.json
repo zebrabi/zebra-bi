@@ -1,6 +1,6 @@
 {
   "name": "zebrabi",
-  "description": "The Zebra BI plugin, which bundles the MCP connector with the skills that put it to work, for AI assistants and coding agents.",
+  "description": "The Zebra BI plugins for AI assistants and coding agents: charts and data stories in the conversation, and Zebra BI report authoring for Power BI.",
   "owner": {
     "name": "Zebra BI",
     "url": "https://zebrabi.com"
@@ -9,7 +9,12 @@
     {
       "name": "zebra-bi",
       "source": "./plugins/zebra-bi",
-      "description": "The Zebra BI MCP connector bundled with the skills that put it to work: interactive IBCS-style charts and tables of your business data, variance explanations, and data stories you can export as a PDF, a shareable artifact page, or PowerPoint and Excel files with live Zebra BI visuals. It also authors Zebra BI reports in a Power BI project (PBIP) and checks them before Power BI Desktop opens them."
+      "description": "The Zebra BI MCP connector bundled with the skills that put it to work: interactive IBCS-style charts and tables of your business data, variance explanations, and data stories you can export as a PDF, a shareable artifact page, or PowerPoint and Excel files with live Zebra BI visuals."
+    },
+    {
+      "name": "zebra-bi-power-bi",
+      "source": "./plugins/zebra-bi-power-bi",
+      "description": "Authors Zebra BI reports in a Power BI project (PBIP) and checks them before Power BI Desktop opens them: Tables, Charts and Cards planned to IBCS, the model and measures written as TMDL, and a local checker that catches the faults Desktop would only show as a blank visual."
     }
   ]
 }

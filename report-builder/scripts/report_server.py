@@ -34,7 +34,10 @@ Standard library only. stdout carries JSON-RPC alone; anything else goes to stde
 import contextlib, hashlib, hmac, io, json, os, re, secrets, sys, time, traceback, webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+# story.py and report.py sit beside this file in an installed copy and in the release ZIPs. In the
+# repository they are in the plugin folder, which this file is kept out of.
+LIB = HERE if os.path.exists(os.path.join(HERE, "story.py")) else os.path.join(HERE, "..", "..", "plugins", "zebra-bi", "scripts")
+sys.path.insert(0, LIB)
 OUT = sys.stdout
 sys.stdout = sys.stderr  # story.py prints progress; it must never reach the JSON-RPC stream
 
