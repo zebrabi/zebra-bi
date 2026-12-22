@@ -25,6 +25,7 @@
 ## The picture for readers without the add-in
 
 - **How it is taken.** Every visual is drawn once more by the same Zebra BI renderer the conversation uses, in headless Chrome driven over the DevTools protocol (`zoffice/snapshot.py`, `zoffice/cdp.py`). It is cropped to the drawn content and stored as `snapshots/<id>.png` at 2x.
+- **A chart larger than its frame.** A table with column groups keeps its natural width, and small multiples that wrap into rows need more height than the renderer reports. Such a chart is drawn again with the room it needs when its picture stays readable: up to 1.5 times the width, and in a deck or workbook up to 1.5 times the height its picture would have had, since a picture is scaled down to fit its frame. A chart that needs more keeps its size, its picture is cut at the right or the bottom, and the build prints a `picture warning` that names the visual and what it needs. The live visual is whole either way. No picture is taller than 2,400 px.
 - **Where it goes.** The PNG is both the add-in's own snapshot and the `mc:Fallback` picture.
 - **Who shows it.** PowerPoint and Excel show it while the add-in loads. Keynote, Numbers and Office without the add-in show only the picture.
 - **Frame size.** Frames keep the picture's aspect ratio, so it is never stretched. A short table is padded to at least 0.45 height to width, because the add-in draws at larger type than the chat and needs the room.

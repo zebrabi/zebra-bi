@@ -120,7 +120,7 @@
           hostCapabilities: {},
           hostContext: {
             toolInfo: { id: 1, tool: { name: 'render_visual', inputSchema: { type: 'object' } } },
-            theme: 'light', displayMode: 'inline', maxWidth: w, viewport: { width: w }
+            theme: 'light', displayMode: f.dataset.mode || 'inline', maxWidth: w, viewport: { width: w }
           }
         }});
         setTimeout(function () { sendData(f); }, 50);

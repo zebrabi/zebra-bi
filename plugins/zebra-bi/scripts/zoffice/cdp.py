@@ -24,8 +24,10 @@ def _read(path):
 
 
 class Chrome:
-    def __init__(self, binary, profile, timeout=45):
+    def __init__(self, binary, profile, timeout=45, flags=()):
+        """flags: further Chrome switches for this browser, after FLAGS."""
         self.timeout, self.next_id, self.session = timeout, 0, None
+        self.flags = FLAGS + list(flags)
         self.sock = self.rfd = self.wfd = self.proc = None
         self.buf = b""
         # A slow or busy machine can miss the first start, so there is one retry in a fresh profile next to it.
@@ -57,7 +59,7 @@ class Chrome:
         try:
             self.proc = subprocess.Popen(
                 [sys.executable, "-I", "-c", launch, str(hi[0]), str(hi[1]), binary]
-                + FLAGS + ["--remote-debugging-pipe", "--user-data-dir=" + prof, "about:blank"],
+                + self.flags + ["--remote-debugging-pipe", "--user-data-dir=" + prof, "about:blank"],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, pass_fds=hi,
                 start_new_session=True)  # its own process group, so close() can stop the helpers too
         finally:
@@ -75,8 +77,8 @@ class Chrome:
 
     def _start_port(self, binary, prof):
         self.proc = subprocess.Popen(
-            [binary] + FLAGS + ["--remote-debugging-port=0", "--remote-allow-origins=http://127.0.0.1", "--user-data-dir=" + prof,
-                                "about:blank"],
+            [binary] + self.flags + ["--remote-debugging-port=0", "--remote-allow-origins=http://127.0.0.1",
+                                     "--user-data-dir=" + prof, "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         port_file = os.path.join(prof, "DevToolsActivePort")
         deadline = time.time() + self.timeout
@@ -180,6 +182,28 @@ class Chrome:
 
     def evaluate(self, expr):
         return self.call("Runtime.evaluate", expression=expr, returnByValue=True).get("result", {}).get("value")
+
+    def evaluate_in_frame(self, expr):
+        """Evaluate in the page's child frame, which the page's own script cannot reach when the frame is
+        sandboxed or runs in another process. None when there is no such frame or it cannot be reached."""
+        try:  # a frame in its own process is a target of its own
+            frames = [t for t in self._call("Target.getTargets", {}, None).get("targetInfos", []) if t.get("type") == "iframe"]
+            if frames:
+                sid = self._call("Target.attachToTarget", {"targetId": frames[0]["targetId"], "flatten": True}, None)["sessionId"]
+                try:
+                    return self._call("Runtime.evaluate", {"expression": expr, "returnByValue": True}, sid).get("result", {}).get("value")
+                finally:
+                    self._call("Target.detachFromTarget", {"sessionId": sid}, None)
+        except (RuntimeError, KeyError):
+            pass
+        try:  # a frame in the page's process: an isolated world in it
+            kids = self.call("Page.getFrameTree").get("frameTree", {}).get("childFrames") or []
+            if kids:
+                ctx = self.call("Page.createIsolatedWorld", frameId=kids[0]["frame"]["id"])["executionContextId"]
+                return self.call("Runtime.evaluate", expression=expr, returnByValue=True, contextId=ctx).get("result", {}).get("value")
+        except (RuntimeError, KeyError):
+            pass
+        return None
 
     def close(self):
         try:
