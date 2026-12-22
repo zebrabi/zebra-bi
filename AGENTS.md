@@ -49,7 +49,11 @@ can be merged at all.
 - `skills/report-authoring/rules.json` — validator rule catalogue and user-facing
   messages.
 - `mcp/` — dependency-free CommonJS implementation of the validator, encoders,
-  TMDL reader, MCP server, and tests.
+  TMDL reader, MCP server, and tests. Keep every file well under 100 KB: the Anthropic directory's
+  automated review cannot read larger ones, and refused the plugin over them. That is why the
+  checker functions are in `checkers-project.js`, `checkers-visuals.js` and `checkers-tmdl.js`
+  (put together by `checkers.js`, the file to require), and `write_project` is in `project.js`
+  with `project-source.js`, `project-model.js` and `project-report.js`.
 
 The installed skills are the operational source of truth. `POWER-BI.md` should explain the product,
 installation, prerequisites, first run, limitations, and support path without duplicating the full
@@ -116,7 +120,7 @@ The three most recent rules, and what the measurement did to them:
 That third one is the point of this section. The reasoning was sound (a render-verified 264px floor for
 one Cards shape, so a taller shape must need at least that), the checker was written, and the corpus
 said the premise was false — the vendor ships those at 118px. **It is recorded as a comment in
-`checkers.js` with its four counter-examples, deliberately, so nobody re-derives it.** If you find
+`checkers-visuals.js` with its four counter-examples, deliberately, so nobody re-derives it.** If you find
 yourself about to write a height threshold for Cards, read that comment first.
 
 Two mechanical traps when adding a rule, both of which cost a cycle:
