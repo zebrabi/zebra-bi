@@ -1,7 +1,7 @@
 {
   "name": "zebra-bi-power-bi",
   "displayName": "Zebra BI for Power BI",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "description": "Authors Zebra BI reports in a Power BI project (PBIP) and checks them before Power BI Desktop opens them: Tables, Charts and Cards planned to IBCS, the model and measures written as TMDL, and a local checker that catches the faults Desktop would only show as a blank visual.",
   "author": { "name": "Zebra BI", "url": "https://zebrabi.com" },
   "homepage": "https://zebrabi.com/",
