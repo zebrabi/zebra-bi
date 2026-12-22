@@ -3,10 +3,11 @@
 Each visual gets a one-chart page that reuses the MCP Apps host shim from assets/story-template.html.
 One headless Chrome, driven over the DevTools protocol, opens each page, waits until the renderer has
 reported its height (size-changed) and the height holds still, then captures exactly that area at 2x.
-A chart that draws past its frame is drawn again in a frame with the room it needs (see OVERFLOW).
+A chart that draws past its frame is drawn again in a frame with the room it needs, as long as the picture
+stays readable; past that the picture is cut and the build says so (see OVERFLOW and MAX_GROW).
 The PNG is what Office shows where the add-in is not installed.
 """
-import base64, json, os, re, shutil, struct, tempfile, time, zlib
+import base64, json, os, re, shutil, struct, sys, tempfile, time, zlib
 
 from . import cdp
 from . import ooxml as X
@@ -33,7 +34,13 @@ OVERFLOW = ("(function(){var dx=0,dy=0;document.querySelectorAll('*').forEach(fu
             "if(/auto|scroll/.test(cs.overflowY))dy=Math.max(dy,e.scrollHeight-e.clientHeight);});"
             "return JSON.stringify([dx,dy]);})()")
 PAD = 8  # added to the room a redrawn chart is given, so rounding leaves no scrollbar
-MAX_WIDTH, MAX_HEIGHT = 3000, 2400
+# A picture is scaled back into the frame it is shown in, so a chart drawn 1.5 times as wide is read at two
+# thirds of its type size. A chart that needs more than MAX_GROW times its width is not drawn wider: its
+# picture would be complete and unreadable. It stays at its width, is cut, and the build says so. A slide
+# scales a tall picture down the same way, so a deck caps the height too (grow_height in snapshot_all).
+MAX_GROW = 1.5
+MAX_HEIGHT = 2400  # no picture is taller; the browser window is this tall, see _draw
+DRAW_TIMEOUT = 30  # seconds a chart has to report its size
 CANDIDATES = [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
@@ -78,9 +85,9 @@ def page(vid, result, renderer_html, width=WIDTH, fill=None):
                embed(renderer_html), shim))
 
 
-def _wait_height(ch, timeout=30):
+def _wait_height(ch, timeout=None):
     """The reported height, once it has not changed for a second (the charts animate in)."""
-    deadline, last, since = time.time() + timeout, None, None
+    deadline, last, since = time.time() + (timeout or DRAW_TIMEOUT), None, None
     while time.time() < deadline:
         h = ch.evaluate("document.body.getAttribute('data-h')")
         if h and h == last:
@@ -93,8 +100,9 @@ def _wait_height(ch, timeout=30):
 
 
 def _content_bottom(png, scale):
-    """Last non-white row of a small 8-bit RGB(A) PNG, in CSS pixels. The renderer reports a minimum height,
-    so short tables would otherwise carry a band of white below them."""
+    """Last non-white row of a small 8-bit RGB(A) PNG, in CSS pixels; 0 for a blank picture, None for a PNG of
+    another kind. The renderer reports a minimum height, so short tables would otherwise carry a band of white
+    below them."""
     if png[:8] != b"\x89PNG\r\n\x1a\n":
         return None
     pos, idat, w = 8, b"", 0
@@ -110,7 +118,7 @@ def _content_bottom(png, scale):
             idat += body
         pos += 12 + n
     raw, stride = zlib.decompress(idat), w * bpp
-    prev, last, i = bytearray(stride), 0, 0
+    prev, last, i = bytearray(stride), -1, 0
     for y in range(h):
         f, line = raw[i], bytearray(raw[i + 1:i + 1 + stride])
         i += 1 + stride
@@ -133,8 +141,11 @@ def _content_bottom(png, scale):
 
 
 def _draw(ch, path, vid, res, renderer_html, width, fill=None):
-    """Draw one visual in a frame `width` wide. Returns the height the renderer reported, None if it never did."""
-    ch.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=0, mobile=False)
+    """Draw one visual in a frame `width` wide. Returns the height the renderer reported, None if it never did.
+
+    The window is as tall as the tallest picture: Chrome draws a frame in another process only about 290 px
+    past the window, so in a 900 px window every chart taller than 1186 px was captured cut."""
+    ch.call("Emulation.setDeviceMetricsOverride", width=width, height=MAX_HEIGHT, deviceScaleFactor=0, mobile=False)
     with open(path, "w", encoding="utf-8") as f:
         f.write(page(vid, res, renderer_html, width, fill))
     ch.call("Page.navigate", url="file://" + path)
@@ -150,11 +161,24 @@ def _overflow(ch):
         return 0, 0
 
 
-def snapshot_all(results, renderer_path, out_dir, width=WIDTH, min_aspect=MIN_ASPECT):
+def _cut(vid, side, needs, shows):
+    """Say that a picture is cut. A build prints it; the skill passes it on."""
+    what, fix = (("width", "use fewer column groups or scenarios, or split it into several visuals") if side == "right" else
+                 ("height", "use fewer small multiples or rows, give it the whole row, or split it into several visuals"))
+    print("picture warning: the picture of %r is cut off at the %s: the chart needs %d px of %s and the picture shows %d. "
+          "Where the picture stands in for the live chart, the rest is missing; to show it all, %s."
+          % (vid, "right" if side == "right" else "bottom", needs, what, shows, fix), file=sys.stderr)
+
+
+def snapshot_all(results, renderer_path, out_dir, width=WIDTH, min_aspect=MIN_ASPECT, grow_height=None):
     """results: {id: render_visual result}. Returns ({id: png path}, chrome path or None).
 
     width is the CSS width each chart is drawn at (captured at 2x); min_aspect the lowest height/width kept.
-    A chart wider than that, such as a table with column groups, gets a picture as wide as the chart."""
+    A chart wider than that, such as a table with column groups, gets a picture as wide as the chart, up to
+    MAX_GROW times width. A chart taller than its frame gets a taller picture, up to MAX_HEIGHT; grow_height
+    caps that at so many times the height the picture would have had, for a slide, which scales a tall picture
+    down to fit its box (a page does not). A chart that needs more than these is not drawn again: its picture
+    is cut and a warning names it on stderr."""
     X.build_dir(out_dir)
     binary = find_chrome()
     out = {}
@@ -173,17 +197,28 @@ def snapshot_all(results, renderer_path, out_dir, width=WIDTH, min_aspect=MIN_AS
                 if not h:
                     raise RuntimeError("snapshot of %r: the renderer never reported a size; the chart did not draw" % vid)
                 dx, dy = _overflow(ch)
-                if dx and w < MAX_WIDTH:
-                    w = min(w + dx + PAD, MAX_WIDTH)
-                    h = _draw(ch, os.path.join(tmp, vid + "-wide.html"), vid, res, renderer_html, w) or h
-                    dy = _overflow(ch)[1]
-                if dy and h < MAX_HEIGHT:
-                    fill = min(h + dy + PAD, MAX_HEIGHT)
-                    h = _draw(ch, os.path.join(tmp, vid + "-tall.html"), vid, res, renderer_html, w, fill) or fill
+                if dx and w + dx + PAD <= int(width * MAX_GROW):
+                    w = w + dx + PAD
+                    h = _draw(ch, os.path.join(tmp, vid + "-wide.html"), vid, res, renderer_html, w)
+                    if not h:  # the first drawing is gone, so there is nothing to fall back on
+                        raise RuntimeError("snapshot of %r: the chart did not draw again in a wider frame" % vid)
+                    dx, dy = _overflow(ch)
+                tallest = min(MAX_HEIGHT, int(max(h, w * min_aspect) * grow_height)) if grow_height else MAX_HEIGHT
+                if dy and h + dy + PAD <= tallest:
+                    h = _draw(ch, os.path.join(tmp, vid + "-tall.html"), vid, res, renderer_html, w, h + dy + PAD)
+                    if not h:
+                        raise RuntimeError("snapshot of %r: the chart did not draw again in a taller frame" % vid)
+                    dx, dy = _overflow(ch)
+                if dx:
+                    _cut(vid, "right", w + dx, w)
+                if dy or h > MAX_HEIGHT:
+                    _cut(vid, "bottom", h + dy, min(h, MAX_HEIGHT))
                 h = min(h, MAX_HEIGHT)
                 small = ch.call("Page.captureScreenshot", format="png", captureBeyondViewport=True,
                                 clip={"x": 0, "y": 0, "width": w, "height": h, "scale": 0.1})
                 bottom = _content_bottom(base64.b64decode(small["data"]), 0.1 * SCALE)
+                if bottom == 0:
+                    raise RuntimeError("snapshot of %r: the picture is blank; the chart did not draw" % vid)
                 if bottom:
                     h = min(h, bottom + 16)
                 h = max(h, int(w * min_aspect))

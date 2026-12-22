@@ -36,7 +36,7 @@ It prints `Sending <n> chart(s) to <endpoint>: labels and aggregated values` bef
 
 It ends with JSON: `page` (the page to publish), `files` (`{published path: local path}`), `remove` (published paths an earlier publish has and this build drops), `title`, `description`, `url` (the artifact this story was published to before, else null) and `live`.
 
-The page wears the brand from `.zebra/brand/` (set with the `story-brand` skill), else the editorial default; `--brand <dir>` picks another. The brand styles the page, never the charts; the page is a light design because the charts are white. A brand web font loads only from Google Fonts, the one stylesheet host an artifact allows. If the build prints a brand warning, pass it on in one line; a brand error stops the build, and the `story-brand` skill fixes it.
+The page wears the brand from `.zebra/brand/` (set with the `story-brand` skill), else the editorial default; `--brand <dir>` picks another. The brand styles the page, never the charts; the page is a light design because the charts are white. A brand web font loads only from Google Fonts, the one stylesheet host an artifact allows. If the build prints a brand warning, pass it on in one line; a brand error stops the build, and the `story-brand` skill fixes it. If it prints a picture warning, pass it on in one line: that chart is too wide or too tall for a readable picture, so the page shows it cut.
 
 If the build stops with one of these lines, say so in one line and stop. Nothing was written, and the model does not write the page by hand.
 

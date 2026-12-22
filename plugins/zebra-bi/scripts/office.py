@@ -73,7 +73,9 @@ def build(story_dir, formats, brand_dir=None):
             sys.exit("visual %r has no structuredContent.visual in its result; delete visuals/%s.json and build again" % (vid, vid))
         visuals[vid] = v
     width = P.chart_width(brand) if report else SN.WIDTH
-    snaps, chrome = SN.snapshot_all({v: results[v] for v in used}, renderer_path, os.path.join(story_dir, "snapshots"), width)
+    # A slide scales a tall picture down to fit its box, so a chart is drawn again taller only so far.
+    snaps, chrome = SN.snapshot_all({v: results[v] for v in used}, renderer_path, os.path.join(story_dir, "snapshots"), width,
+                                    grow_height=SN.MAX_GROW)
     if not chrome:
         print("No Chrome, Edge or Chromium found (set ZEBRA_BI_CHROME): the files carry a placeholder image, "
               "so readers without the Zebra BI add-in see no chart.", file=sys.stderr)
