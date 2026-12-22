@@ -99,7 +99,10 @@ class Pictures(unittest.TestCase):
             snaps, chrome = SN.snapshot_all(results, self.renderer, os.path.join(self.tmp, "snapshots"), self.WIDTH,
                                             min_aspect=0, grow_height=grow_height)
         self.assertTrue(chrome)
-        self.warnings = err.getvalue()
+        # Only the step's own lines: Python may print a warning of its own there, as it does on Linux for Chrome's exit.
+        lines = err.getvalue().splitlines(True)
+        self.warnings = "".join(l for l in lines if l.startswith("picture warning:"))
+        sys.stderr.write("".join(l for l in lines if not l.startswith("picture warning:")))
         return png_size(snaps["v1"])
 
     def stops(self, **visual):
